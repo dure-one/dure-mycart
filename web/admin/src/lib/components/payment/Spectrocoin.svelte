@@ -64,7 +64,7 @@
       return
     }
 
-    await savePaymentSettings('spectrocoin', settings, 'spectrocoin')
+    await savePaymentSettings('spectrocoin', settings)
   }
 
   async function handleToggleActive() {
