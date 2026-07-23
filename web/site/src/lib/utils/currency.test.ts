@@ -1,41 +1,219 @@
-import { describe, it, expect, vi } from 'vitest'
-import { writable } from 'svelte/store'
-import { formatCurrency } from './currency'
+import { describe, it, expect } from 'vitest'
+import { formatCurrencyWithTruncation } from './currency'
 
-// Mock the locale store
-vi.mock('$lib/i18n', () => ({
-  locale: writable('en')
-}))
+describe('formatCurrencyWithTruncation', () => {
+  describe('None mode', () => {
+    it('should format USD with full precision when mode is none', () => {
+      const result = formatCurrencyWithTruncation(
+        135200, // $1352.00
+        'USD',
+        'admin',
+        {
+          admin: { USD: { mode: 'none' } },
+          storefront: {}
+        },
+        'en'
+      )
+      expect(result).toBe('$1352.00')
+    })
 
-describe('formatCurrency', () => {
-  it('returns "free" for zero amount', () => {
-    expect(formatCurrency(0, 'USD')).toBe('free')
-    expect(formatCurrency(0, 'KRW')).toBe('free')
+    it('should format KRW with full precision when mode is none', () => {
+      const result = formatCurrencyWithTruncation(
+        1352,
+        'KRW',
+        'admin',
+        {
+          admin: { KRW: { mode: 'none' } },
+          storefront: {}
+        },
+        'ko'
+      )
+      expect(result).toBe('₩1,352')
+    })
   })
 
-  it('formats KRW for English locale with ₩ prefix', async () => {
-    const { locale } = await import('$lib/i18n')
-    locale.set('en')
-    expect(formatCurrency(300000, 'KRW')).toBe('₩3,000')
+  describe('Fixed mode', () => {
+    it('should truncate USD to K when amount >= 1000', () => {
+      const result = formatCurrencyWithTruncation(
+        135200, // $1352.00 → $1.35K
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'fixed', fixed_unit: 'K' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$1.35K')
+    })
+
+    it('should show full amount when below fixed unit threshold', () => {
+      const result = formatCurrencyWithTruncation(
+        50000, // $500.00 with K unit → show full $500.00
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'fixed', fixed_unit: 'K' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$500.00')
+    })
+
+    it('should truncate KRW to 만 with Korean locale', () => {
+      const result = formatCurrencyWithTruncation(
+        1000000, // ₩10,000.00 → ₩1.00만 (10000/만)
+        'KRW',
+        'storefront',
+        {
+          admin: {},
+          storefront: { KRW: { mode: 'fixed', fixed_unit: '만' } }
+        },
+        'ko'
+      )
+      expect(result).toBe('₩1.00만')
+    })
+
+    it('should truncate KRW to 10K with English locale', () => {
+      const result = formatCurrencyWithTruncation(
+        1000000, // ₩10,000.00 → ₩1.0010K
+        'KRW',
+        'storefront',
+        {
+          admin: {},
+          storefront: { KRW: { mode: 'fixed', fixed_unit: '만' } }
+        },
+        'en'
+      )
+      expect(result).toBe('₩1.0010K')
+    })
   })
 
-  it('formats KRW for Korean locale with 원 suffix', async () => {
-    const { locale } = await import('$lib/i18n')
-    locale.set('ko')
-    expect(formatCurrency(300000, 'KRW')).toBe('3,000원')
+  describe('Flexible mode', () => {
+    it('should not truncate USD below 1K threshold', () => {
+      const result = formatCurrencyWithTruncation(
+        99900, // $999.00 → show full
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$999.00')
+    })
+
+    it('should auto-select K for USD amounts >= 1000', () => {
+      const result = formatCurrencyWithTruncation(
+        135200, // $1352.00 → $1.35K
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$1.35K')
+    })
+
+    it('should auto-select M for USD amounts >= 1000000', () => {
+      const result = formatCurrencyWithTruncation(
+        156200000, // $1,562,000.00 → $1.56M
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$1.56M')
+    })
+
+    it('should auto-select appropriate KRW unit with Korean locale', () => {
+      const result = formatCurrencyWithTruncation(
+        1500000000, // ₩15,000,000.00 → ₩1.50천만
+        'KRW',
+        'storefront',
+        {
+          admin: {},
+          storefront: { KRW: { mode: 'flexible' } }
+        },
+        'ko'
+      )
+      expect(result).toBe('₩1.50천만')
+    })
+
+    it('should auto-select appropriate KRW unit with English locale', () => {
+      const result = formatCurrencyWithTruncation(
+        1500000000, // ₩15,000,000.00 → ₩15.00M
+        'KRW',
+        'storefront',
+        {
+          admin: {},
+          storefront: { KRW: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('₩15.00M')
+    })
   })
 
-  it('formats KRW with no decimals', async () => {
-    const { locale } = await import('$lib/i18n')
-    locale.set('en')
-    expect(formatCurrency(350050, 'KRW')).toBe('₩3,501')
-  })
+  describe('Edge cases', () => {
+    it('should handle zero amount', () => {
+      const result = formatCurrencyWithTruncation(
+        0,
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$0.00')
+    })
 
-  it('formats USD with decimals', () => {
-    expect(formatCurrency(3000, 'USD')).toBe('30.00 USD')
-  })
+    it('should fallback to none mode when settings undefined', () => {
+      const result = formatCurrencyWithTruncation(
+        135200,
+        'USD',
+        'storefront',
+        undefined,
+        'en'
+      )
+      expect(result).toBe('$1352.00')
+    })
 
-  it('formats EUR with decimals', () => {
-    expect(formatCurrency(5000, 'EUR')).toBe('50.00 EUR')
+    it('should fallback to none mode when currency missing from settings', () => {
+      const result = formatCurrencyWithTruncation(
+        135200,
+        'GBP',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } } // GBP not configured
+        },
+        'en'
+      )
+      expect(result).toBe('£1352.00')
+    })
+
+    it('should handle very large amounts', () => {
+      const result = formatCurrencyWithTruncation(
+        99999999990000, // $999,999,999.00 → $9999999.99M
+        'USD',
+        'storefront',
+        {
+          admin: {},
+          storefront: { USD: { mode: 'flexible' } }
+        },
+        'en'
+      )
+      expect(result).toBe('$9999999.99M')
+    })
   })
 })
