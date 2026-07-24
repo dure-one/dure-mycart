@@ -58,7 +58,7 @@ docker/docker-compose_private.yml
 
 # Temporary files
 docker/Dockerfile.dev.bak
-lc_base/
+lc_*/
 mycart
 web/admin/package-lock.json
 web/site/package-lock.json
@@ -68,3 +68,10 @@ mycart-linux
 mycart-test
 
 CLAUDE.md
+
+test-output.log
+test-results/
+playwright-report/
+.vitest-attachments/
+__screenshots__/
+
