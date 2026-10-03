@@ -1,6 +1,7 @@
-# mycart + XMPP Docker Compose
-# Merged stack: mycart + xmpp-proxy + fail2ban-rs in single container
+# dure-mycart + XMPP Docker Compose (Production)
+# Merged stack: dure-mycart + xmpp-proxy + fail2ban-rs in single container
 # prosody runs separately on bridge network
+# For development builds, use docker-compose.dev.yml
 
 services:
   # Init service to set up Prosody community modules
@@ -104,9 +105,10 @@ services:
       prosody-permissions-init:
         condition: service_completed_successfully
 
-  # Merged stack: mycart + xmpp-proxy + fail2ban-rs
+  # Merged stack: dure-mycart + xmpp-proxy + fail2ban-rs
+  # Production: pulls pre-built image from GitHub Container Registry
   xmpp-proxy-stack:
-    image: ghcr.io/dure-one/dure-mycart-prosody:0.0
+    image: ghcr.io/dure-one/dure-mycart-prosody:latest
     container_name: xmpp-proxy-stack
     restart: unless-stopped
     # Uses host networking for PROXY protocol support
