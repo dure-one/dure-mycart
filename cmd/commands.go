@@ -20,7 +20,7 @@ func cmdServe() *cobra.Command {
 		Use:   "serve [flags]",
 		Short: "Starts the web server (default to 0.0.0.0:8080)",
 		Run: func(_ *cobra.Command, _ []string) {
-			handleCommandError(app.NewApp(resolveDB(), httpAddr, httpsAddr, noSite, devMode))
+			handleCommandError(app.NewApp(resolveDB(), httpAddr, httpsAddr, noSite, devMode, "sqlc"))
 		},
 	}
 

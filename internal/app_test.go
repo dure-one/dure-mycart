@@ -1,11 +1,13 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -312,4 +314,94 @@ func contains(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+func TestBackendDisplay(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		backend string
+		want    string
+	}{
+		{"sqlc", "sqlc (generated queries)"},
+		{"raw-sql", "raw-sql (hand-written queries)"},
+		{"", "raw-sql (hand-written queries)"},
+		{"unknown", "raw-sql (hand-written queries)"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.backend, func(t *testing.T) {
+			got := backendDisplay(tt.backend)
+			if got != tt.want {
+				t.Errorf("backendDisplay(%q) = %q, want %q", tt.backend, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPrintStartupInfoWithBackend(t *testing.T) {
+	t.Parallel()
+
+	// Initialize logger for test
+	setLogger(logging.New())
+	defer setLogger(nil)
+
+	tests := []struct {
+		name     string
+		schema   string
+		addr     string
+		noSite   bool
+		backend  string
+		wantStrs []string
+	}{
+		{
+			name:    "full output with site",
+			schema:  "https",
+			addr:    "example.com:443",
+			noSite:  false,
+			backend: "sqlc",
+			wantStrs: []string{
+				"🛒 dure-mycart",
+				"Version:",
+				"Backend: sqlc (generated queries)",
+				"Cart UI: https://example.com:443/",
+				"Admin UI: https://example.com:443/_/",
+				"Database:",
+			},
+		},
+		{
+			name:    "no site mode",
+			schema:  "http",
+			addr:    "localhost:8080",
+			noSite:  true,
+			backend: "raw-sql",
+			wantStrs: []string{
+				"🛒 dure-mycart",
+				"Backend: raw-sql",
+				"Admin UI: http://localhost:8080/_/",
+				"Database:",
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			dbCfg := database.Config{Driver: "sqlite", DSN: ":memory:"}
+
+			printStartupInfo(&buf, tt.schema, tt.addr, tt.noSite, dbCfg, tt.backend)
+
+			output := buf.String()
+			for _, want := range tt.wantStrs {
+				if !strings.Contains(output, want) {
+					t.Errorf("output missing %q\nGot:\n%s", want, output)
+				}
+			}
+
+			// No site mode should not show Cart UI
+			if tt.noSite && strings.Contains(output, "Cart UI:") {
+				t.Error("no-site mode should not show Cart UI")
+			}
+		})
+	}
 }

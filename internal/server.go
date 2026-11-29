@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/tls"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
 	"github.com/gofiber/fiber/v3"
@@ -83,35 +85,172 @@ func serveCertWaitPage(w http.ResponseWriter, r *http.Request, startTime time.Ti
 	)
 }
 
+// getACMEClient returns a configured ACME client based on environment variables.
+// Supports Let's Encrypt (default), Google Trust Services, and ZeroSSL.
+func getACMEClient() (*acme.Client, error) {
+	provider := strings.ToLower(os.Getenv("ACME_PROVIDER"))
+	if provider == "" {
+		provider = "letsencrypt"
+	}
+
+	staging := strings.ToLower(os.Getenv("ACME_STAGING")) == "true"
+	directoryURL := os.Getenv("ACME_DIRECTORY_URL")
+
+	// Set default directory URLs if not explicitly provided
+	if directoryURL == "" {
+		switch provider {
+		case "letsencrypt":
+			if staging {
+				directoryURL = "https://acme-staging-v02.api.letsencrypt.org/directory"
+			} else {
+				directoryURL = "https://acme-v02.api.letsencrypt.org/directory"
+			}
+		case "google", "gts":
+			if staging {
+				directoryURL = "https://dv.acme-v02.test-api.pki.goog/directory"
+			} else {
+				directoryURL = "https://dv.acme-v02.api.pki.goog/directory"
+			}
+		case "zerossl":
+			directoryURL = "https://acme.zerossl.com/v2/DV90"
+		default:
+			return nil, fmt.Errorf("unsupported ACME provider: %s (supported: letsencrypt, google, zerossl)", provider)
+		}
+	}
+
+	client := &acme.Client{
+		DirectoryURL: directoryURL,
+	}
+
+	if lg := logger(); lg != nil {
+		lg.Info().Msgf("ACME provider: %s, directory: %s", getProviderDisplayName(provider), directoryURL)
+	}
+	return client, nil
+}
+
+// getEAB returns External Account Binding for providers that require it (GTS, ZeroSSL with EAB).
+// Returns nil if not configured or not required.
+func getEAB() (*acme.ExternalAccountBinding, error) {
+	provider := strings.ToLower(os.Getenv("ACME_PROVIDER"))
+
+	// Only Google Trust Services requires EAB
+	if provider != "google" && provider != "gts" {
+		return nil, nil
+	}
+
+	kid := os.Getenv("GTS_EAB_KID")
+	b64HmacKey := os.Getenv("GTS_EAB_HMAC_KEY")
+
+	if kid == "" || b64HmacKey == "" {
+		return nil, fmt.Errorf("GTS_EAB_KID and GTS_EAB_HMAC_KEY required for Google Trust Services")
+	}
+
+	// Validate HMAC key before attempting to decode
+	if err := validateEABKey(b64HmacKey); err != nil {
+		return nil, fmt.Errorf("invalid GTS_EAB_HMAC_KEY: %w (check gcloud output - key may be truncated or malformed)", err)
+	}
+
+	// Decode HMAC key (GTS uses base64 URL encoding without padding)
+	hmacKey, err := base64.RawURLEncoding.DecodeString(b64HmacKey)
+	if err != nil {
+		return nil, fmt.Errorf("failed to decode GTS_EAB_HMAC_KEY: %w", err)
+	}
+
+	// Log KID prefix for debugging (don't log full key)
+	kidPrefix := kid
+	if len(kid) > 8 {
+		kidPrefix = kid[:8] + "..."
+	}
+	if lg := logger(); lg != nil {
+		lg.Info().Msgf("Using External Account Binding (KID: %s)", kidPrefix)
+	}
+
+	return &acme.ExternalAccountBinding{
+		KID: kid,
+		Key: hmacKey,
+	}, nil
+}
+
+// getAllowedDomains returns all domains that should be allowed in autocert.
+// Includes MYCART_DOMAIN and optionally xmpp.MYCART_DOMAIN for XMPP SRV compatibility.
+func getAllowedDomains() []string {
+	domains := []string{}
+
+	mycartDomain := os.Getenv("MYCART_DOMAIN")
+	if mycartDomain == "" {
+		return domains
+	}
+
+	domains = append(domains, mycartDomain)
+
+	// Add xmpp subdomain for XMPP SRV record compatibility
+	// This ensures the certificate works when clients connect via xmpp.domain.com
+	xmppDomain := "xmpp." + mycartDomain
+	domains = append(domains, xmppDomain)
+
+	return domains
+}
+
 // startBothServers starts both HTTP and HTTPS servers concurrently.
 // HTTP server handles autocert HTTP-01 challenges, HTTPS serves the application.
 func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
-	hostOnly := extractHostOnly(httpsAddr)
+	// Get allowed domains for autocert
+	domains := getAllowedDomains()
+	if len(domains) == 0 {
+		domains = []string{extractHostOnly(httpsAddr)}
+	}
+
+	// Configure ACME client
+	acmeClient, err := getACMEClient()
+	if err != nil {
+		return fmt.Errorf("failed to configure ACME client: %w", err)
+	}
+
+	// Get External Account Binding if required
+	eab, err := getEAB()
+	if err != nil {
+		return fmt.Errorf("failed to configure EAB: %w", err)
+	}
+
+	// Get email for registration
+	email := os.Getenv("ACME_EMAIL")
+	if email == "" && len(domains) > 0 {
+		email = "admin@" + domains[0]
+	}
 
 	manager := &autocert.Manager{
-		Prompt:     autocert.AcceptTOS,
-		HostPolicy: autocert.HostWhitelist(hostOnly),
-		Cache:      autocert.DirCache("./lc_certs"),
+		Prompt:                 autocert.AcceptTOS,
+		HostPolicy:             autocert.HostWhitelist(domains...),
+		Cache:                  autocert.DirCache("./lc_certs"),
+		Email:                  email,
+		Client:                 acmeClient,
+		ExternalAccountBinding: eab,
 	}
+
+	// Export certificates to PEM format for xmpp-proxy
+	exportCertificatesToPEM(manager, domains)
 
 	errCh := make(chan error, 2)
 
 	// Start HTTP server for autocert HTTP-01 challenge
 	go func() {
-		logger().Info().Msgf("Starting HTTP server on %s for ACME challenges", httpAddr)
-		// autocert.Manager.HTTPHandler handles ACME challenges and redirects to HTTPS
+		if lg := logger(); lg != nil {
+			lg.Info().Msgf("Starting HTTP server on %s for ACME challenges", httpAddr)
+		}
 		httpSrv := &http.Server{
 			Addr:    httpAddr,
 			Handler: manager.HTTPHandler(nil),
 		}
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			errCh <- err
+			errCh <- fmt.Errorf("HTTP server error: %w", err)
 		}
 	}()
 
 	// Start HTTPS server
 	go func() {
-		logger().Info().Msgf("Starting HTTPS server on %s", httpsAddr)
+		if lg := logger(); lg != nil {
+			lg.Info().Msgf("Starting HTTPS server on %s", httpsAddr)
+		}
 		cfgTLS := &tls.Config{
 			GetCertificate: manager.GetCertificate,
 			NextProtos: []string{
@@ -122,12 +261,12 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 
 		ln, err := tls.Listen("tcp", httpsAddr, cfgTLS)
 		if err != nil {
-			errCh <- err
+			errCh <- fmt.Errorf("failed to start HTTPS server: %w", err)
 			return
 		}
 
 		if err := app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
-			errCh <- err
+			errCh <- fmt.Errorf("HTTPS server error: %w", err)
 		}
 	}()
 
@@ -137,16 +276,48 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 
 // startHTTPS starts the server with HTTPS support and automatic TLS.
 func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
-	hostOnly := extractHostOnly(mainAddr)
-	manager := &autocert.Manager{
-		Prompt:     autocert.AcceptTOS,
-		HostPolicy: autocert.HostWhitelist(hostOnly),
-		Cache:      autocert.DirCache("./lc_certs"),
+	// Get allowed domains for autocert
+	domains := getAllowedDomains()
+	if len(domains) == 0 {
+		domains = []string{extractHostOnly(mainAddr)}
 	}
+
+	// Configure ACME client
+	acmeClient, err := getACMEClient()
+	if err != nil {
+		return fmt.Errorf("failed to configure ACME client: %w", err)
+	}
+
+	// Get External Account Binding if required
+	eab, err := getEAB()
+	if err != nil {
+		return fmt.Errorf("failed to configure EAB: %w", err)
+	}
+
+	// Get email for registration
+	email := os.Getenv("ACME_EMAIL")
+	if email == "" && len(domains) > 0 {
+		email = "admin@" + domains[0]
+	}
+
+	manager := &autocert.Manager{
+		Prompt:                 autocert.AcceptTOS,
+		HostPolicy:             autocert.HostWhitelist(domains...),
+		Cache:                  autocert.DirCache("./lc_certs"),
+		Email:                  email,
+		Client:                 acmeClient,
+		ExternalAccountBinding: eab,
+	}
+
+	// Export certificates to PEM format for xmpp-proxy
+	exportCertificatesToPEM(manager, domains)
 
 	cfgTLS := &tls.Config{
 		GetCertificate: manager.GetCertificate,
-		NextProtos:     []string{"http/1.1", "acme-tls/1"},
+		NextProtos: []string{
+			"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
+			"acme-tls/1", // ACME TLS-ALPN-01 challenge
+		},
 	}
 
 	listenAddr := DefaultHTTPSPort
@@ -156,12 +327,16 @@ func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
 
 	ln, err := tls.Listen("tcp", listenAddr, cfgTLS)
 	if err != nil {
-		logger().Err(err).Send()
+		if lg := logger(); lg != nil {
+			lg.Err(err).Send()
+		}
 		os.Exit(1)
 	}
 
 	if err := app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
-		logger().Err(err).Send()
+		if lg := logger(); lg != nil {
+			lg.Err(err).Send()
+		}
 		os.Exit(1)
 	}
 

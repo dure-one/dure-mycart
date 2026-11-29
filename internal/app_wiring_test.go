@@ -34,7 +34,7 @@ func startupBanner(t *testing.T, schema, mainAddr string, noSite bool, dbCfg dat
 	t.Helper()
 
 	var buf bytes.Buffer
-	printStartupInfo(&buf, schema, mainAddr, noSite, dbCfg)
+	printStartupInfo(&buf, schema, mainAddr, noSite, dbCfg, "raw-sql")
 	return buf.String()
 }
 
@@ -393,7 +393,7 @@ func TestNewApp(t *testing.T) {
 
 	var err2 error
 	out := captureStdout(t, func() {
-		err2 = NewApp(cfg, ln.Addr().String(), "", true, true)
+		err2 = NewApp(cfg, ln.Addr().String(), "", true, true, "raw-sql")
 	})
 
 	if err2 == nil {
