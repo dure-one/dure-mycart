@@ -1,9 +1,9 @@
 package routes
 
 import (
-	handlers "github.com/dure-one/dure-mycart/internal/handlers/public"
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
+	handlers "github.com/dure-one/dure-mycart/internal/handlers/public"
 )
 
 func RegisterSwagger(app *fiber.App) error {
