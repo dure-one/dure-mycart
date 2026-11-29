@@ -44,7 +44,7 @@ func Version(c fiber.Ctx) error {
 	}
 
 	version := currentVersion()
-	if release, fetchErr := update.FetchLatestRelease(c.Context(), "shurco", "mycart"); fetchErr != nil {
+	if release, fetchErr := update.FetchLatestRelease(c.Context(), "dure-one", "dure-mycart"); fetchErr != nil {
 		log.ErrorStack(fetchErr)
 	} else if release != nil && version.CurrentVersion != release.Name {
 		version.NewVersion = release.Name
