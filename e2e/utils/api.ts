@@ -115,12 +115,17 @@ export async function testDatabaseConnection(
   }
 }
 
-/** Signs in over HTTP and returns the session token. */
+export interface SignInTokens {
+  accessToken: string
+  refreshToken: string
+}
+
+/** Signs in over HTTP and returns the access + refresh token pair. */
 export async function signIn(
   baseURL: string,
   email: string = ADMIN_EMAIL,
   password: string = ADMIN_PASSWORD
-): Promise<string> {
+): Promise<SignInTokens> {
   const response = await fetch(apiURL(baseURL, '/api/sign/in'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -136,12 +141,15 @@ export async function signIn(
     throw new Error(`sign in failed: ${response.status} ${await response.text()}`)
   }
 
+  const data = await response.json()
+  const accessToken = data?.result?.access_token
+  if (!accessToken) {
+    throw new Error('sign in returned no access_token in body')
+  }
   const setCookie = response.headers.get('set-cookie') ?? ''
   const match = setCookie.match(/token=([^;]+)/)
-  if (!match) {
-    throw new Error('sign in returned no token cookie')
-  }
-  return match[1]
+  const refreshToken = match ? match[1] : ''
+  return { accessToken, refreshToken }
 }
 
 /**
@@ -155,7 +163,8 @@ const SESSION_FILE = path.resolve(__dirname, '..', '.auth', 'admin-session.json'
 
 interface StoredSession {
   baseURL: string
-  token: string
+  accessToken: string
+  refreshToken: string
 }
 
 /** Drops a trailing slash, so `http://host:1/` and `http://host:1` match. */
@@ -164,29 +173,26 @@ function normalizeBaseURL(baseURL: string): string {
 }
 
 /** Records a session for the test workers to pick up. */
-export function saveSession(baseURL: string, token: string): void {
-  const session: StoredSession = { baseURL: normalizeBaseURL(baseURL), token }
+export function saveSession(baseURL: string, tokens: SignInTokens): void {
+  const session: StoredSession = { baseURL: normalizeBaseURL(baseURL), ...tokens }
   fs.mkdirSync(path.dirname(SESSION_FILE), { recursive: true })
   fs.writeFileSync(SESSION_FILE, JSON.stringify(session))
 }
 
 /** The recorded session, when one was recorded for this server. */
-function loadSession(baseURL: string): string | null {
+function loadSession(baseURL: string): SignInTokens | null {
   try {
     const session = JSON.parse(fs.readFileSync(SESSION_FILE, 'utf8')) as StoredSession
-    return session.baseURL === normalizeBaseURL(baseURL) ? session.token : null
+    if (session.baseURL !== normalizeBaseURL(baseURL)) return null
+    return { accessToken: session.accessToken, refreshToken: session.refreshToken }
   } catch {
     return null
   }
 }
 
-const sessions = new Map<string, Promise<string>>()
+const sessions = new Map<string, Promise<SignInTokens>>()
 
-/**
- * One admin session per server per process: the one global setup established,
- * or a fresh sign-in when the suite is run against a server it did not set up.
- */
-export function sessionToken(baseURL: string): Promise<string> {
+function getSession(baseURL: string): Promise<SignInTokens> {
   let session = sessions.get(baseURL)
   if (!session) {
     const stored = loadSession(baseURL)
@@ -197,6 +203,19 @@ export function sessionToken(baseURL: string): Promise<string> {
     sessions.set(baseURL, session)
   }
   return session
+}
+
+/**
+ * One admin session per server per process: the one global setup established,
+ * or a fresh sign-in when the suite is run against a server it did not set up.
+ */
+export function sessionToken(baseURL: string): Promise<string> {
+  return getSession(baseURL).then((s) => s.accessToken)
+}
+
+/** The refresh token for the session, used to inject the browser cookie. */
+export function sessionRefreshToken(baseURL: string): Promise<string> {
+  return getSession(baseURL).then((s) => s.refreshToken)
 }
 
 /**
@@ -218,7 +237,7 @@ export class AdminApi {
   private async request<T>(path: string, method: string, body?: unknown): Promise<T> {
     const init: RequestInit = {
       method,
-      headers: { 'Content-Type': 'application/json', Cookie: `token=${this.token}` }
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${this.token}` }
     }
     if (body !== undefined) {
       init.body = JSON.stringify(body)

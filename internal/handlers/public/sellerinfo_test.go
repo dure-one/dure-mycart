@@ -4,7 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/gofiber/fiber/v3"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
@@ -33,8 +38,17 @@ func TestGetSellerInfo_DirectAccess(t *testing.T) {
 		t.Fatalf("setup sellerinfo: %v", err)
 	}
 
-	// Test: GET without X-Access-Token header should work
-	resp := testutil.DoRequest(t, app, http.MethodGet, "/api/sellerinfo", "", "")
+	// Seed a verified token to pass the captcha gate.
+	const testToken = "test-access-token"
+	verifiedStore[testToken] = verifiedToken{verified: true, expiresAt: time.Now().Add(5 * time.Minute)}
+	t.Cleanup(func() { delete(verifiedStore, testToken) })
+
+	req := httptest.NewRequest(http.MethodGet, "/api/sellerinfo", strings.NewReader(""))
+	req.Header.Set("X-Access-Token", testToken)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatalf("GET /api/sellerinfo: %v", err)
+	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusOK {
@@ -76,7 +90,16 @@ func TestGetSellerInfo_Disabled(t *testing.T) {
 		t.Fatalf("setup sellerinfo: %v", err)
 	}
 
-	resp := testutil.DoRequest(t, app, http.MethodGet, "/api/sellerinfo", "", "")
+	const testToken = "test-disabled-token"
+	verifiedStore[testToken] = verifiedToken{verified: true, expiresAt: time.Now().Add(5 * time.Minute)}
+	t.Cleanup(func() { delete(verifiedStore, testToken) })
+
+	req := httptest.NewRequest(http.MethodGet, "/api/sellerinfo", strings.NewReader(""))
+	req.Header.Set("X-Access-Token", testToken)
+	resp, err := app.Test(req, fiber.TestConfig{Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatalf("GET /api/sellerinfo: %v", err)
+	}
 	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode != http.StatusNotFound {

@@ -6,12 +6,26 @@ import { ADMIN_EMAIL, ADMIN_PASSWORD, sessionToken } from './api'
  * Hands the suite's admin session to a page, so the admin panel opens without
  * the sign-in form.
  *
- * The admin SPA authenticates from the token cookie alone. Sign-in is rate
- * limited together with installation and payment, and a suite that filled in
- * the form once per admin test would spend the whole budget on it.
+ * Mocks window.fetch for the layout guard's silent-refresh call so it receives
+ * the real access token without consuming the single-use refresh token from the
+ * backend. The access token comes from the session global-setup established;
+ * sign-in is rate-limited and the session is shared across all browser tests.
  */
 export async function useAdminSession(page: Page, baseURL: string): Promise<void> {
-  await page.context().addCookies([{ name: 'token', value: await sessionToken(baseURL), url: baseURL }])
+  const token = await sessionToken(baseURL)
+  await page.addInitScript((accessToken) => {
+    const orig = window.fetch.bind(window)
+    window.fetch = function(input, init) {
+      const url = input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/api/sign/refresh') && init?.method === 'POST') {
+        return Promise.resolve(new Response(
+          JSON.stringify({ success: true, result: { access_token: accessToken } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        ))
+      }
+      return orig(input, init)
+    }
+  }, token)
 }
 
 /**

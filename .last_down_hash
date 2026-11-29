@@ -1,0 +1,42 @@
+# .last_down_hash — last absorbed commit from nikescar/mycart:main_dure
+#
+# Routine (run from dure-mycart root):
+#   1. git fetch upstream main_dure
+#   2. NEW=$(git log --oneline $(grep -v '^#' .last_down_hash | head -1)..upstream/main_dure)
+#      [ -z "$NEW" ] && echo "up to date" && exit 0
+#      echo "$NEW"  # list new commits to review
+#   3. Group by commit prefix; diff protected dure files:
+#        git diff HEAD upstream/main_dure -- \
+#          internal/responder/ internal/handlers/private/responder.go \
+#          internal/handlers/public/sellerinfo.go internal/handlers/public/wellknown.go \
+#          internal/middleware/cachecontrol.go prosody-mycart-stack/ \
+#          migrations/20261001000000_responder_tables.sql \
+#          migrations/20261006000000_add_xmpp_enabled.sql \
+#          migrations/20261009000000_add_date_time_format.sql
+#   4. Present include/exclude report to user; await decisions.
+#   5. git checkout -b feat/upstream-merge-YYYYMMDD
+#      git merge upstream/main_dure --no-commit --no-ff
+#   6. Restore protected dure files:
+#        git checkout HEAD -- internal/responder/ \
+#          internal/handlers/private/responder.go internal/handlers/private/responder_test.go \
+#          internal/handlers/public/sellerinfo.go internal/handlers/public/sellerinfo_test.go \
+#          internal/handlers/public/wellknown.go internal/handlers/public/wellknown_test.go \
+#          internal/middleware/cachecontrol.go internal/middleware/cachecontrol_test.go \
+#          internal/queries/responder*.go \
+#          migrations/20261001000000_responder_tables.sql \
+#          migrations/20261006000000_add_xmpp_enabled.sql \
+#          migrations/20261009000000_add_date_time_format.sql \
+#          prosody-mycart-stack/
+#   7. Resolve conflicts keeping dure module path (github.com/dure-one/dure-mycart).
+#      Keep in go.mod: fasthttp/websocket, savsgio/gotils, xmpp-go, captcha deps.
+#      Fix any upstream shurco/mycart import paths:
+#        grep -rl "github.com/shurco/mycart" --include="*.go" . | xargs sed -i 's|github.com/shurco/mycart|github.com/dure-one/dure-mycart|g'
+#   8. Re-verify dure overrides survived:
+#        grep "sellerinfo" internal/handlers/private/setting_registry.go
+#        grep "dure-one" internal/handlers/private/setting.go
+#   9. go build -buildvcs=false ./...
+#      go test -buildvcs=false ./... -count=1
+#      cd web/admin && bun run build
+#  10. Commit merge, update this file with new upstream tip, push & PR to origin/main.
+#
+1bee02f3b094b962fa83ae24cde9cac214248bab

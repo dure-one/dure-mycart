@@ -44,7 +44,7 @@ func Version(c fiber.Ctx) error {
 	}
 
 	version := currentVersion()
-	if release, fetchErr := update.FetchLatestRelease(c.Context(), "shurco", "mycart"); fetchErr != nil {
+	if release, fetchErr := update.FetchLatestRelease(c.Context(), "dure-one", "dure-mycart"); fetchErr != nil {
 		log.ErrorStack(fetchErr)
 	} else if release != nil && version.CurrentVersion != release.Name {
 		version.NewVersion = release.Name
@@ -250,6 +250,9 @@ func UpdateSetting(c fiber.Ctx) error {
 	if settingKey == "password" {
 		password := request.(*models.Password)
 		if err := db.UpdatePassword(c.Context(), password); err != nil {
+			if errors.Is(err, errors.ErrWrongPassword) || errors.Is(err, errors.ErrUserNotFound) {
+				return webutil.StatusBadRequest(c, err.Error())
+			}
 			log.ErrorStack(err)
 			return webutil.StatusInternalServerError(c)
 		}
