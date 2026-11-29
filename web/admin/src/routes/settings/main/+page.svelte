@@ -20,7 +20,7 @@
   type SeoDrawerMode = 'sitemap' | 'llms' | 'ai' | 'robots' | 'openapi' | 'cdn'
   let seoDrawerOpen = $state(false)
   let seoDrawerMode = $state<SeoDrawerMode | null>(null)
-  let seoSettings = $state<any>(null)
+  let seoSettings = $state<any>({})
 
   interface MainSettings {
     site_name: string
