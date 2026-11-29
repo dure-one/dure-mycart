@@ -134,7 +134,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
 FROM debian:13-slim AS xmpp-proxy-builder
 
 ARG TARGETARCH
-ARG XMPP_PROXY_VERSION=latest
+ARG XMPP_PROXY_VERSION=v1.1.2
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl ca-certificates && \
