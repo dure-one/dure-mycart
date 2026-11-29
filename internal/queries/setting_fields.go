@@ -53,8 +53,10 @@ func (q *SettingQueries) GroupFieldMap(settings any) map[string]any {
 // mainFields maps the keys of the Main setting group to its fields.
 func mainFields(s *models.Main) map[string]any {
 	return map[string]any{
-		"site_name": &s.SiteName,
-		"domain":    &s.Domain,
+		"site_name":        &s.SiteName,
+		"domain":           &s.Domain,
+		"email":            &s.Email,
+		"date_time_format": &s.DateTimeFormat,
 	}
 }
 
