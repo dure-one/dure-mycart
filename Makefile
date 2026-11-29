@@ -325,7 +325,7 @@ test-queries-all: test-queries-raw-sqlite test-queries-raw-postgres \
 # Frontend test targets
 e2e-all:
 	@echo "Running e2e tests..."
-	patchright test
+	npx patchright test
 
 # Database migration targets
 migrate-up:
