@@ -87,24 +87,6 @@ func serveCertWaitPage(w http.ResponseWriter, r *http.Request, startTime time.Ti
 // HTTP server handles autocert HTTP-01 challenges, HTTPS serves the application.
 func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 	hostOnly := extractHostOnly(httpsAddr)
-	startTime := time.Now()
-	certReady := make(chan struct{})
-
-	// Get ACME provider name for logs
-	provider := os.Getenv("ACME_PROVIDER")
-	if provider == "" {
-		provider = "letsencrypt"
-	}
-	providerName := getProviderDisplayName(provider)
-
-	// Check for existing certificate
-	certPath := fmt.Sprintf("./lc_certs/%s", hostOnly)
-	if _, err := os.Stat(certPath); err == nil {
-		fmt.Fprintf(os.Stderr, "[ACME] Certificate found in cache for %s\n", hostOnly)
-		close(certReady)
-	} else {
-		fmt.Fprintf(os.Stderr, "[ACME 1/5] Starting certificate acquisition for %s via %s\n", hostOnly, providerName)
-	}
 
 	manager := &autocert.Manager{
 		Prompt:     autocert.AcceptTOS,
@@ -112,56 +94,15 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 		Cache:      autocert.DirCache("./lc_certs"),
 	}
 
-	// Monitor cert readiness in background
-	go func() {
-		if _, err := os.Stat(certPath); err == nil {
-			return // Already ready
-		}
-
-		ticker := time.NewTicker(2 * time.Second)
-		defer ticker.Stop()
-		step := 2
-		for {
-			select {
-			case <-certReady:
-				return
-			case <-ticker.C:
-				// Check if cert file exists
-				if _, err := os.Stat(certPath); err == nil {
-					fmt.Fprintf(os.Stderr, "[ACME 5/5] ✓ Certificate acquired (elapsed: %s)\n", time.Since(startTime).Round(time.Second))
-					close(certReady)
-					logger().Info().Msg("✓ TLS certificate ready")
-					return
-				}
-				// Show progress
-				if step <= 4 {
-					msg := getACMEStepMessage(step)
-					fmt.Fprintf(os.Stderr, "[ACME %d/5] %s\n", step, msg)
-					step++
-				}
-			}
-		}
-	}()
-
 	errCh := make(chan error, 2)
 
 	// Start HTTP server for autocert HTTP-01 challenge
 	go func() {
 		logger().Info().Msgf("Starting HTTP server on %s for ACME challenges", httpAddr)
-
-		// Serve status page until cert ready, then switch to ACME handler
+		// autocert.Manager.HTTPHandler handles ACME challenges and redirects to HTTPS
 		httpSrv := &http.Server{
-			Addr: httpAddr,
-			Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				select {
-				case <-certReady:
-					// Cert ready: delegate to autocert
-					manager.HTTPHandler(nil).ServeHTTP(w, r)
-				default:
-					// Cert not ready: show status page
-					serveCertWaitPage(w, r, startTime)
-				}
-			}),
+			Addr:    httpAddr,
+			Handler: manager.HTTPHandler(nil),
 		}
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			errCh <- err
