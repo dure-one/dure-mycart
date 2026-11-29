@@ -61,7 +61,7 @@
     const res = await apiPost('/api/sign/out')
     if (res?.success) {
       accessToken.set(null)
-      goto(`${base}/signin`)
+      goto(resolve('/signin'))
     }
   }
 
@@ -86,11 +86,19 @@
           path: resolve('/settings/webhook'),
           meta: { ico: 'webhook', title: () => t('settings.webhook') }
         },
-        { name: 'settingsWaf', path: `${base}/settings/waf`, meta: { ico: 'lock-closed', title: () => t('settings.waf') } },
-        { name: 'settingsAccount', path: `${base}/settings/account`, meta: { ico: 'user', title: () => t('settings.customer') } },
-        { name: 'settingsBranding', path: `${base}/settings/branding`, meta: { ico: 'pencil', title: () => t('settings.branding') } },
-        { name: 'settingsSocials', path: `${base}/settings/socials`, meta: { ico: 'user-group', title: () => t('settings.social') } },
-        { name: 'settingsMail', path: `${base}/settings/mail`, meta: { ico: 'at-symbol', title: () => t('settings.mail') } }
+        { name: 'settingsWaf', path: resolve('/settings/waf'), meta: { ico: 'lock-closed', title: () => t('settings.waf') } },
+        { name: 'settingsAccount', path: resolve('/settings/account'), meta: { ico: 'user', title: () => t('settings.customer') } },
+        { name: 'settingsBranding', path: resolve('/settings/branding'), meta: { ico: 'pencil', title: () => t('settings.branding') } },
+        { name: 'settingsSocials', path: resolve('/settings/socials'), meta: { ico: 'user-group', title: () => t('settings.social') } },
+        { name: 'settingsMail', path: resolve('/settings/mail'), meta: { ico: 'at-symbol', title: () => t('settings.mail') } },
+        { name: 'settingsResponder', path: resolve('/settings/responder'), meta: { ico: 'chat', title: () => t('menu.responder') } },
+        { name: 'settingsCrontab', path: resolve('/settings/crontab'), meta: { ico: 'clock', title: () => t('menu.crontab') } }
+      ]
+    }
+    if (currentRoute?.includes('/responder')) {
+      return [
+        { name: 'responderMessages', path: resolve('/responder/messages'), meta: { ico: 'chat', title: () => t('menu.responderMessages') } },
+        { name: 'responderWorkflows', path: resolve('/responder/workflows'), meta: { ico: 'docs', title: () => t('menu.responderWorkflows') } }
       ]
     }
     return []
