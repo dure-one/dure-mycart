@@ -7,6 +7,7 @@
   import { translate, locale, availableLocales, type Locale } from '$lib/i18n'
   import { DATE_FORMATS } from '$lib/config/dateFormats'
   import { formatDate } from '$lib/utils/formatDate'
+  import { apiGet } from '$lib/utils/api'
   import SeoTextForm from './SeoTextForm.svelte'
   import SeoSitemapForm from './SeoSitemapForm.svelte'
   import SeoOpenApiForm from './SeoOpenApiForm.svelte'
@@ -63,9 +64,8 @@
       formData = loaded
     }
 
-    const defaultsRes = await fetch('/api/_/seo/defaults')
-    const defaultsData = await defaultsRes.json()
-    const defaults = defaultsData.result || defaultsData.Result || defaultsData
+    const defaultsRes = await apiGet('/api/_/seo/defaults')
+    const defaults = defaultsRes.result || defaultsRes.Result || defaultsRes
 
     const seo = await loadSettings('seo', {})
     seoSettings = mergeSeoDefaults(seo, defaults)

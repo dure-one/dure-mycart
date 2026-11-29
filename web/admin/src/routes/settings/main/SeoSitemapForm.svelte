@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DrawerHeader, DrawerFooter, FormToggle, FormTextarea } from '$lib/components'
   import { translate } from '$lib/i18n'
+  import { apiGet } from '$lib/utils/api'
 
   let t = $derived($translate)
 
@@ -11,9 +12,8 @@
   } = $props()
 
   async function resetDefault() {
-    const res = await fetch('/api/_/seo/defaults')
-    const data = await res.json()
-    const defaults = data.result || data.Result || data
+    const res = await apiGet('/api/_/seo/defaults')
+    const defaults = res.result || res.Result || res
     settings.sitemap_include = defaults.sitemap_include || ''
     settings.sitemap_exclude = defaults.sitemap_exclude || ''
   }
