@@ -1,17 +1,26 @@
 import { Page } from 'patchright'
 
-import { ADMIN_EMAIL, ADMIN_PASSWORD, sessionToken } from './api'
+import { ADMIN_EMAIL, ADMIN_PASSWORD, sessionRefreshToken } from './api'
 
 /**
  * Hands the suite's admin session to a page, so the admin panel opens without
  * the sign-in form.
  *
- * The admin SPA authenticates from the token cookie alone. Sign-in is rate
- * limited together with installation and payment, and a suite that filled in
- * the form once per admin test would spend the whole budget on it.
+ * Injects the refresh cookie so the layout guard's silent refresh succeeds and
+ * stores the access token in the Svelte store. Sign-in is rate-limited together
+ * with installation and payment; the session is established once and reused.
  */
 export async function useAdminSession(page: Page, baseURL: string): Promise<void> {
-  await page.context().addCookies([{ name: 'token', value: await sessionToken(baseURL), url: baseURL }])
+  const refreshToken = await sessionRefreshToken(baseURL)
+  const { hostname } = new URL(baseURL)
+  await page.context().addCookies([{
+    name: 'token',
+    value: refreshToken,
+    domain: hostname,
+    path: '/api/sign/refresh',
+    httpOnly: true,
+    secure: false,
+  }])
 }
 
 /**
