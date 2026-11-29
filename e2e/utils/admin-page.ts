@@ -1,26 +1,31 @@
 import { Page } from 'patchright'
 
-import { ADMIN_EMAIL, ADMIN_PASSWORD, sessionRefreshToken } from './api'
+import { ADMIN_EMAIL, ADMIN_PASSWORD, sessionToken } from './api'
 
 /**
  * Hands the suite's admin session to a page, so the admin panel opens without
  * the sign-in form.
  *
- * Injects the refresh cookie so the layout guard's silent refresh succeeds and
- * stores the access token in the Svelte store. Sign-in is rate-limited together
- * with installation and payment; the session is established once and reused.
+ * Mocks window.fetch for the layout guard's silent-refresh call so it receives
+ * the real access token without consuming the single-use refresh token from the
+ * backend. The access token comes from the session global-setup established;
+ * sign-in is rate-limited and the session is shared across all browser tests.
  */
 export async function useAdminSession(page: Page, baseURL: string): Promise<void> {
-  const refreshToken = await sessionRefreshToken(baseURL)
-  const { hostname } = new URL(baseURL)
-  await page.context().addCookies([{
-    name: 'token',
-    value: refreshToken,
-    domain: hostname,
-    path: '/api/sign/refresh',
-    httpOnly: true,
-    secure: false,
-  }])
+  const token = await sessionToken(baseURL)
+  await page.addInitScript((accessToken) => {
+    const orig = window.fetch.bind(window)
+    window.fetch = function(input, init) {
+      const url = input instanceof Request ? input.url : String(input)
+      if (url.endsWith('/api/sign/refresh') && init?.method === 'POST') {
+        return Promise.resolve(new Response(
+          JSON.stringify({ success: true, result: { access_token: accessToken } }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        ))
+      }
+      return orig(input, init)
+    }
+  }, token)
 }
 
 /**
