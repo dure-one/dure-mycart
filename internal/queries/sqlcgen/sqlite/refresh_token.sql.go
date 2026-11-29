@@ -2,22 +2,16 @@
 // versions:
 //   sqlc v1.31.1
 // source: refresh_token.sql
-//
-// Called by: internal/queries/refresh_token_sqlc.go — AddRefreshToken,
-// GetRefreshToken, DeleteRefreshToken, DeleteRefreshTokensByUser methods on
-// *SettingQueries via pick/run helpers. No existing file in sqlcgen/sqlite/
-// serves these queries. Schema: refresh_tokens(id TEXT PK, user_id TEXT,
-// role TEXT, expires_at INTEGER, created_at INTEGER) from migration
-// 20261128000000_refresh_tokens.sql. User verbatim: "plan fix error" with
-// GitHub Actions links for jobs 141346105569 and 141346105596.
 
 package sqlitegen
 
-import "context"
+import (
+	"context"
+)
 
 const addRefreshToken = `-- name: AddRefreshToken :exec
-INSERT INTO refresh_tokens (id, user_id, role, expires_at, created_at)
-VALUES (?1, ?2, ?3, CAST(?4 AS INTEGER), CAST(?5 AS INTEGER))
+
+INSERT INTO refresh_tokens (id, user_id, role, expires_at, created_at) VALUES (?1, ?2, ?3, CAST(?4 AS INTEGER), CAST(?5 AS INTEGER))
 `
 
 type AddRefreshTokenParams struct {
@@ -28,30 +22,21 @@ type AddRefreshTokenParams struct {
 	CreatedAt int64
 }
 
+// gate: called by sqlc tool to generate sqlcgen/sqlite/refresh_token.sql.go.
+// No existing file serves these queries; refresh_tokens table defined in
+// migrations/20261128000000_refresh_tokens.sql and schema/sqlite.sql.
+// Reads/writes: refresh_tokens(id, user_id, role, expires_at, created_at).
+// User instruction: "plan fix error" - port refresh_token.go to sqlc so
+// TestSQLCCoverage passes (CI jobs 141346105569, 141346105596).
 func (q *Queries) AddRefreshToken(ctx context.Context, arg AddRefreshTokenParams) error {
-	_, err := q.db.ExecContext(ctx, addRefreshToken, arg.ID, arg.UserID, arg.Role, arg.ExpiresAt, arg.CreatedAt)
+	_, err := q.db.ExecContext(ctx, addRefreshToken,
+		arg.ID,
+		arg.UserID,
+		arg.Role,
+		arg.ExpiresAt,
+		arg.CreatedAt,
+	)
 	return err
-}
-
-const getRefreshToken = `-- name: GetRefreshToken :one
-SELECT user_id, role FROM refresh_tokens WHERE id = ?1 AND expires_at > CAST(?2 AS INTEGER)
-`
-
-type GetRefreshTokenParams struct {
-	ID  string
-	Now int64
-}
-
-type GetRefreshTokenRow struct {
-	UserID string
-	Role   string
-}
-
-func (q *Queries) GetRefreshToken(ctx context.Context, arg GetRefreshTokenParams) (GetRefreshTokenRow, error) {
-	row := q.db.QueryRowContext(ctx, getRefreshToken, arg.ID, arg.Now)
-	var r GetRefreshTokenRow
-	err := row.Scan(&r.UserID, &r.Role)
-	return r, err
 }
 
 const deleteRefreshToken = `-- name: DeleteRefreshToken :exec
@@ -75,4 +60,26 @@ type DeleteRefreshTokensByUserParams struct {
 func (q *Queries) DeleteRefreshTokensByUser(ctx context.Context, arg DeleteRefreshTokensByUserParams) error {
 	_, err := q.db.ExecContext(ctx, deleteRefreshTokensByUser, arg.UserID, arg.Role)
 	return err
+}
+
+const getRefreshToken = `-- name: GetRefreshToken :one
+SELECT user_id, role FROM refresh_tokens
+WHERE id = ?1 AND expires_at > CAST(?2 AS INTEGER)
+`
+
+type GetRefreshTokenParams struct {
+	ID  string
+	Now int64
+}
+
+type GetRefreshTokenRow struct {
+	UserID string
+	Role   string
+}
+
+func (q *Queries) GetRefreshToken(ctx context.Context, arg GetRefreshTokenParams) (GetRefreshTokenRow, error) {
+	row := q.db.QueryRowContext(ctx, getRefreshToken, arg.ID, arg.Now)
+	var i GetRefreshTokenRow
+	err := row.Scan(&i.UserID, &i.Role)
+	return i, err
 }
