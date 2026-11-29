@@ -51,12 +51,12 @@
       const res = await apiPost(`/api/sign/in`, { email, password })
       if (res?.success) {
         accessToken.set(res.result?.access_token ?? null)
-        goto(`${base}/products`)
+        goto(resolve('/products'))
       } else {
-        showMessage(res?.result || res?.message || t('auth.loginFailed'), 'connextError')
+        showMessage(res?.result || res?.message || t('auth.loginFailed'), 'error')
       }
     } catch (error) {
-      showMessage(t('auth.networkError'), 'connextError')
+      showMessage(t('auth.networkError'), 'error')
     }
   }
 
