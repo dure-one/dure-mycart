@@ -33,6 +33,15 @@ func TestMain_Validate(t *testing.T) {
 	if err == nil {
 		t.Error("bad domain must fail")
 	}
+
+	// Date format validation
+	if err := (Main{SiteName: "Shop", Domain: "example.com", Email: "admin@example.com", DateTimeFormat: "eu"}).Validate(); err != nil {
+		t.Fatalf("valid date format rejected: %v", err)
+	}
+
+	if err := (Main{SiteName: "Shop", Domain: "example.com", Email: "admin@example.com", DateTimeFormat: "invalid"}).Validate(); err == nil {
+		t.Error("invalid date format must fail")
+	}
 }
 
 func TestAuth_Validate(t *testing.T) {

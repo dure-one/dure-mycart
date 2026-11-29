@@ -9,17 +9,20 @@ import (
 
 // Main is ...
 type Main struct {
-	SiteName string `json:"site_name"`
-	Domain   string `json:"domain"`
-	Email    string `json:"email"`
+	SiteName       string `json:"site_name"`
+	Domain         string `json:"domain"`
+	Email          string `json:"email"`
+	DateTimeFormat string `json:"date_time_format,omitempty"`
 }
 
 // Validate is ...
 func (v Main) Validate() error {
+	validFormats := []any{"", "iso", "us", "uk", "eu", "jp", "kr", "cn", "full-us", "full-eu"}
 	return validation.ValidateStruct(&v,
 		validation.Field(&v.SiteName, validation.Required, validation.Length(1, 100)),
 		validation.Field(&v.Domain, validation.By(validateDomainOrLocalhost)),
 		validation.Field(&v.Email, is.Email),
+		validation.Field(&v.DateTimeFormat, validation.In(validFormats...)),
 	)
 }
 
