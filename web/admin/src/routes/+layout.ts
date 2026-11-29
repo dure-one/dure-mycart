@@ -1,6 +1,8 @@
 import { redirect } from '@sveltejs/kit'
 import { browser } from '$app/environment'
 import { resolve } from '$app/paths'
+import { get } from 'svelte/store'
+import { accessToken } from '$lib/stores/auth'
 import type { LayoutLoad } from './$types'
 
 // Cache keys and TTLs
@@ -56,7 +58,6 @@ function clearCache(key: string): void {
 export const load: LayoutLoad = async ({ url, fetch }) => {
   const pathname = url.pathname
 
-  // Allow signin and install pages without authentication
   if (pathname.endsWith('/signin') || pathname.endsWith('/install')) {
     return {}
   }
@@ -65,63 +66,45 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
     return {}
   }
 
-  // Check install status (cached)
-  let installed = getCached<boolean>(INSTALL_STATUS_KEY, INSTALL_STATUS_TTL)
-  if (installed === null) {
-    try {
-      const statusResponse = await fetch('/api/install/status', {
-        method: 'GET',
-        credentials: 'include'
-      })
-
-      if (statusResponse.ok) {
-        const statusData = await statusResponse.json()
-        installed = statusData?.result?.installed ?? false
-        setCache(INSTALL_STATUS_KEY, installed)
-
-        if (!installed) {
-          throw redirect(302, resolve('/install'))
-        }
-      }
-    } catch (error) {
-      if (error && typeof error === 'object' && 'status' in error && error.status === 302) {
-        throw error
+  // Check install status before auth.
+  try {
+    const statusResponse = await fetch('/api/install/status', {
+      method: 'GET',
+      credentials: 'include'
+    })
+    if (statusResponse.ok) {
+      const statusData = await statusResponse.json()
+      if (!statusData?.result?.installed) {
+        throw redirect(302, resolve('/install'))
       }
     }
-  } else if (!installed) {
-    throw redirect(302, resolve('/install'))
-  }
-
-  // Check authentication via version endpoint (cached)
-  let isAuthenticated = getCached<boolean>(VERSION_KEY, VERSION_TTL)
-  if (isAuthenticated === null) {
-    try {
-      const versionResponse = await fetch('/api/_/version', {
-        method: 'GET',
-        credentials: 'include'
-      })
-
-      if (versionResponse.ok) {
-        const versionData = await versionResponse.json()
-        isAuthenticated = versionData?.success ?? false
-        setCache(VERSION_KEY, isAuthenticated)
-      } else if (versionResponse.status === 400 || versionResponse.status === 401 || versionResponse.status === 403) {
-        isAuthenticated = false
-        clearCache(VERSION_KEY)
-        throw redirect(302, resolve('/signin'))
-      }
-    } catch (error) {
-      if (error && typeof error === 'object' && 'status' in error && error.status === 302) {
-        throw error
-      }
-      clearCache(VERSION_KEY)
-      throw redirect(302, resolve('/signin'))
+  } catch (error) {
+    if (error && typeof error === 'object' && 'status' in error && (error as any).status === 302) {
+      throw error
     }
   }
 
-  if (!isAuthenticated) {
-    throw redirect(302, resolve('/signin'))
+  // If the in-memory access token is still present (same-tab navigation),
+  // skip the round-trip to the refresh endpoint.
+  if (get(accessToken)) {
+    return {}
   }
 
-  return {}
+  // Page reload or first visit: attempt a silent token refresh. The browser
+  // attaches the HttpOnly refresh cookie automatically (credentials: include).
+  try {
+    const res = await fetch('/api/sign/refresh', {
+      method: 'POST',
+      credentials: 'include'
+    })
+    if (res.ok) {
+      const data = await res.json()
+      if (data?.success && data?.result?.access_token) {
+        accessToken.set(data.result.access_token)
+        return {}
+      }
+    }
+  } catch {}
+
+  throw redirect(302, resolve('/signin'))
 }
