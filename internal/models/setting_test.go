@@ -15,6 +15,15 @@ func TestMain_Validate(t *testing.T) {
 		t.Fatalf("valid main rejected: %v", err)
 	}
 
+	// is.Host accepts localhost and 127.0.0.1 with ports for local development
+	if err := (Main{SiteName: "DevShop", Domain: "localhost:8080", Email: "dev@example.com"}).Validate(); err != nil {
+		t.Fatalf("localhost:8080 rejected: %v", err)
+	}
+
+	if err := (Main{SiteName: "DevShop", Domain: "127.0.0.1:5173", Email: "dev@example.com"}).Validate(); err != nil {
+		t.Fatalf("127.0.0.1:5173 rejected: %v", err)
+	}
+
 	if err := (Main{SiteName: "", Domain: "example.com", Email: "admin@example.com"}).Validate(); err == nil {
 		t.Error("empty site name must fail")
 	}
@@ -23,6 +32,15 @@ func TestMain_Validate(t *testing.T) {
 	err := (Main{SiteName: "MyShop1", Domain: "not a host", Email: "admin@example.com"}).Validate()
 	if err == nil {
 		t.Error("bad domain must fail")
+	}
+
+	// Date format validation
+	if err := (Main{SiteName: "Shop", Domain: "example.com", Email: "admin@example.com", DateTimeFormat: "eu"}).Validate(); err != nil {
+		t.Fatalf("valid date format rejected: %v", err)
+	}
+
+	if err := (Main{SiteName: "Shop", Domain: "example.com", Email: "admin@example.com", DateTimeFormat: "invalid"}).Validate(); err == nil {
+		t.Error("invalid date format must fail")
 	}
 }
 

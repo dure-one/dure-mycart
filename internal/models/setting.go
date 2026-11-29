@@ -1,24 +1,51 @@
 package models
 
 import (
+	"strings"
+
 	validation "github.com/go-ozzo/ozzo-validation/v4"
 	"github.com/go-ozzo/ozzo-validation/v4/is"
 )
 
 // Main is ...
 type Main struct {
-	SiteName string `json:"site_name"`
-	Domain   string `json:"domain"`
-	Email    string `json:"email"`
+	SiteName       string `json:"site_name"`
+	Domain         string `json:"domain"`
+	Email          string `json:"email"`
+	DateTimeFormat string `json:"date_time_format,omitempty"`
 }
 
 // Validate is ...
 func (v Main) Validate() error {
+	validFormats := []any{"", "iso", "us", "uk", "eu", "jp", "kr", "cn", "full-us", "full-eu"}
 	return validation.ValidateStruct(&v,
 		validation.Field(&v.SiteName, validation.Required, validation.Length(1, 100)),
-		validation.Field(&v.Domain, is.Domain),
+		validation.Field(&v.Domain, validation.By(validateDomainOrLocalhost)),
 		validation.Field(&v.Email, is.Email),
+		validation.Field(&v.DateTimeFormat, validation.In(validFormats...)),
 	)
+}
+
+// validateDomainOrLocalhost accepts production domains (example.com) and
+// localhost/127.0.0.1 with optional ports for local development.
+func validateDomainOrLocalhost(value any) error {
+	s, ok := value.(string)
+	if !ok || s == "" {
+		return validation.NewError("validation_domain", "must be a valid domain")
+	}
+
+	// Accept localhost or 127.0.0.1 or ::1 with optional port
+	host := s
+	if idx := strings.LastIndex(s, ":"); idx > 0 {
+		host = s[:idx]
+	}
+
+	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+		return nil
+	}
+
+	// Otherwise validate as domain
+	return is.Domain.Validate(value)
 }
 
 // Auth is ...

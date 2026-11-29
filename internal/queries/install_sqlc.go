@@ -82,5 +82,25 @@ func (q *InstallQueries) Install(ctx context.Context, i *models.Install) error {
 		}
 	}
 
+	// New shop starts WAF in detection mode: logs what it would block but blocks nothing.
+	// Installations predating WAF keep it off.
+	wafSettings := map[string]string{
+		"waf_enabled": "true",
+		"waf_mode":    "detection",
+	}
+	for key, value := range wafSettings {
+		id := security.RandomString()
+		val := sql.NullString{String: value, Valid: true}
+		if err := run(q.DB, tx,
+			func(g *pggen.Queries) error {
+				return g.UpsertSetting(ctx, pggen.UpsertSettingParams{ID: id, Key: key, Value: val})
+			},
+			func(g *sqlitegen.Queries) error {
+				return g.UpsertSetting(ctx, sqlitegen.UpsertSettingParams{ID: id, Key: key, Value: val})
+			}); err != nil {
+			return err
+		}
+	}
+
 	return tx.Commit()
 }

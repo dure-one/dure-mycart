@@ -86,6 +86,7 @@
           path: resolve('/settings/webhook'),
           meta: { ico: 'webhook', title: () => t('settings.webhook') }
         },
+        { name: 'settingsWaf', path: resolve('/settings/waf'), meta: { ico: 'lock-closed', title: () => t('settings.waf') } },
         { name: 'settingsAccount', path: resolve('/settings/account'), meta: { ico: 'user', title: () => t('settings.customer') } },
         { name: 'settingsBranding', path: resolve('/settings/branding'), meta: { ico: 'pencil', title: () => t('settings.branding') } },
         { name: 'settingsSocials', path: resolve('/settings/socials'), meta: { ico: 'user-group', title: () => t('settings.social') } },
