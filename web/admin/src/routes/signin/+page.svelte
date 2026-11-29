@@ -51,7 +51,7 @@
       const res = await apiPost(`/api/sign/in`, { email, password })
       if (res?.success) {
         accessToken.set(res.result?.access_token ?? null)
-        goto(resolve('/products'))
+        goto(`${base}/products`)
       } else {
         showMessage(res?.result || res?.message || t('auth.loginFailed'), 'connextError')
       }

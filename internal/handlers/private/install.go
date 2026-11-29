@@ -8,6 +8,7 @@ import (
 	"github.com/dure-one/dure-mycart/internal/database"
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
+	"github.com/dure-one/dure-mycart/internal/waf"
 	"github.com/dure-one/dure-mycart/pkg/errors"
 	"github.com/dure-one/dure-mycart/pkg/logging"
 	"github.com/dure-one/dure-mycart/pkg/webutil"
@@ -125,6 +126,13 @@ func installCurrent(c fiber.Ctx, request *models.Install) error {
 		}
 		logging.New().ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
+	}
+	// The install just turned the WAF on in detection mode; start it now rather
+	// than at the next restart. A failure is logged, not the install's problem.
+	if m := waf.Default(); m != nil {
+		if err := m.Apply(c.Context()); err != nil {
+			logging.New().ErrorStack(err)
+		}
 	}
 	return webutil.Response(c, fiber.StatusOK, "Cart installed", nil)
 }

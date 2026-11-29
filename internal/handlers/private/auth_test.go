@@ -82,7 +82,6 @@ func TestSignIn_ReturnsTokenPair(t *testing.T) {
 		t.Fatal("expected HttpOnly refresh cookie named 'token'")
 	}
 
-
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
 		t.Fatalf("read response: %v", err)
