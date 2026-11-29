@@ -1,6 +1,7 @@
 <script lang="ts">
   import { DrawerHeader, DrawerFooter, FormToggle, FormTextarea } from '$lib/components'
   import { translate } from '$lib/i18n'
+  import { apiGet } from '$lib/utils/api'
 
   let t = $derived($translate)
 
@@ -10,7 +11,7 @@
     onsubmit: () => void
     onclose: () => void
   } = $props()
-  
+
   const fileMap = {
     llms: { enabled: 'llms_enabled', template: 'llms_template', titleKey: 'settings.llmsTxt' },
     ai: { enabled: 'ai_enabled', template: 'ai_template', titleKey: 'settings.aiTxt' },
@@ -21,9 +22,8 @@
   const fileUrl = $derived(`/${file}.txt`)
 
   async function resetDefault() {
-    const res = await fetch('/api/_/seo/defaults')
-    const data = await res.json()
-    const defaults = data.result || data.Result || data
+    const res = await apiGet('/api/_/seo/defaults')
+    const defaults = res.result || res.Result || res
     settings[f.template] = defaults[file]
   }
 </script>

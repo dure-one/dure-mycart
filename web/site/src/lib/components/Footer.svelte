@@ -81,7 +81,7 @@
           © {new Date().getFullYear()} {siteName || t('footer.allRightsReserved')}
         </p>
         <div class="flex gap-4">
-          {#if settings?.dureone?.enabled}
+          {#if settings?.sellerinfo?.enabled}
             <button
               onclick={() => showSellerModal = true}
               class="cursor-pointer text-xs font-black tracking-wider text-yellow-300 uppercase transition-colors duration-200 hover:text-white"

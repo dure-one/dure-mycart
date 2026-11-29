@@ -19,6 +19,7 @@ import (
 	"github.com/dure-one/dure-mycart/internal/responder"
 	"github.com/dure-one/dure-mycart/internal/routes"
 	"github.com/dure-one/dure-mycart/internal/seo"
+	"github.com/dure-one/dure-mycart/internal/waf"
 	"github.com/dure-one/dure-mycart/migrations"
 	"github.com/dure-one/dure-mycart/pkg/logging"
 	"github.com/dure-one/dure-mycart/pkg/security"
@@ -76,6 +77,13 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 	// Load CDN rules on startup.
 	loadCDNRules()
 
+	// The WAF has to exist before the app is built: its middleware is mounted
+	// ahead of every route. A rule set that fails to load is logged and the
+	// shop starts without the WAF rather than not starting at all.
+	wafCtx, stopWAF := context.WithCancel(context.Background())
+	defer stopWAF()
+	startWAF(wafCtx)
+
 	app, err := setupFiberApp(noSite)
 	if err != nil {
 		return err
@@ -119,6 +127,17 @@ func validateEABKey(key string) error {
 	return nil
 }
 
+// startWAF creates the process-wide WAF manager, applies the stored settings and
+// starts the IP list refresher.
+func startWAF(ctx context.Context) {
+	m := waf.New(database.DirBase+"/waf", queries.DB(), nil)
+	waf.SetDefault(m)
+	if err := m.Apply(ctx); err != nil {
+		logger().Error().Err(err).Msg("waf disabled: could not load")
+	}
+	go m.Run(ctx)
+}
+
 // determineSchemaAndAddr determines the schema and main address based on the provided parameters.
 func determineSchemaAndAddr(httpAddr, httpsAddr string) (schema, mainAddr string) {
 	if httpsAddr != "" {
@@ -147,6 +166,12 @@ func setupFiberApp(noSite bool) (*fiber.App, error) {
 	app := fiber.New(config)
 	middleware.Fiber(app, logger().Logger)
 	app.Use(middleware.CacheControl())
+
+	// After the access log and recover, before any route, so every request,
+	// API and static assets alike, is inspected while the WAF is active.
+	if m := waf.Default(); m != nil {
+		app.Use(m.Middleware())
+	}
 
 	return app, nil
 }

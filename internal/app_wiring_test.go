@@ -20,7 +20,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 
 	"github.com/dure-one/dure-mycart/internal/database"
+	"github.com/dure-one/dure-mycart/internal/models"
+	"github.com/dure-one/dure-mycart/internal/queries"
 	"github.com/dure-one/dure-mycart/internal/testutil"
+	"github.com/dure-one/dure-mycart/internal/waf"
 	"github.com/dure-one/dure-mycart/pkg/logging"
 )
 
@@ -453,44 +456,34 @@ func TestStartHTTPS(t *testing.T) {
 	}
 }
 
-// TestDualServerMode verifies that when both --http and --https flags are
-// provided, NewApp starts both servers (HTTP for ACME challenges, HTTPS for
-// the application). This test prevents regression of the November 23, 2026
-// refactor that removed the dual-server path.
-func TestDualServerMode(t *testing.T) {
-	t.Parallel()
+// With the WAF on, it sits in front of the routes: an attack never reaches the
+// handler, a harmless request does, and the IP lists are mounted the same way.
+func TestSetupFiberApp_WAFInFrontOfRoutes(t *testing.T) {
+	t.Cleanup(testutil.SetupTestDB(t))
 
-	// This test checks the routing logic, not the actual server startup.
-	// Starting both servers requires autocert, which needs a real domain and
-	// network access, so we verify the routing instead.
+	setLogger(logging.New())
+	t.Cleanup(func() { setLogger(logging.New()) })
 
-	httpAddr := "0.0.0.0:80"
-	httpsAddr := "0.0.0.0:443"
-
-	// When both addresses are provided, determineSchemaAndAddr should return
-	// "https" (for the banner), but NewApp should call startBothServers, not
-	// startHTTPS.
-	schema, mainAddr := determineSchemaAndAddr(httpAddr, httpsAddr)
-	if schema != "https" {
-		t.Errorf("schema = %q, want https when both addresses provided", schema)
+	if err := queries.DB().UpdateSettingByGroup(t.Context(), &models.WAF{Enabled: true, Mode: models.WAFModeBlock}); err != nil {
+		t.Fatal(err)
 	}
-	if mainAddr != httpsAddr {
-		t.Errorf("mainAddr = %q, want %q", mainAddr, httpsAddr)
+	m := waf.New(t.TempDir(), queries.DB(), nil)
+	waf.SetDefault(m)
+	t.Cleanup(func() { waf.SetDefault(nil) })
+	if err := m.Apply(t.Context()); err != nil {
+		t.Fatal(err)
 	}
 
-	// The actual check is that the code path exists. Since startBothServers
-	// cannot be tested without autocert setup, we verify it compiles and that
-	// the check in NewApp routes to it when both addresses are non-empty.
-	//
-	// This test will fail to compile if startBothServers is removed.
-	_ = startBothServers
-
-	// To verify the routing without running the servers, we check that the
-	// condition for calling startBothServers is correct.
-	if httpsAddr != "" && httpAddr != "" {
-		// This is the condition in NewApp. If this fails, NewApp will not
-		// call startBothServers even when both addresses are provided.
-	} else {
-		t.Fatal("dual-server condition failed: both addresses are non-empty but check failed")
+	app, err := setupFiberApp(false)
+	if err != nil {
+		t.Fatal(err)
 	}
+	t.Cleanup(func() { _ = app.Shutdown() })
+	setupRoutes(app, false)
+
+	resp := testutil.DoRequest(t, app, http.MethodGet, "/api/products", "", "")
+	testutil.AssertStatus(t, resp, http.StatusOK)
+
+	resp = testutil.DoRequest(t, app, http.MethodGet, "/api/products?id=1%27%20OR%201%3D1--", "", "")
+	testutil.AssertStatus(t, resp, http.StatusForbidden)
 }

@@ -18,6 +18,13 @@
 	onMount(async () => {
 		await loadJobs()
 		await checkStatus()
+		// Auto-install if jobs exist but not installed
+		if (jobs.length > 0 && !serviceInstalled) {
+			const response = await installCrontab()
+			if (response.success) {
+				serviceInstalled = true
+			}
+		}
 	})
 
 	async function loadJobs() {
