@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"sync/atomic"
+	"time"
 
 	"github.com/gofiber/fiber/v3"
 	"github.com/gofiber/fiber/v3/middleware/static"
@@ -15,9 +16,13 @@ import (
 	"github.com/dure-one/dure-mycart/internal/middleware"
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
+	"github.com/dure-one/dure-mycart/internal/responder"
 	"github.com/dure-one/dure-mycart/internal/routes"
 	"github.com/dure-one/dure-mycart/internal/seo"
+	"github.com/dure-one/dure-mycart/migrations"
 	"github.com/dure-one/dure-mycart/pkg/logging"
+	"github.com/dure-one/dure-mycart/pkg/security"
+	"github.com/dure-one/dure-mycart/pkg/update"
 )
 
 const (
@@ -54,7 +59,7 @@ func logger() *logging.Log { return appLog.Load() }
 func setLogger(l *logging.Log) { appLog.Store(l) }
 
 // NewApp initializes and starts the web application
-func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bool) error {
+func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bool, backend string) error {
 	lg := logging.New()
 	setDevMode(appDev)
 	setLogger(lg)
@@ -65,6 +70,9 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 		return err
 	}
 
+	// Start responder workers in background
+	startResponderWorkers(context.Background())
+
 	// Load CDN rules on startup.
 	loadCDNRules()
 
@@ -74,7 +82,7 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 	}
 
 	setupRoutes(app, noSite)
-	printStartupInfo(os.Stdout, schema, mainAddr, noSite, dbCfg)
+	printStartupInfo(os.Stdout, schema, mainAddr, noSite, dbCfg, backend)
 
 	// Start both HTTP and HTTPS servers when both are provided
 	if httpsAddr != "" && httpAddr != "" {
@@ -138,12 +146,18 @@ func setupFiberApp(noSite bool) (*fiber.App, error) {
 
 	app := fiber.New(config)
 	middleware.Fiber(app, logger().Logger)
+	app.Use(middleware.CacheControl())
 
 	return app, nil
 }
 
 // setupRoutes configures application routes.
 func setupRoutes(app *fiber.App, noSite bool) {
+	// Health check endpoint for liveness probes (Horust, k8s, load balancers)
+	app.Get("/health", func(c fiber.Ctx) error {
+		return c.JSON(fiber.Map{"status": "ok"})
+	})
+
 	// Public image uploads only. Digital products (lc_digitals) are
 	// intentionally NOT served statically: purchased files are delivered by
 	// email and admins download them via an authenticated endpoint
@@ -157,6 +171,13 @@ func setupRoutes(app *fiber.App, noSite bool) {
 	// Serves UI at /_/swagger (admin-only), generates spec at startup.
 	if err := routes.RegisterSwagger(app); err != nil {
 		logging.New().ErrorStack(fmt.Errorf("register swagger: %w", err))
+	}
+
+	// Setup reverse proxy routes from environment configuration
+	if err := SetupProxyRoutes(app); err != nil {
+		if lg := logger(); lg != nil {
+			lg.Err(err).Msg("Failed to setup reverse proxy routes")
+		}
 	}
 
 	// Register API routes before InstallCheck so /api/install is reachable on first boot.
@@ -196,12 +217,148 @@ func loadCDNRules() {
 // The writer is a parameter rather than stdout directly so the banner can be
 // read back without swapping os.Stdout process-wide, which is a global the
 // server goroutines also write to.
-func printStartupInfo(w io.Writer, schema, mainAddr string, noSite bool, dbCfg database.Config) {
-	fmt.Fprint(w, "🛒 dure-mycart (myCart) - open source shopping-cart in 1 file\n")
+func printStartupInfo(w io.Writer, schema, mainAddr string, noSite bool, dbCfg database.Config, backend string) {
+	fmt.Fprint(w, "🛒 dure-mycart - open source shopping-cart in 1 file\n")
+
+	// Show version info (always)
+	ver := update.VersionInfo()
+	version := "v0.0.0"
+	commit := "00000000"
+	if ver != nil && ver.CurrentVersion != "" {
+		version = ver.CurrentVersion
+	}
+	if ver != nil && ver.GitCommit != "" {
+		if len(ver.GitCommit) > 8 {
+			commit = ver.GitCommit[:8]
+		} else {
+			commit = ver.GitCommit
+		}
+	}
+	fmt.Fprintf(w, "├─ Version: %s (%s)\n", version, commit)
+	fmt.Fprintf(w, "├─ Backend: %s\n", backendDisplay(backend))
+
 	if !noSite {
 		fmt.Fprintf(w, "├─ Cart UI: %s://%s/\n", schema, mainAddr)
 	}
 	fmt.Fprintf(w, "├─ Admin UI: %s://%s/_/\n", schema, mainAddr)
 	fmt.Fprintf(w, "├─ Database: %s (%s)\n", dbCfg.Driver, dbCfg.Redacted())
 	fmt.Fprintf(w, "└─ API Docs: %s://%s/_/swagger\n", schema, mainAddr)
+}
+
+func backendDisplay(b string) string {
+	switch b {
+	case "sqlc":
+		return "sqlc (generated queries)"
+	default:
+		return "raw-sql (hand-written queries)"
+	}
+}
+
+// startResponderWorkers starts XMPP worker and cron runner in background
+func startResponderWorkers(ctx context.Context) {
+	db := queries.DB()
+
+	// Load responder settings
+	var settings models.ResponderSettings
+	settingsCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if _, err := db.GetSettingByGroup(settingsCtx, &settings); err != nil {
+		// Settings not configured yet, skip workers
+		return
+	}
+
+	// Only start XMPP worker if settings are configured
+	var xmppWorker *responder.XMPPWorker
+	if settings.XMPPJID != "" && settings.XMPPPassword != "" {
+		xmppWorker = responder.NewXMPPWorker(&settings, db)
+		go func() {
+			if err := xmppWorker.Start(ctx); err != nil && err != context.Canceled {
+				if lg := logger(); lg != nil {
+					lg.Err(err).Msg("XMPP worker error")
+				}
+			}
+		}()
+	}
+
+	// Start cron runner
+	cronRunner := responder.NewCronRunner(db, xmppWorker)
+	go func() {
+		if err := cronRunner.Start(ctx); err != nil && err != context.Canceled {
+			if lg := logger(); lg != nil {
+				lg.Err(err).Msg("Cron runner error")
+			}
+		}
+	}()
+}
+
+// RunCronJob executes a single cron job and exits (called by system crontab).
+func RunCronJob(dbcfg database.Config, jobType string) error {
+	ctx := context.Background()
+
+	if err := queries.New(dbcfg, migrations.Embed()); err != nil {
+		return fmt.Errorf("database init: %w", err)
+	}
+
+	db := queries.DB()
+
+	// Load responder settings
+	var settings models.ResponderSettings
+	if _, err := db.GetSettingByGroup(ctx, &settings); err != nil {
+		return fmt.Errorf("load settings: %w", err)
+	}
+
+	// Create XMPP worker ONLY if all conditions are met
+	var xmppWorker *responder.XMPPWorker
+	if shouldEnableXMPP(ctx, db, &settings, jobType) {
+		// Decrypt password before use
+		decryptedPwd, err := security.DecryptPassword(settings.XMPPPassword, security.GetEncryptionKey())
+		if err != nil {
+			return fmt.Errorf("decrypt password: %w", err)
+		}
+		settings.XMPPPassword = decryptedPwd
+		xmppWorker = responder.NewXMPPWorker(&settings, db)
+	}
+
+	// Create runner and execute the specific job
+	cronRunner := responder.NewCronRunner(db, xmppWorker)
+
+	// Execute job using the runner's method
+	if err := cronRunner.ExecuteJob(ctx, jobType); err != nil {
+		return fmt.Errorf("execute job %s: %w", jobType, err)
+	}
+
+	return nil
+}
+
+// shouldEnableXMPP checks all conditions before enabling XMPP connection
+func shouldEnableXMPP(ctx context.Context, db *queries.Base, settings *models.ResponderSettings, jobType string) bool {
+	// Condition 1: Only for xmpp_check job type
+	if jobType != "xmpp_check" {
+		return false
+	}
+
+	// Condition 2: XMPP toggle must be enabled
+	if !settings.Enabled {
+		return false
+	}
+
+	// Condition 3: Credentials must be configured
+	if settings.XMPPJID == "" || settings.XMPPPassword == "" {
+		return false
+	}
+
+	// Condition 4: xmpp_check job must be enabled in crontab
+	jobs, err := db.ListCrontabJobs(ctx)
+	if err != nil {
+		return false
+	}
+
+	for _, job := range jobs {
+		if job.JobType == "xmpp_check" && job.Enabled {
+			return true
+		}
+	}
+
+	return false
 }
