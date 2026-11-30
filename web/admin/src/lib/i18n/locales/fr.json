@@ -6,6 +6,7 @@
     "add": "Ajouter",
     "edit": "Modifier",
     "close": "Fermer",
+    "cancel": "Annuler",
     "active": "Actif",
     "created": "Créé",
     "updated": "Mis à jour",
@@ -172,7 +173,10 @@
     "passwordMinLength": "Le mot de passe doit comporter au moins 6 caractères",
     "loginFailed": "Échec de la connexion",
     "networkError": "Erreur réseau. Veuillez réessayer.",
-    "adminSignIn": "Connexion à l'administration"
+    "adminSignIn": "Connexion à l'administration",
+    "sessionExpired": "Session Expirée",
+    "pleaseSignInAgain": "Votre session a expiré. Veuillez vous reconnecter.",
+    "loginSuccess": "Connexion réussie"
   },
   "install": {
     "title": "Installation",
