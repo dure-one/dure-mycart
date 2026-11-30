@@ -80,7 +80,7 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
       }
     }
     if (installStatus && !installStatus?.result?.installed) {
-      throw redirect(302, resolve("/install"))
+      throw redirect(302, resolve('/install'))
     }
   } catch (error) {
     if (error && typeof error === 'object' && 'status' in error && (error as any).status === 302) {
@@ -110,5 +110,5 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
     }
   } catch {}
 
-  throw redirect(302, resolve("/signin"))
+  throw redirect(302, resolve('/signin'))
 }
