@@ -13,6 +13,7 @@
 	let password = $state('');
 	let emailError = $state('');
 	let passwordError = $state('');
+	let loginError = $state('');
 	let isSubmitting = $state(false);
 
 	$effect(() => {
@@ -34,6 +35,7 @@
 	async function handleSubmit() {
 		emailError = validateEmail(email);
 		passwordError = validatePassword(password);
+		loginError = '';
 
 		if (emailError || passwordError) return;
 
@@ -45,12 +47,12 @@
 				tokenExpired.set(false);
 				email = '';
 				password = '';
-				showMessage(t('auth.loginSuccess'), 'success');
+				loginError = '';
 			} else {
-				showMessage(res?.result || res?.message || t('auth.loginFailed'), 'error');
+				loginError = res?.message || t('auth.loginFailed');
 			}
 		} catch (error) {
-			showMessage(t('auth.networkError'), 'error');
+			loginError = t('auth.networkError');
 		} finally {
 			isSubmitting = false;
 		}
@@ -62,6 +64,7 @@
 		password = '';
 		emailError = '';
 		passwordError = '';
+		loginError = '';
 	}
 </script>
 
@@ -81,6 +84,12 @@
 			<DialogPrimitive.Description class="text-gray-600 dark:text-gray-300 mb-4">
 				{t('auth.pleaseSignInAgain')}
 			</DialogPrimitive.Description>
+
+			{#if loginError}
+				<div class="mb-4 p-3 bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-400 rounded text-sm">
+					{loginError}
+				</div>
+			{/if}
 
 			<form
 				onsubmit={(e) => {

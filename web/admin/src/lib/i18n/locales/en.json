@@ -6,6 +6,7 @@
     "add": "Add",
     "edit": "Edit",
     "close": "Close",
+    "cancel": "Cancel",
     "active": "Active",
     "created": "Created",
     "updated": "Updated",
@@ -192,7 +193,10 @@
     "passwordMinLength": "Password must be at least 6 characters",
     "loginFailed": "Login failed",
     "networkError": "Network error. Please try again.",
-    "adminSignIn": "Admin sign in"
+    "adminSignIn": "Admin sign in",
+    "sessionExpired": "Session Expired",
+    "pleaseSignInAgain": "Your session has expired. Please sign in again.",
+    "loginSuccess": "Successfully signed in"
   },
   "install": {
     "title": "Install",
