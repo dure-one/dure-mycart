@@ -267,7 +267,22 @@ func printStartupInfo(w io.Writer, schema, mainAddr string, noSite bool, dbCfg d
 	}
 	fmt.Fprintf(w, "├─ Admin UI: %s://%s/_/\n", schema, mainAddr)
 	fmt.Fprintf(w, "├─ Database: %s (%s)\n", dbCfg.Driver, dbCfg.Redacted())
-	fmt.Fprintf(w, "└─ API Docs: %s://%s/_/swagger\n", schema, mainAddr)
+	fmt.Fprintf(w, "├─ API Docs: %s://%s/_/swagger\n", schema, mainAddr)
+
+	// XMPP WebSocket discovery status
+	xmppDomain := os.Getenv("MYCART_DOMAIN")
+	if xmppDomain == "" {
+		xmppDomain = os.Getenv("XMPP_DOMAIN")
+	}
+	if xmppDomain != "" {
+		wsPath := os.Getenv("XMPP_WEBSOCKET_PATH")
+		if wsPath == "" {
+			wsPath = "/xmpp-websocket"
+		}
+		fmt.Fprintf(w, "└─ XMPP WebSocket: wss://%s%s (advertised)\n", xmppDomain, wsPath)
+	} else {
+		fmt.Fprintf(w, "└─ XMPP WebSocket: not configured\n")
+	}
 }
 
 func backendDisplay(b string) string {
