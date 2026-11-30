@@ -52,8 +52,10 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
         return handleRequest<T>(url, { ...options, headers: {} }, true)
       }
       // Refresh failed - show login dialog
+      console.log('[DEBUG] Token refresh failed, setting tokenExpired to true')
       accessToken.set(null)
       tokenExpired.set(true)
+      console.log('[DEBUG] tokenExpired set, current value:', get(tokenExpired))
       done()
 
       return { success: false, message: 'Session expired - please sign in again' } as ApiResponse<T>
