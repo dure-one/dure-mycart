@@ -31,6 +31,7 @@
     "@tiptap/markdown": "^3.34.0",
     "@tiptap/pm": "^3.34.0",
     "@tiptap/starter-kit": "^3.34.0",
+    "bits-ui": "^2.22.0",
     "isomorphic-dompurify": "^3.22.0",
     "lowlight": "^3.3.0",
     "nprogress": "^0.2.0",
