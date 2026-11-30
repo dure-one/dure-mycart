@@ -1,7 +1,7 @@
 # NOTE: This Makefile requires GNU Make
 # On OpenBSD: use 'gmake' instead of 'make'
 
-.PHONY: help setup reinstall deps-check swagger-generate dev
+.PHONY: help setup reinstall deps-check swagger-generate dev dev-fast
 .PHONY: build build-sqlc build-both build-admin build-site build-all
 .PHONY: test test-unit test-sqlite test-postgres test-all
 .PHONY: test-queries-raw-sqlite test-queries-raw-postgres
@@ -45,6 +45,7 @@ help:
 	@echo ""
 	@echo "Development:"
 	@echo "  dev                      - Run development server (SQLite, hot reload)"
+	@echo "  dev-fast                 - Clean cache, rebuild frontends, run server (skip swagger/setup)"
 	@echo ""
 	@echo "Backend Build:"
 	@echo "  build                    - Build with raw SQL backend (default)"
@@ -155,6 +156,17 @@ swagger-generate:
 # Development target
 dev: swagger-generate setup
 	@echo "Starting development server..."
+	go run -ldflags "$(LDFLAGS)" ./cmd serve --dev
+
+# Fast development target (clean cache + rebuild frontends before go serve)
+dev-fast:
+	@echo "🧹 Cleaning build cache..."
+	@rm -rf web/admin/.svelte-kit web/admin/build
+	@rm -rf web/site/.svelte-kit web/site/build
+	@rm -rf build/
+	@echo "🔨 Building frontends..."
+	@$(MAKE) build-all
+	@echo "🚀 Starting development server..."
 	go run -ldflags "$(LDFLAGS)" ./cmd serve --dev
 
 # Backend build targets
