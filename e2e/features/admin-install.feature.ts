@@ -71,7 +71,7 @@ export class AdminInstallFeature {
   }
 
   get installButton() {
-    return this.page.locator('form button[type="submit"]')
+    return this.page.getByRole('button', { name: /install/i })
   }
 
   get databaseError() {
