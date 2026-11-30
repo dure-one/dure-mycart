@@ -223,10 +223,10 @@
         aria-label={t('common.viewRelease')}
       >
         {t('common.poweredBy')}
-        {#if version.new}
-          <span>({version.current_version}→<span class="pl-1 text-red-500">{version.new}</span>)</span>
+        {#if version.new && !version.current_version?.includes(version.new)}
+          <span>{version.current_version} - {version.gitCommit?.replace(/^g/, '')} (new version {version.new})</span>
         {:else}
-          <span>({version.current_version || ''})</span>
+          <span>{version.current_version || ''} - {version.gitCommit?.replace(/^g/, '') || ''}</span>
         {/if}
       </button>
     </div>
