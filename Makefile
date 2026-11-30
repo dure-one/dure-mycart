@@ -154,12 +154,12 @@ swagger-generate:
 	@echo "✓ Swagger docs ready at docs/swagger/"
 
 # Development target
-dev: swagger-generate setup
+dev-fast: swagger-generate setup
 	@echo "Starting development server..."
 	go run -ldflags "$(LDFLAGS)" ./cmd serve --dev
 
 # Fast development target (clean cache + rebuild frontends before go serve)
-dev-fast:
+dev:
 	@echo "🧹 Cleaning build cache..."
 	@rm -rf web/admin/.svelte-kit web/admin/build
 	@rm -rf web/site/.svelte-kit web/site/build
