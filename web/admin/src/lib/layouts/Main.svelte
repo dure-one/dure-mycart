@@ -26,12 +26,26 @@
   let currentRoute = $derived(page.url.pathname)
 
   const loadVersionInfo = async () => {
+    // Check localStorage cache first
+    const cached = localStorage.getItem('mycart:version')
+    if (cached) {
+      try {
+        const { data, timestamp } = JSON.parse(cached)
+        if (Date.now() - timestamp < 60 * 60 * 1000) { // 1 hour
+          systemStore.update((store) => ({ ...store, version: data }))
+          return
+        }
+      } catch {}
+    }
+
     const res = await apiGet(`/api/_/version`)
     if (res.success) {
       systemStore.update((store) => ({
         ...store,
         version: res.result
       }))
+      // Cache for 1 hour
+      localStorage.setItem('mycart:version', JSON.stringify({ data: res.result, timestamp: Date.now() }))
     }
   }
 
