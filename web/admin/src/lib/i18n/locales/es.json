@@ -6,6 +6,7 @@
     "add": "Añadir",
     "edit": "Editar",
     "close": "Cerrar",
+    "cancel": "Cancelar",
     "active": "Activo",
     "created": "Creado",
     "updated": "Actualizado",
@@ -172,7 +173,10 @@
     "passwordMinLength": "La contraseña debe tener al menos 6 caracteres",
     "loginFailed": "Error al iniciar sesión",
     "networkError": "Error de red. Inténtalo de nuevo.",
-    "adminSignIn": "Acceso al panel de administración"
+    "adminSignIn": "Acceso al panel de administración",
+    "sessionExpired": "Sesión Expirada",
+    "pleaseSignInAgain": "Su sesión ha expirado. Por favor, inicie sesión nuevamente.",
+    "loginSuccess": "Sesión iniciada correctamente"
   },
   "install": {
     "title": "Instalación",
