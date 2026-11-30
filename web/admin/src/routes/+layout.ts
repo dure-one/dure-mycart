@@ -3,6 +3,7 @@ import { browser } from '$app/environment'
 import { resolve } from '$app/paths'
 import { get } from 'svelte/store'
 import { accessToken } from '$lib/stores/auth'
+import { apiGet, apiPost } from '$lib/utils/api'
 import type { LayoutLoad } from './$types'
 
 // Cache keys and TTLs
@@ -70,12 +71,8 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
   try {
     let installStatus = getCached<any>(INSTALL_STATUS_KEY, INSTALL_STATUS_TTL)
     if (!installStatus) {
-      const statusResponse = await fetch('/api/install/status', {
-        method: 'GET',
-        credentials: 'include'
-      })
-      if (statusResponse.ok) {
-        installStatus = await statusResponse.json()
+      installStatus = await apiGet('/api/install/status')
+      if (installStatus) {
         setCache(INSTALL_STATUS_KEY, installStatus)
       }
     }
