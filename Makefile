@@ -29,7 +29,7 @@ SQLC := $(shell command -v sqlc 2>/dev/null || echo $$(go env GOPATH)/bin/sqlc)
 export $(shell [ -f .env ] && sed 's/=.*//' .env)
 
 # Version metadata for ldflags injection
-VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo v0.0.0)
+VERSION    ?= $(shell git describe --tags --always --dirty 2>/dev/null | sed 's/-g/-/' || echo v0.0.0)
 GIT_COMMIT ?= $(shell git rev-parse --short=8 HEAD 2>/dev/null || echo 00000000)
 BUILD_DATE ?= $(shell date -u +%Y-%m-%d)
 LDFLAGS    := -X main.version=$(VERSION) -X main.gitCommit=$(GIT_COMMIT) -X main.buildDate=$(BUILD_DATE)
