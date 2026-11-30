@@ -23,7 +23,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 
 	sign := c.Group("/api/sign")
 	sign.Post("/in", middleware.AuthLimiter(), handlers.SignIn)
-	sign.Post("/out", middleware.JWTProtected(), handlers.SignOut)
+	sign.Post("/out", handlers.SignOut) // No auth required - allows logout after session deleted
 	sign.Post("/refresh", handlers.Refresh)
 
 	settings := c.Group("/api/_/settings", middleware.JWTProtected())
@@ -34,6 +34,16 @@ func ApiPrivateRoutes(c *fiber.App) {
 	settings.Delete("/branding/logo", handlers.DeleteBrandingLogo)
 	settings.Post("/branding/favicon", handlers.UploadBrandingFavicon)
 	settings.Delete("/branding/favicon", handlers.DeleteBrandingFavicon)
+	// Responder and crontab have their own sub-resources, registered before the
+	// generic key handlers.
+	settings.Get("/responder", handlers.GetResponderSettings)
+	settings.Patch("/responder", handlers.UpdateResponderSettings)
+	settings.Post("/responder/test-connection", handlers.XMPPConnectionTest)
+	settings.Get("/crontab", handlers.CrontabJobs)
+	settings.Patch("/crontab/:job_id", handlers.UpdateCrontabJobSettings)
+	settings.Get("/crontab/status", handlers.CheckCrontabStatus)
+	settings.Post("/crontab/install", handlers.InstallCrontab)
+	settings.Post("/crontab/uninstall", handlers.UninstallCrontab)
 	// The WAF has its own sub-resources and applies its settings on save, so its
 	// routes come before the generic key handlers too.
 	settings.Patch("/waf", handlers.UpdateWAFSettings)

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/dure-one/dure-mycart/internal/database"
 	"github.com/dure-one/dure-mycart/internal/digitalfiles"
 	"github.com/dure-one/dure-mycart/internal/queries"
@@ -28,6 +30,14 @@ func Init(cfg database.Config) error {
 			lg.Err(err).Send()
 		}
 		return err
+	}
+
+	// Revoke all sessions on startup for security
+	if err := queries.DB().DeleteAllSessions(context.Background()); err != nil {
+		if lg := logger(); lg != nil {
+			lg.Err(err).Msg("failed to revoke sessions on startup")
+		}
+		// Non-fatal: server can start even if session clear fails
 	}
 
 	return nil

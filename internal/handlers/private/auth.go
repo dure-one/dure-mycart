@@ -108,13 +108,12 @@ func SignIn(c fiber.Ctx) error {
 }
 
 // SignOut invalidates the user session and clears the authentication token.
+// No authentication required - allows logout even after session deleted (e.g., server restart).
 //
 // @Summary      Sign out
 // @Description  Invalidate current session and clear token cookie
 // @Tags         Auth
-// @Security     BearerAuth
 // @Success      204 "Session invalidated"
-// @Failure      500 {object} webutil.HTTPResponse "Internal server error"
 // @Router       /api/sign/out [post]
 func SignOut(c fiber.Ctx) error {
 	db := queries.DB()
@@ -123,27 +122,29 @@ func SignOut(c fiber.Ctx) error {
 	settingJWT, err := queries.GetSettingByGroup[models.JWT](c.Context(), db)
 	if err != nil {
 		log.ErrorStack(err)
-		return webutil.StatusInternalServerError(c)
+		// Still clear cookie even if DB error
+		c.Cookie(&fiber.Cookie{
+			Name:     "token",
+			Expires:  time.Now().Add(-(time.Hour * 2)),
+			HTTPOnly: true,
+			Secure:   c.Protocol() == "https",
+			SameSite: "Strict",
+			Path:     "/api/sign/refresh",
+		})
+		return c.SendStatus(fiber.StatusNoContent)
 	}
 
+	// Try to extract session ID from token (best-effort, ignore errors)
 	claims, err := jwtutil.ExtractTokenMetadata(c, settingJWT.Secret)
-	if err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusInternalServerError(c)
+	if err == nil {
+		// Delete session (revokes access token) - ignore error if already deleted
+		_ = db.DeleteSession(c.Context(), claims.ID)
+
+		// Delete all refresh tokens for this session (best-effort)
+		_ = db.DeleteRefreshTokensByUser(c.Context(), claims.ID, "admin")
 	}
 
-	// Delete session (revokes access token)
-	if err := db.DeleteSession(c.Context(), claims.ID); err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusInternalServerError(c)
-	}
-
-	// Delete all refresh tokens for this session
-	if err := db.DeleteRefreshTokensByUser(c.Context(), claims.ID, "admin"); err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusInternalServerError(c)
-	}
-
+	// Always clear cookie regardless of token validity or session existence
 	c.Cookie(&fiber.Cookie{
 		Name:     "token",
 		Expires:  time.Now().Add(-(time.Hour * 2)),

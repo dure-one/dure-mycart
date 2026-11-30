@@ -51,7 +51,17 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
         done()
         return handleRequest<T>(url, { ...options, headers: {} }, true)
       }
+      // Refresh failed - show warning and redirect to signin
       accessToken.set(null)
+      tokenExpired.set(true)
+
+      // Auto-redirect after 3 seconds (can be dismissed)
+      setTimeout(() => {
+        if (get(tokenExpired)) {
+          goto('/signin')
+        }
+      }, 3000)
+
       return { success: false, message: 'Session expired' } as ApiResponse<T>
     }
 

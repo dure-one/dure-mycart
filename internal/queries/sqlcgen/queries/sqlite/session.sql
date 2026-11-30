@@ -13,3 +13,6 @@ UPDATE session SET value = sqlc.arg(value), expires = CAST(sqlc.arg(expires) AS 
 
 -- name: DeleteSession :exec
 DELETE FROM session WHERE key = sqlc.arg(key);
+
+-- name: DeleteAllSessions :exec
+DELETE FROM session;

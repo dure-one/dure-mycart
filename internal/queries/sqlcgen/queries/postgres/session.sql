@@ -13,3 +13,6 @@ UPDATE session SET value = sqlc.arg(value), expires = sqlc.arg(expires)::bigint 
 
 -- name: DeleteSession :exec
 DELETE FROM session WHERE key = sqlc.arg(key);
+
+-- name: DeleteAllSessions :exec
+DELETE FROM session;

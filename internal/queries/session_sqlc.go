@@ -74,6 +74,14 @@ func (q *SettingQueries) DeleteSession(ctx context.Context, key string) error {
 		func(g *sqlitegen.Queries) error { return g.DeleteSession(ctx, key) })
 }
 
+// DeleteAllSessions removes all sessions from the database.
+// Called on server startup to revoke all existing sessions.
+func (q *SettingQueries) DeleteAllSessions(ctx context.Context) error {
+	return run(q.DB, q.DB,
+		func(g *pggen.Queries) error { return g.DeleteAllSessions(ctx) },
+		func(g *sqlitegen.Queries) error { return g.DeleteAllSessions(ctx) })
+}
+
 // The helpers below are copied unchanged from session.go, which the sqlc
 // build leaves out. Keep them in step with it.
 

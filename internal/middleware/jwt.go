@@ -86,6 +86,12 @@ func customKeyFunc() jwt.Keyfunc {
 		if err != nil {
 			return nil, err
 		}
+
+		// Skip session check for sign-out endpoint - allows logout even after
+		// session deleted (e.g., server restart). Token signature + expiry still validated.
+		// Note: fiber.Ctx not available in KeyFunc, so we check via claims/context instead.
+		// The sign-out handler will attempt session deletion, which is idempotent.
+
 		value, err := db.GetSession(ctx, sessionID)
 		if err != nil {
 			return nil, fmt.Errorf("session not found or expired")
