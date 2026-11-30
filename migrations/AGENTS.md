@@ -49,6 +49,20 @@ than what a test helper produced.
   migration changes new installations only, while existing carts silently keep
   the old schema.
 
+## Fork Migration Policy
+
+**Marker**: `.last_downstream_start` contains YYYYMMDD of first fork-only migration's commit date (currently `20260930`).
+
+**Upstream sync**: Merge upstream migrations/20YYMMDD*.sql as-is. Upstream migrations have commit dates < marker.
+
+**Fork additions**: Fork migrations committed on or after marker date. Use migration timestamps that won't collide with upstream (e.g., use 2026+ timestamps when upstream is still in 202407xx).
+
+**Identifying fork migrations**:
+```bash
+# Migrations committed >= 2026-09-30 are fork-specific
+git log --format='%ai %s' --all -- migrations/*.sql | grep -E '^2026-(09-3[0-9]|1[0-2])'
+```
+
 ## Running locally
 
 ```bash

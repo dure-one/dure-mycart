@@ -10,6 +10,15 @@ import (
 	"database/sql"
 )
 
+const deleteAllSessions = `-- name: DeleteAllSessions :exec
+DELETE FROM session
+`
+
+func (q *Queries) DeleteAllSessions(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteAllSessions)
+	return err
+}
+
 const deleteSession = `-- name: DeleteSession :exec
 DELETE FROM session WHERE key = ?1
 `

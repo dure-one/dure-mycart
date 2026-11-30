@@ -53,6 +53,13 @@ func (q *SettingQueries) DeleteSession(ctx context.Context, key string) error {
 	return err
 }
 
+// DeleteAllSessions removes all sessions from the database.
+// Called on server startup to revoke all existing sessions.
+func (q *SettingQueries) DeleteAllSessions(ctx context.Context) error {
+	_, err := q.DB.ExecContext(ctx, `DELETE FROM session`)
+	return err
+}
+
 // The two authenticated surfaces this application serves.
 const (
 	// SessionRoleAdmin is the role of the single admin account.
