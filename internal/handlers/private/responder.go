@@ -618,6 +618,14 @@ func CheckCrontabStatus(c fiber.Ctx) error {
 
 	installed, err := manager.IsInstalled(c.Context())
 	if err != nil {
+		// Handle permission error gracefully (crontab not setuid)
+		if strings.Contains(err.Error(), "must be suid") {
+			return webutil.Response(c, fiber.StatusOK, "Crontab unavailable", map[string]any{
+				"installed": false,
+				"error":     "crontab binary requires setuid permission",
+				"help":      "Run: sudo chmod u+s /usr/bin/crontab",
+			})
+		}
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
@@ -656,6 +664,13 @@ func InstallCrontab(c fiber.Ctx) error {
 	manager := responder.NewCrontabManager(binaryPath)
 
 	if err := manager.Install(c.Context(), jobs); err != nil {
+		// Handle permission error gracefully
+		if strings.Contains(err.Error(), "must be suid") {
+			return webutil.Response(c, fiber.StatusOK, "Crontab unavailable", map[string]any{
+				"error": "crontab binary requires setuid permission",
+				"help":  "Run: sudo chmod u+s /usr/bin/crontab",
+			})
+		}
 		log.ErrorStack(err)
 		return webutil.Response(c, fiber.StatusInternalServerError, "Failed to install crontab", map[string]any{
 			"error": err.Error(),
