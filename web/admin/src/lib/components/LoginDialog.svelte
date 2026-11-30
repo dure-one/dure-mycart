@@ -107,17 +107,13 @@
 				/>
 
 				<div class="flex gap-2 justify-end">
-					<DialogPrimitive.Close asChild let:builder>
-						<button
-							use:builder.action
-							{...builder}
-							onclick={closeDialog}
-							type="button"
-							class="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
-						>
-							{t('common.cancel')}
-						</button>
-					</DialogPrimitive.Close>
+					<button
+						onclick={closeDialog}
+						type="button"
+						class="px-4 py-2 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 rounded transition-colors"
+					>
+						{t('common.cancel')}
+					</button>
 					<FormButton
 						type="submit"
 						name={isSubmitting ? t('common.loading') : t('auth.login')}
