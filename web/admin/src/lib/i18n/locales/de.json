@@ -172,7 +172,10 @@
     "passwordMinLength": "Das Passwort muss mindestens 6 Zeichen lang sein",
     "loginFailed": "Anmeldung fehlgeschlagen",
     "networkError": "Netzwerkfehler. Bitte erneut versuchen.",
-    "adminSignIn": "Admin-Anmeldung"
+    "adminSignIn": "Admin-Anmeldung",
+    "sessionExpired": "Sitzung abgelaufen",
+    "pleaseSignInAgain": "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.",
+    "loginSuccess": "Erfolgreich angemeldet"
   },
   "install": {
     "title": "Installation",
