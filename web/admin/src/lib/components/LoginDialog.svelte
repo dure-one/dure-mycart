@@ -13,7 +13,7 @@
 	let password = $state('');
 	let emailError = $state('');
 	let passwordError = $state('');
-	let isSubmitting = $state('');
+	let isSubmitting = $state(false);
 
 	function validateEmail(value: string) {
 		if (!value) return t('auth.emailRequired');
