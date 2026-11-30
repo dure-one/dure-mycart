@@ -155,7 +155,7 @@ swagger-generate:
 # Development target
 dev: swagger-generate setup
 	@echo "Starting development server..."
-	go run ./cmd serve --dev
+	go run -ldflags "$(LDFLAGS)" ./cmd serve --dev
 
 # Backend build targets
 build:

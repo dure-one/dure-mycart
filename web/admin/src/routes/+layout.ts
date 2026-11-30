@@ -66,17 +66,21 @@ export const load: LayoutLoad = async ({ url, fetch }) => {
     return {}
   }
 
-  // Check install status before auth.
+  // Check install status before auth (cached)
   try {
-    const statusResponse = await fetch('/api/install/status', {
-      method: 'GET',
-      credentials: 'include'
-    })
-    if (statusResponse.ok) {
-      const statusData = await statusResponse.json()
-      if (!statusData?.result?.installed) {
-        throw redirect(302, resolve("/install"))
+    let installStatus = getCached<any>(INSTALL_STATUS_KEY, INSTALL_STATUS_TTL)
+    if (!installStatus) {
+      const statusResponse = await fetch('/api/install/status', {
+        method: 'GET',
+        credentials: 'include'
+      })
+      if (statusResponse.ok) {
+        installStatus = await statusResponse.json()
+        setCache(INSTALL_STATUS_KEY, installStatus)
       }
+    }
+    if (installStatus && !installStatus?.result?.installed) {
+      throw redirect(302, resolve("/install"))
     }
   } catch (error) {
     if (error && typeof error === 'object' && 'status' in error && (error as any).status === 302) {
