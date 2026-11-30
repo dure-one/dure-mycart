@@ -172,7 +172,10 @@
     "passwordMinLength": "密码至少需要 6 个字符",
     "loginFailed": "登录失败",
     "networkError": "网络错误。请重试。",
-    "adminSignIn": "管理员登录"
+    "adminSignIn": "管理员登录",
+    "sessionExpired": "会话已过期",
+    "pleaseSignInAgain": "您的会话已过期，请重新登录。",
+    "loginSuccess": "登录成功"
   },
   "install": {
     "title": "安装",

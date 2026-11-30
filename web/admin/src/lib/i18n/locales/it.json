@@ -172,7 +172,10 @@
     "passwordMinLength": "La password deve contenere almeno 6 caratteri",
     "loginFailed": "Accesso non riuscito",
     "networkError": "Errore di rete. Riprova.",
-    "adminSignIn": "Accesso amministratore"
+    "adminSignIn": "Accesso amministratore",
+    "sessionExpired": "Sessione Scaduta",
+    "pleaseSignInAgain": "La tua sessione è scaduta. Effettua nuovamente l'accesso.",
+    "loginSuccess": "Accesso effettuato con successo"
   },
   "install": {
     "title": "Installazione",
