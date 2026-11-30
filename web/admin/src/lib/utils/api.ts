@@ -1,6 +1,6 @@
 import nprogress from 'nprogress'
 import { get } from 'svelte/store'
-import { accessToken } from '$lib/stores/auth'
+import { accessToken, tokenExpired } from '$lib/stores/auth'
 import type { ApiResponse, RequestOptions } from '$lib/types/api'
 import { extractErrorMessage } from './errorExtractor'
 
