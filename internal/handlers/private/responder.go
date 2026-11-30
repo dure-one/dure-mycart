@@ -620,7 +620,7 @@ func CheckCrontabStatus(c fiber.Ctx) error {
 	if err != nil {
 		// Handle permission error gracefully (crontab not setuid)
 		if strings.Contains(err.Error(), "must be suid") {
-			return c.Status(fiber.StatusOK).JSON(map[string]any{
+			return c.Status(fiber.StatusServiceUnavailable).JSON(map[string]any{
 				"success":   false,
 				"message":   "Crontab unavailable",
 				"installed": false,
@@ -668,7 +668,7 @@ func InstallCrontab(c fiber.Ctx) error {
 	if err := manager.Install(c.Context(), jobs); err != nil {
 		// Handle permission error gracefully
 		if strings.Contains(err.Error(), "must be suid") {
-			return c.Status(fiber.StatusOK).JSON(map[string]any{
+			return c.Status(fiber.StatusServiceUnavailable).JSON(map[string]any{
 				"success": false,
 				"message": "Crontab unavailable",
 				"error":   "crontab binary requires setuid permission",
