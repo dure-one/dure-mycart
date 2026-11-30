@@ -88,6 +88,9 @@
   }
 
   onMount(async () => {
+    // Don't show session expired dialog on install page
+    tokenExpired.set(false)
+
     // Set default domain from current location if in browser
     if (browser) {
       const url = new URL(window.location.href)

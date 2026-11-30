@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { browser } from '$app/environment'
   import '../assets/app.css'
   import { Toaster } from 'svelte-sonner'
   import Alert from '$lib/components/Alert.svelte'
@@ -11,7 +12,15 @@
 
   let { children } = $props()
 
+  let showLoginDialog = $state(false)
+
   onMount(async () => {
+    // Only show login dialog on authenticated pages (not install or signin)
+    if (browser) {
+      const pathname = window.location.pathname
+      showLoginDialog = !pathname.includes('/install') && !pathname.includes('/signin')
+    }
+
     const settings = await loadData<MainSettings>('/api/_/settings/main', '')
     if (settings) {
       mainSettingsStore.set(settings)
@@ -22,5 +31,7 @@
 <SvgSprite />
 <Toaster position="bottom-right" />
 <Alert />
-<LoginDialog />
+{#if showLoginDialog}
+  <LoginDialog />
+{/if}
 {@render children?.()}

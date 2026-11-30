@@ -51,11 +51,18 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
         done()
         return handleRequest<T>(url, { ...options, headers: {} }, true)
       }
-      // Refresh failed - show login dialog
-      console.log('[DEBUG] Token refresh failed, setting tokenExpired to true')
+      // Refresh failed - show login dialog only if not on excluded routes
       accessToken.set(null)
-      tokenExpired.set(true)
-      console.log('[DEBUG] tokenExpired set, current value:', get(tokenExpired))
+
+      // Don't show login dialog on install or signin pages
+      if (typeof window !== 'undefined') {
+        const pathname = window.location.pathname
+        const isExcludedRoute = pathname.includes('/install') || pathname.includes('/signin')
+        if (!isExcludedRoute) {
+          tokenExpired.set(true)
+        }
+      }
+
       done()
 
       return { success: false, message: 'Session expired - please sign in again' } as ApiResponse<T>
