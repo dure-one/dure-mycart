@@ -1,75 +1,64 @@
 package handlers
 
 import (
+	"io"
 	"net/http"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/dure-one/dure-mycart/internal/testutil"
 )
 
-func TestProbeWebSocketEndpoint(t *testing.T) {
-	tests := []struct {
-		name       string
-		url        string
-		timeout    time.Duration
-		wantResult bool
-	}{
-		{
-			name:       "failed probe with invalid URL",
-			url:        "ws://invalid-host-that-does-not-exist:9999/xmpp",
-			timeout:    100 * time.Millisecond,
-			wantResult: false,
-		},
-		{
-			name:       "failed probe with timeout",
-			url:        "ws://10.255.255.1:9999/xmpp", // Non-routable IP
-			timeout:    50 * time.Millisecond,
-			wantResult: false,
-		},
-		{
-			name:       "failed probe with empty URL",
-			url:        "",
-			timeout:    100 * time.Millisecond,
-			wantResult: false,
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := probeWebSocketEndpoint(tt.url, tt.timeout)
-			if result != tt.wantResult {
-				t.Errorf("probeWebSocketEndpoint() = %v, want %v", result, tt.wantResult)
-			}
-		})
-	}
-}
-
 func TestGetWebSocketURL(t *testing.T) {
 	tests := []struct {
-		name    string
-		envVar  string
-		wantURL string
+		name           string
+		mycartDomain   string
+		xmppDomain     string
+		websocketPath  string
+		wantURL        string
 	}{
 		{
-			name:    "returns env var when set",
-			envVar:  "wss://test.example.com/xmpp",
-			wantURL: "wss://test.example.com/xmpp",
+			name:         "uses MYCART_DOMAIN with default path",
+			mycartDomain: "example.com",
+			wantURL:      "wss://example.com/xmpp-websocket",
 		},
 		{
-			name:    "returns default when env var empty",
-			envVar:  "",
-			wantURL: "wss://localhost:5280/xmpp-websocket",
+			name:       "falls back to XMPP_DOMAIN",
+			xmppDomain: "xmpp.example.com",
+			wantURL:    "wss://xmpp.example.com/xmpp-websocket",
+		},
+		{
+			name:          "MYCART_DOMAIN takes precedence over XMPP_DOMAIN",
+			mycartDomain:  "mycart.example.com",
+			xmppDomain:    "xmpp.example.com",
+			wantURL:       "wss://mycart.example.com/xmpp-websocket",
+		},
+		{
+			name:          "uses custom XMPP_WEBSOCKET_PATH",
+			mycartDomain:  "example.com",
+			websocketPath: "/ws",
+			wantURL:       "wss://example.com/ws",
+		},
+		{
+			name:    "returns empty when no domain configured",
+			wantURL: "",
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("XMPP_WEBSOCKET_URL", tt.envVar)
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.xmppDomain != "" {
+				t.Setenv("XMPP_DOMAIN", tt.xmppDomain)
+			}
+			if tt.websocketPath != "" {
+				t.Setenv("XMPP_WEBSOCKET_PATH", tt.websocketPath)
+			}
 			url := getWebSocketURL()
 			if url != tt.wantURL {
-				t.Errorf("getWebSocketURL() = %v, want %v", url, tt.wantURL)
+				t.Errorf("getWebSocketURL() = %q, want %q", url, tt.wantURL)
 			}
 		})
 	}
@@ -83,36 +72,58 @@ func TestHostMetaXML(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		envURL       string
+		mycartDomain string
+		websocketPath string
 		wantStatus   int
 		wantContains []string
+		wantNotContain string
 	}{
 		{
-			name:       "returns empty XRD when no WebSocket configured",
-			envURL:     "",
+			name:       "returns empty XRD when no domain configured",
 			wantStatus: http.StatusOK,
 			wantContains: []string{
 				"<?xml version='1.0' encoding='utf-8'?>",
 				"<XRD xmlns='http://docs.oasis-open.org/ns/xri/xrd-1.0'>",
 			},
+			wantNotContain: "urn:xmpp:alt-connections:websocket",
 		},
 		{
-			name:       "returns empty XRD when WebSocket unreachable",
-			envURL:     "ws://invalid:9999/xmpp",
-			wantStatus: http.StatusOK,
+			name:         "includes WebSocket link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
 			wantContains: []string{
 				"<?xml version='1.0' encoding='utf-8'?>",
 				"<XRD xmlns='http://docs.oasis-open.org/ns/xri/xrd-1.0'>",
+				`<Link rel="urn:xmpp:alt-connections:websocket"`,
+				`href="wss://example.com/xmpp-websocket"`,
+			},
+		},
+		{
+			name:          "uses custom WebSocket path",
+			mycartDomain:  "test.example.com",
+			websocketPath: "/ws",
+			wantStatus:    http.StatusOK,
+			wantContains: []string{
+				`href="wss://test.example.com/ws"`,
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("XMPP_WEBSOCKET_URL", tt.envURL)
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.websocketPath != "" {
+				t.Setenv("XMPP_WEBSOCKET_PATH", tt.websocketPath)
+			}
 
 			resp := testutil.DoRequest(t, app, http.MethodGet, "/.well-known/host-meta", "", "")
-			testutil.AssertStatus(t, resp, tt.wantStatus)
+			defer func() { _ = resp.Body.Close() }()
+
+			if resp.StatusCode != tt.wantStatus {
+				t.Errorf("status = %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
 
 			contentType := resp.Header.Get("Content-Type")
 			if !strings.Contains(contentType, "application/xrd+xml") {
@@ -122,6 +133,20 @@ func TestHostMetaXML(t *testing.T) {
 			cors := resp.Header.Get("Access-Control-Allow-Origin")
 			if cors != "*" {
 				t.Errorf("Access-Control-Allow-Origin = %s, want *", cors)
+			}
+
+			bodyBytes, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatalf("Failed to read response body: %v", err)
+			}
+			body := string(bodyBytes)
+			for _, want := range tt.wantContains {
+				if !strings.Contains(body, want) {
+					t.Errorf("Response missing %q, got: %s", want, body)
+				}
+			}
+			if tt.wantNotContain != "" && strings.Contains(body, tt.wantNotContain) {
+				t.Errorf("Response should not contain %q, got: %s", tt.wantNotContain, body)
 			}
 		})
 	}
@@ -135,34 +160,53 @@ func TestHostMetaJSON(t *testing.T) {
 
 	tests := []struct {
 		name         string
-		envURL       string
+		mycartDomain string
+		websocketPath string
 		wantStatus   int
 		wantContains []string
 	}{
 		{
-			name:       "returns empty links when no WebSocket configured",
-			envURL:     "",
+			name:       "returns empty links when no domain configured",
 			wantStatus: http.StatusOK,
 			wantContains: []string{
 				`"links":[]`,
 			},
 		},
 		{
-			name:       "returns empty links when WebSocket unreachable",
-			envURL:     "ws://invalid:9999/xmpp",
-			wantStatus: http.StatusOK,
+			name:         "includes WebSocket link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
 			wantContains: []string{
-				`"links":[]`,
+				`"rel":"urn:xmpp:alt-connections:websocket"`,
+				`"href":"wss://example.com/xmpp-websocket"`,
+			},
+		},
+		{
+			name:          "uses custom WebSocket path",
+			mycartDomain:  "test.example.com",
+			websocketPath: "/ws",
+			wantStatus:    http.StatusOK,
+			wantContains: []string{
+				`"href":"wss://test.example.com/ws"`,
 			},
 		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("XMPP_WEBSOCKET_URL", tt.envURL)
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.websocketPath != "" {
+				t.Setenv("XMPP_WEBSOCKET_PATH", tt.websocketPath)
+			}
 
 			resp := testutil.DoRequest(t, app, http.MethodGet, "/.well-known/host-meta.json", "", "")
-			testutil.AssertStatus(t, resp, tt.wantStatus)
+			defer func() { _ = resp.Body.Close() }()
+
+			if resp.StatusCode != tt.wantStatus {
+				t.Errorf("status = %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
 
 			contentType := resp.Header.Get("Content-Type")
 			if !strings.Contains(contentType, "application/jrd+json") && !strings.Contains(contentType, "application/json") {
@@ -172,6 +216,17 @@ func TestHostMetaJSON(t *testing.T) {
 			cors := resp.Header.Get("Access-Control-Allow-Origin")
 			if cors != "*" {
 				t.Errorf("Access-Control-Allow-Origin = %s, want *", cors)
+			}
+
+			bodyBytes, err := io.ReadAll(resp.Body)
+			if err != nil {
+				t.Fatalf("Failed to read response body: %v", err)
+			}
+			body := string(bodyBytes)
+			for _, want := range tt.wantContains {
+				if !strings.Contains(body, want) {
+					t.Errorf("Response missing %q, got: %s", want, body)
+				}
 			}
 		})
 	}
