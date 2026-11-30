@@ -16,10 +16,6 @@
 	let loginError = $state('');
 	let isSubmitting = $state(false);
 
-	$effect(() => {
-		console.log('[DEBUG] LoginDialog tokenExpired changed:', $tokenExpired);
-	});
-
 	function validateEmail(value: string) {
 		if (!value) return t('auth.emailRequired');
 		if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return t('auth.emailInvalid');
