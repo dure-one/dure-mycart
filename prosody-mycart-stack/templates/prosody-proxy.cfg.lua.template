@@ -94,13 +94,19 @@ proxy_port_mappings = {
 
 proxy_ports = { 15222, 15269 }
 
+-- Trust xmpp-proxy container (172.19.0.3) to send PROXY protocol headers.
+-- Default is {"127.0.0.1","::1"}; connections from 172.19.0.3 would be silently dropped.
+proxy_trusted_proxies = { "172.19.0.3" }
+
 -- Mark incoming connections from proxy as secure (xmpp-proxy guarantees this)
 proxy_secure_in = true
 
--- c2s_ports and s2s_ports must NOT be set here: setting them causes the core c2s/s2s
--- modules to bind 15222/15269 first, winning the port race against mod_net_proxy.
--- mod_net_proxy owns these ports exclusively via proxy_port_mappings + proxy_ports above.
--- It creates its own listeners, strips the PROXY header, then passes to the service listener.
+-- c2s_ports = {} prevents core c2s from binding any port (mod_net_proxy owns 15222).
+-- s2s_ports = {15268} gives core s2s a port so portmanager.get_service("s2s") returns
+-- non-nil; mod_net_proxy calls this in wrap_proxy_connection and drops the conn if nil.
+-- 15268 is never externally routed — it only initializes the s2s service in portmanager.
+c2s_ports = {}
+s2s_ports = { 15268 }
 
 -- Outgoing S2S via xmpp-proxy outgoing listener (for federation)
 -- xmpp-proxy runs in dure-mycart container, accessible via Docker DNS
@@ -127,7 +133,7 @@ allow_unencrypted_plain_auth = true
 -- Only add modules NOT in main config or PROSODY_ENABLE_MODULES
 
 -- Proxy-specific module for PROXY protocol v1/v2
-Lua.table.insert(modules_enabled, "net_proxy")
+modules_enabled:append{"net_proxy"}
 
 -- Auth logging for fail2ban-rs xmpp-auth jail
 -- mod_saslauth fires authentication-failure event but doesn't log it
