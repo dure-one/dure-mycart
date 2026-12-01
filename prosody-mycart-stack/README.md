@@ -10,6 +10,10 @@
   <a href="https://xmpp.org/extensions/xep-0468.html"><img src="https://img.shields.io/badge/XEP--0468-S2S_WebSocket-blueviolet?style=for-the-badge" alt="XEP-0468"></a>
 </p>
 
+<p align="center">
+  <a href="README.ko.md">🇰🇷 한국어</a>
+</p>
+
 **A production Docker Compose stack combining [Prosody 13.0](https://prosody.im/) XMPP server with [dure-mycart](https://github.com/dure-one/dure-mycart) — HTTP server, [xmpp-proxy](https://github.com/moparisthebest/xmpp-proxy) (QUIC + Direct TLS + STARTTLS), and fail2ban-rs — in a 2-container design.**
 
 <table>
