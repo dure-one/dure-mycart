@@ -20,7 +20,7 @@
 <tr><td><b>Single binary</b></td><td>Embedded admin and store frontends via <code>go:embed</code>. No separate Node.js runtime in production.</td></tr>
 <tr><td><b>Dual database</b></td><td>SQLite (zero-config default) and PostgreSQL with identical feature parity. Switch at runtime via environment variables.</td></tr>
 <tr><td><b>XMPP customer support</b></td><td>Responder system with MAM sync, workflow automation, and admin panel. Integrates Prosody 13.0 with QUIC and Direct TLS.</td></tr>
-<tr><td><b>Optional sqlc</b></td><td>Choose raw SQL (fast builds) or sqlc-generated type-safe queries at build time. Both backends pass identical test suites.</td></tr>
+<tr><td><b>sqlc type-safe queries</b></td><td>sqlc-generated type-safe query layer by default. Raw SQL available as an opt-in build tag. Both backends support SQLite + PostgreSQL with identical test suites.</td></tr>
 <tr><td><b>Product variants</b></td><td>Advanced product configuration inherited from upstream with extended workflow and responder integrations.</td></tr>
 </table>
 
@@ -86,8 +86,8 @@ flowchart TD
     end
 
     subgraph QueryLayer ["internal/queries/"]
-        Q["raw SQL\n(default)"]
-        SQLC["sqlcgen/\n(build tag: sqlc)"]
+        Q["raw SQL\n(opt-in)"]
+        SQLC["sqlcgen/\n(default)"]
     end
 
     subgraph DB ["database backends"]
@@ -134,8 +134,8 @@ make help   # full target list
 | **Setup** | `make setup` | Install all prerequisites (npm + Go deps) — run first |
 | **Dev** | `make dev` | Clean cache, rebuild frontends, start server |
 | | `make dev-fast` | Start server without full frontend rebuild |
-| **Build** | `make build` | Raw SQL backend (default) |
-| | `make build-sqlc` | sqlc type-safe backend |
+| **Build** | `make build` | sqlc backend (default) |
+| | `make build-sqlc` | raw SQL backend (opt-in) |
 | | `make build-both` | Both backends side by side |
 | | `make build-all` | Build both frontends (admin + site) |
 | **Test** | `make test` | All Go tests (SQLite) |
@@ -176,14 +176,15 @@ docker compose up -d
 
 ---
 
-## Optional sqlc Support
+## sqlc Support
 
-Both raw SQL and sqlc backends support SQLite + PostgreSQL with identical test coverage.
+sqlc is the default backend. Raw SQL is available as an opt-in. Both support SQLite + PostgreSQL with identical test coverage.
 
 ```bash
 make install-sqlc       # Install sqlc code generator
 make sqlc-generate      # Generate type-safe code from SQL
-make build-sqlc         # Build with sqlc backend
+make build              # Build with sqlc backend (default)
+make build-sqlc         # Build with raw SQL backend (opt-in)
 make test-queries-all   # Test all 4 combinations
 ```
 
@@ -217,7 +218,7 @@ The `prosody-mycart-stack/` Docker Compose deployment provides a production-read
 | Repository | Branch | Added Features |
 |------------|--------|----------------|
 | `shurco/mycart` | `main` | • Product variants<br>• Product image ordering |
-| `nikescar/mycart` | `main_dure` | • Optional sqlc with build tags<br>• sqlc-generated query layer<br>• SEO (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
+| `nikescar/mycart` | `main_dure` | • sqlc query layer (default) with raw SQL opt-in<br>• sqlc-generated type-safe queries<br>• SEO (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
 | `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
 
 **sqlc import note:** Generated packages exist only in `dure-one/dure-mycart`. Import paths reference `github.com/dure-one/dure-mycart/internal/queries/sqlcgen/*` while `github.com/shurco/mycart` is imported as a dependency for base types. See commit `199b29c0`.
