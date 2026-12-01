@@ -49,5 +49,35 @@ else
     echo "✓ Using file-based storage"
 fi
 
+# Check 6: Prosody listens on xmpp-proxy's C2S target port (15222)
+echo "Checking Prosody C2S port 15222..."
+if ! docker compose logs prosody 2>&1 | grep -q "Activated service 'c2s' on.*15222"; then
+    echo "❌ FAIL: Prosody not listening on C2S port 15222 (c2s_ports misconfigured)"
+    exit 1
+fi
+echo "✓ Prosody C2S active on 15222"
+
+# Check 7: Prosody listens on xmpp-proxy's S2S target port (15269)
+echo "Checking Prosody S2S port 15269..."
+if ! docker compose logs prosody 2>&1 | grep -q "Activated service 's2s' on.*15269"; then
+    echo "❌ FAIL: Prosody not listening on S2S port 15269 (s2s_ports misconfigured)"
+    exit 1
+fi
+echo "✓ Prosody S2S active on 15269"
+
+# Check 8: Generated config has correct proxy ports
+echo "Checking generated config proxy ports..."
+C2S_PORT=$(grep '^c2s_ports' ../generated/proxy.cfg.lua | grep -o '[0-9]*' || echo "")
+S2S_PORT=$(grep '^s2s_ports' ../generated/proxy.cfg.lua | grep -o '[0-9]*' || echo "")
+if [ "$C2S_PORT" != "15222" ]; then
+    echo "❌ FAIL: c2s_ports=$C2S_PORT, expected 15222"
+    exit 1
+fi
+if [ "$S2S_PORT" != "15269" ]; then
+    echo "❌ FAIL: s2s_ports=$S2S_PORT, expected 15269"
+    exit 1
+fi
+echo "✓ Generated config: c2s_ports=$C2S_PORT s2s_ports=$S2S_PORT"
+
 echo ""
 echo "=== All checks passed! ==="

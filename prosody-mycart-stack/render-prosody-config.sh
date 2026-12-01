@@ -10,9 +10,14 @@
 # that entirely, since compose never parses file contents it just mounts.
 set -eu
 
-: "${XMPP_DOMAIN:?XMPP_DOMAIN must be set in .env}"
-
 repo_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+
+# Auto-source .env when run manually (docker-compose sets vars via env_file)
+if [ -z "${XMPP_DOMAIN:-}" ] && [ -f "$repo_root/prosody-mycart-stack/.env" ]; then
+    XMPP_DOMAIN=$(grep -E '^XMPP_DOMAIN=' "$repo_root/prosody-mycart-stack/.env" | head -1 | cut -d= -f2 | tr -d '"')
+fi
+
+: "${XMPP_DOMAIN:?XMPP_DOMAIN must be set in .env}"
 template="$repo_root/prosody-mycart-stack/templates/prosody-proxy.cfg.lua.template"
 out_dir="$repo_root/generated"
 out_file="$out_dir/proxy.cfg.lua"
