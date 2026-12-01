@@ -7,6 +7,7 @@
   import FormInput from '$lib/components/form/Input.svelte'
   import FormButton from '$lib/components/form/Button.svelte'
   import { apiGet, apiPost } from '$lib/utils/api'
+  import { tokenExpired } from '$lib/stores/auth'
   import { showMessage } from '$lib/utils/message'
   import LanguageSelect from '$lib/components/LanguageSelect.svelte'
   import { translate } from '$lib/i18n'
