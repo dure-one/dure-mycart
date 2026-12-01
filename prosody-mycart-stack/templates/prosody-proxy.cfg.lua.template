@@ -97,15 +97,10 @@ proxy_ports = { 15222, 15269 }
 -- Mark incoming connections from proxy as secure (xmpp-proxy guarantees this)
 proxy_secure_in = true
 
--- Use proxy ports: mod_net_proxy hooks into these listeners to inject PROXY headers.
--- Must match c2s_target/s2s_target in xmpp-proxy.toml.
-c2s_ports = {15222}
-
--- MUST include 15269: mod_net_proxy hooks into existing listeners, it does NOT
--- create new ports from proxy_port_mappings alone. Without 15269 here, incoming
--- S2S from remote servers (hitting xmpp-proxy:5269 → 172.19.0.2:15269) has
--- nothing to land on, breaking inbound federation.
-s2s_ports = {15269}
+-- c2s_ports and s2s_ports must NOT be set here: setting them causes the core c2s/s2s
+-- modules to bind 15222/15269 first, winning the port race against mod_net_proxy.
+-- mod_net_proxy owns these ports exclusively via proxy_port_mappings + proxy_ports above.
+-- It creates its own listeners, strips the PROXY header, then passes to the service listener.
 
 -- Outgoing S2S via xmpp-proxy outgoing listener (for federation)
 -- xmpp-proxy runs in dure-mycart container, accessible via Docker DNS
