@@ -130,5 +130,64 @@ else
 fi
 
 echo ""
+echo "=== Outbound S2S WebSocket discovery (XEP-0468) ==="
+
+# --- discover_s2s_ws function defined ---
+if ! grep -q 'discover_s2s_ws' "$MODULE"; then
+    fail "discover_s2s_ws function defined" "Function missing"
+else
+    pass "discover_s2s_ws function defined"
+fi
+
+# --- s2s-websocket rel constant present ---
+if ! grep -q 'urn:xmpp:alt-connections:s2s-websocket' "$MODULE"; then
+    fail "s2s-websocket rel constant present" "rel_s2s_ws constant missing"
+else
+    pass "s2s-websocket rel constant present"
+fi
+
+# --- Fetches host-meta.json ---
+if ! grep -q 'host-meta.json' "$MODULE"; then
+    fail "Fetches host-meta.json" "host-meta.json URL pattern not found"
+else
+    pass "Fetches host-meta.json"
+fi
+
+# --- Enforces wss:// (rejects plain ws://) ---
+if ! grep -q '"^wss://"' "$MODULE"; then
+    fail "Enforces wss:// for outbound endpoints" "wss:// pattern check missing"
+else
+    pass "Enforces wss:// for outbound endpoints"
+fi
+
+# --- Endpoint cache declared ---
+if ! grep -q 'endpoint_cache' "$MODULE"; then
+    fail "Endpoint cache declared" "endpoint_cache table missing"
+else
+    pass "Endpoint cache declared"
+fi
+
+# --- Outbound S2S hook registered ---
+if ! grep -qE '"s2sout-created"|"s2sout-connecting"' "$MODULE"; then
+    fail "Outbound S2S hook registered" "No s2sout-created or s2sout-connecting hook found"
+else
+    pass "Outbound S2S hook registered"
+fi
+
+# --- Falls back to nil on miss ---
+if ! grep -q 'callback(nil)' "$MODULE"; then
+    fail "Discovery falls back to nil on miss" "callback(nil) fallback missing"
+else
+    pass "Discovery falls back to nil on miss"
+fi
+
+# --- Negative cache TTL (avoid hammering unreachable servers) ---
+if ! grep -qE 'cache_negative_ttl|negative.*ttl|600' "$MODULE"; then
+    fail "Negative cache TTL present" "Short TTL for failed lookups missing"
+else
+    pass "Negative cache TTL present"
+fi
+
+echo ""
 echo "=== Summary: $PASS passed, $FAIL failed ==="
 [ "$FAIL" -eq 0 ] && exit 0 || exit 1

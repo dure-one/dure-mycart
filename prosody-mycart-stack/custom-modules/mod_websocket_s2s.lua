@@ -1,6 +1,7 @@
 -- mod_s2s_websocket: XEP-0468 Server-to-Server over WebSocket
 -- Based on mod_websocket.lua adapted for S2S framing
--- Accepts: wss://domain/xmpp-s2s-websocket
+-- Accepts:  wss://domain/xmpp-s2s-websocket  (inbound)
+-- Connects: discovers remote endpoint via XEP-0156 host-meta.json (outbound)
 
 module:set_global();
 
@@ -14,6 +15,9 @@ local contains_token = require "prosody.util.http".contains_token;
 local portmanager = require "prosody.core.portmanager";
 local log = module._log;
 local dbuffer = require "prosody.util.dbuffer";
+local http = require "prosody.net.http";
+local json = require "prosody.util.json";
+local server = require "prosody.net.server";
 
 local websocket_frames = require "prosody.net.websocket.frames";
 local parse_frame = websocket_frames.parse;
@@ -45,6 +49,185 @@ local function get_s2s_listener()
 	end
 	return s2s_listener;
 end
+
+-- ── Outbound S2S WebSocket discovery (XEP-0468 / XEP-0156) ─────────────────
+
+local rel_s2s_ws = "urn:xmpp:alt-connections:s2s-websocket";
+local endpoint_cache = {};
+local cache_ttl          = module:get_option_integer("s2s_ws_cache_ttl",          3600, 60);
+local cache_negative_ttl = module:get_option_integer("s2s_ws_cache_negative_ttl",  600, 10);
+
+-- Fetch https://<domain>/.well-known/host-meta.json and return the first
+-- urn:xmpp:alt-connections:s2s-websocket href that starts with wss://.
+-- Results are cached (positive: cache_ttl, negative: cache_negative_ttl).
+local function discover_s2s_ws(domain, callback)
+	local cached = endpoint_cache[domain];
+	if cached and cached.expires > os.time() then
+		callback(cached.url); return;
+	end
+	http.request("https://" .. domain .. "/.well-known/host-meta.json", {}, function(body, code)
+		if code == 200 and body then
+			local ok, data = pcall(json.decode, body);
+			if ok and data and type(data.links) == "table" then
+				for _, link in ipairs(data.links) do
+					if link.rel == rel_s2s_ws
+					   and type(link.href) == "string"
+					   and link.href:match("^wss://") then
+						endpoint_cache[domain] = { url = link.href, expires = os.time() + cache_ttl };
+						callback(link.href); return;
+					end
+				end
+			end
+		end
+		endpoint_cache[domain] = { url = nil, expires = os.time() + cache_negative_ttl };
+		callback(nil);
+	end);
+end
+
+-- Handle a single decoded WebSocket frame on the outbound (client) side.
+-- Returns frame payload string, "" to skip, or nil to abort.
+local function handle_outbound_frame(frame, conn)
+	local opcode = frame.opcode;
+	if frame.RSV1 or frame.RSV2 or frame.RSV3 then
+		conn:write(build_close(1002, "Reserved bits must be zero"));
+		conn:close(); return nil;
+	end
+	if opcode == 0x9 then -- Ping → Pong
+		conn:write(build_frame({ opcode = 0xA, FIN = true, MASK = false, data = frame.data }));
+		return "";
+	elseif opcode == 0xA then return ""; -- Pong
+	elseif opcode == 0x8 then return nil; -- Close
+	elseif opcode ~= 0x1 then return ""; end
+	return frame.data;
+end
+
+-- Open an outbound WebSocket (wss://) connection to ws_url and wire it into
+-- session.  Calls on_error(reason) on failure so the caller can fall back to
+-- normal DNS S2S.
+local function connect_s2s_ws_out(session, ws_url, on_error)
+	local ws_host = ws_url:match("^wss://([^/:]+)");
+	local ws_port = tonumber(ws_url:match("^wss://[^:]+:(%d+)")) or 443;
+	local ws_path = ws_url:match("^wss://[^/]+(/.*)$") or "/xmpp-s2s-websocket";
+
+	if not ws_host then
+		module:log("warn", "Cannot parse S2S WS URL: %s", ws_url);
+		on_error("invalid-url"); return;
+	end
+
+	-- Random-ish WebSocket handshake key (non-cryptographic, per RFC 6455 §4.1)
+	local ws_key = base64(sha1(tostring({}) .. tostring(os.clock())));
+	local upgraded  = false;
+	local http_buf  = "";
+	local out_fb    = dbuffer.new(frame_buffer_limit, frame_fragment_limit);
+	local fired_err = false;
+
+	local function fire_error(reason)
+		if not fired_err then fired_err = true; on_error(reason); end
+	end
+
+	local function process_ws_frames(conn, data)
+		if not out_fb:write(data) then
+			session:close({ condition = "resource-constraint", text = "frame buffer exceeded" });
+			return;
+		end
+		local cache = {};
+		local frame, length = parse_frame(out_fb);
+		while frame do
+			out_fb:discard(length);
+			local result = handle_outbound_frame(frame, conn);
+			if result == nil then return; end
+			if result ~= "" then cache[#cache+1] = filter_open_close(result); end
+			frame, length = parse_frame(out_fb);
+		end
+		if #cache > 0 then
+			local listener = get_s2s_listener();
+			if listener and listener.onincoming then
+				listener.onincoming(conn, t_concat(cache, ""));
+			end
+		end
+	end
+
+	local conn_listener = {
+		onconnect = function(conn)
+			module:log("debug", "TCP+TLS connected to %s for outbound S2S WS", ws_host);
+			conn:write(
+				"GET " .. ws_path .. " HTTP/1.1\r\n" ..
+				"Host: " .. ws_host .. "\r\n" ..
+				"Upgrade: websocket\r\n" ..
+				"Connection: Upgrade\r\n" ..
+				"Sec-WebSocket-Key: " .. ws_key .. "\r\n" ..
+				"Sec-WebSocket-Protocol: xmpp\r\n" ..
+				"Sec-WebSocket-Version: 13\r\n\r\n"
+			);
+		end;
+
+		onincoming = function(conn, data)
+			if upgraded then process_ws_frames(conn, data); return; end
+			http_buf = http_buf .. data;
+			local eoh = http_buf:find("\r\n\r\n", 1, true);
+			if not eoh then return; end
+			local header_block = http_buf:sub(1, eoh - 1);
+			local remainder    = http_buf:sub(eoh + 4);
+			http_buf = "";
+			local status = header_block:match("^HTTP/%S+ (%d+)");
+			if status == "101" then
+				upgraded = true;
+				session.conn   = conn;
+				session.secure = true;
+				-- RFC 6455 §5.1: client frames MUST be masked
+				add_filter(session, "bytes/out", function(out_data)
+					return build_frame({ FIN = true, opcode = 0x01,
+					                     data = tostring(out_data), MASK = true });
+				end);
+				module:log("debug", "S2S WebSocket upgraded to %s", session.to_host);
+				session:open_stream(session.from_host, session.to_host);
+				if #remainder > 0 then process_ws_frames(conn, remainder); end
+			else
+				module:log("warn", "S2S WS upgrade rejected by %s: HTTP %s",
+				           session.to_host, status or "?");
+				conn:close(); fire_error("upgrade-rejected");
+			end
+		end;
+
+		ondisconnect = function(conn, err)
+			if not upgraded then
+				fire_error(err or "disconnected");
+			elseif session and not session.destroyed then
+				session:close();
+			end
+		end;
+
+		ondetach = function() end;
+	};
+
+	-- Build a minimal client SSL context; Prosody 13.0 certmanager path.
+	local ssl_params = { mode = "client", verify = "peer", servername = ws_host };
+	local ok, certmgr = pcall(require, "prosody.core.certmanager");
+	local ssl_ctx;
+	if ok then
+		local ctx, err = certmgr.create_context(session.from_host, "client",
+		                                         nil, nil, ssl_params);
+		if ctx then
+			ssl_ctx = ctx;
+		else
+			module:log("warn", "Cannot build SSL ctx for S2S WS to %s: %s",
+			           ws_host, tostring(err));
+			fire_error("ssl-error"); return;
+		end
+	else
+		-- Fallback: raw LuaSec context
+		local luasec_ok, luasec = pcall(require, "ssl");
+		if not luasec_ok then
+			module:log("warn", "LuaSec not available for S2S WS outbound");
+			fire_error("ssl-unavailable"); return;
+		end
+		ssl_ctx = luasec.newcontext(ssl_params);
+	end
+
+	server.addclient(ws_host, ws_port, conn_listener, "*a", ssl_ctx);
+end
+
+-- ── End outbound helpers ────────────────────────────────────────────────────
 
 local function session_open_stream(session, from, to)
 	session.send(st.stanza("open", {
@@ -255,6 +438,33 @@ end
 
 function module.add_host(module)
 	module:hook("s2s-read-timeout", keepalive, -0.9);
+
+	-- Outbound: check host-meta.json before standard DNS SRV (priority 100 →
+	-- runs before mod_s2s default at 0).
+	module:hook("s2sout-created", function(event)
+		local session = event.session;
+		if session._ws_tried then return; end
+		local to_host    = session.to_host;
+		local orig_connect = session.connect;
+
+		session.connect = function(self, ...)
+			local args = { ... };
+			discover_s2s_ws(to_host, function(ws_url)
+				if ws_url then
+					connect_s2s_ws_out(self, ws_url, function(err)
+						module:log("warn",
+						  "Outbound S2S WS to %s failed (%s), falling back to TCP",
+						  to_host, tostring(err));
+						self._ws_tried = true;
+						if orig_connect then orig_connect(self, table.unpack(args)); end
+					end);
+				else
+					if orig_connect then orig_connect(self, table.unpack(args)); end
+				end
+			end);
+		end;
+	end, 100);
+
 	module:depends("http");
 	module:provides("http", {
 		name = "s2s-websocket";
