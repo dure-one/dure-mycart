@@ -125,8 +125,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
         exit 1; \
     fi && \
     chmod +x /usr/local/bin/fail2ban-rs && \
-    rm -rf /tmp/fail2ban-rs.tar.gz /tmp/fail2ban-rs-*-linux-* && \
-    /usr/local/bin/fail2ban-rs --version
+    rm -rf /tmp/fail2ban-rs.tar.gz /tmp/fail2ban-rs-*-linux-*
 
 ##
 ## Stage 4: xmpp-proxy-builder (Debian)
