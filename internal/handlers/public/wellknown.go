@@ -29,6 +29,25 @@ func getWebSocketURL() string {
 	return fmt.Sprintf("wss://%s%s", domain, path)
 }
 
+// getS2SWebSocketURL constructs XEP-0468 S2S WebSocket URL from environment variables.
+// Returns empty string if no domain is configured.
+func getS2SWebSocketURL() string {
+	domain := os.Getenv("MYCART_DOMAIN")
+	if domain == "" {
+		domain = os.Getenv("XMPP_DOMAIN")
+	}
+	if domain == "" {
+		return ""
+	}
+
+	path := os.Getenv("XMPP_S2S_WEBSOCKET_PATH")
+	if path == "" {
+		path = "/xmpp-s2s-websocket"
+	}
+
+	return fmt.Sprintf("wss://%s%s", domain, path)
+}
+
 // getBOSHURL constructs BOSH URL from environment variables.
 // Returns empty string if no domain is configured.
 func getBOSHURL() string {
@@ -62,6 +81,7 @@ func HostMetaXML(c fiber.Ctx) error {
 
 	wsURL := getWebSocketURL()
 	boshURL := getBOSHURL()
+	s2sWsURL := getS2SWebSocketURL()
 
 	xrd := "<?xml version='1.0' encoding='utf-8'?>\n<XRD xmlns='http://docs.oasis-open.org/ns/xri/xrd-1.0'>\n"
 	if wsURL != "" {
@@ -69,6 +89,9 @@ func HostMetaXML(c fiber.Ctx) error {
 	}
 	if boshURL != "" {
 		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:xbosh\" href=\"%s\" />\n", boshURL)
+	}
+	if s2sWsURL != "" {
+		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:s2s-websocket\" href=\"%s\" />\n", s2sWsURL)
 	}
 	xrd += "</XRD>"
 
@@ -89,6 +112,7 @@ func HostMetaJSON(c fiber.Ctx) error {
 
 	wsURL := getWebSocketURL()
 	boshURL := getBOSHURL()
+	s2sWsURL := getS2SWebSocketURL()
 
 	links := []map[string]string{}
 	if wsURL != "" {
@@ -101,6 +125,12 @@ func HostMetaJSON(c fiber.Ctx) error {
 		links = append(links, map[string]string{
 			"rel":  "urn:xmpp:alt-connections:xbosh",
 			"href": boshURL,
+		})
+	}
+	if s2sWsURL != "" {
+		links = append(links, map[string]string{
+			"rel":  "urn:xmpp:alt-connections:s2s-websocket",
+			"href": s2sWsURL,
 		})
 	}
 

@@ -144,6 +144,18 @@ modules_enabled:append{"log_auth"}
 -- Required for /.well-known/host-meta BOSH discovery and S2S via HTTP
 modules_enabled:append{"bosh"}
 
+-- S2S over WebSocket (XEP-0468) - federation over port 443 via Cloudflare
+-- Allows remote XMPP servers to connect via wss://dure.co/xmpp-s2s-websocket
+modules_enabled:append{"s2s_websocket"}
+consider_s2s_websocket_secure = true  -- TLS handled by mycart reverse proxy
+
+-- S2S over BOSH (custom non-standard) - for explicitly configured BOSH federation
+-- Allows remote XMPP servers to connect via https://dure.co/s2s-bosh
+modules_enabled:append{"bosh_s2s"}
+consider_bosh_s2s_secure = true  -- TLS handled by mycart reverse proxy
+bosh_s2s_max_inactivity = 60     -- Drop idle S2S BOSH sessions after 60s
+bosh_s2s_max_wait = 30           -- Max hold time per request (DoS mitigation)
+
 ---------- HTTP/BOSH CONFIGURATION ----------
 
 -- HTTP configuration for web admin
@@ -179,6 +191,7 @@ http_external_url = "https://${XMPP_DOMAIN}/"
 -- bundled main.js hardcodes that root-relative path.
 http_paths = {
     admin = "/prosody/admin";
+    ["s2s-websocket"] = "/xmpp-s2s-websocket";
 }
 
 ---------- PEP/OMEMO CONFIGURATION ----------

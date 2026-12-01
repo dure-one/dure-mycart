@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XMPP S2S Tester</title>
+<style>
+  :root {
+    --bg: #0f1117; --bg2: #1a1d27; --bg3: #22263a;
+    --fg: #e0e4f0; --fg2: #8892aa; --border: #2e3450;
+    --pass: #22c55e; --fail: #ef4444; --warn: #f59e0b;
+    --info: #60a5fa; --raw: #94a3b8; --sent: #a78bfa;
+    --mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Mono', monospace;
+    --sans: system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--fg); font-family: var(--sans); min-height: 100vh; }
+
+  header { padding: 1.5rem 2rem; border-bottom: 1px solid var(--border); }
+  header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: 0.03em; }
+  header p  { font-size: 0.8rem; color: var(--fg2); margin-top: 0.25rem; }
+
+  main { max-width: 900px; margin: 0 auto; padding: 1.5rem 2rem; }
+
+  .form-row { display: flex; gap: 0.75rem; flex-wrap: wrap; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; min-width: 200px; }
+  label { font-size: 0.75rem; color: var(--fg2); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; }
+  input {
+    background: var(--bg2); border: 1px solid var(--border); color: var(--fg);
+    padding: 0.5rem 0.75rem; border-radius: 6px; font-size: 0.9rem; outline: none;
+    font-family: var(--mono); transition: border-color 0.15s;
+  }
+  input:focus { border-color: var(--info); }
+  button {
+    background: var(--info); color: #0f1117; border: none; border-radius: 6px;
+    padding: 0.5rem 1.25rem; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    white-space: nowrap; transition: opacity 0.15s;
+  }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button:not(:disabled):hover { opacity: 0.85; }
+
+  .controls { display: flex; gap: 0.5rem; align-items: center; }
+  #clearBtn {
+    background: var(--bg3); color: var(--fg2); font-size: 0.8rem; padding: 0.4rem 0.75rem;
+  }
+
+  #status { margin: 1rem 0 0.5rem; font-size: 0.8rem; color: var(--fg2); min-height: 1.2em; }
+
+  #log {
+    background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 1rem; font-family: var(--mono); font-size: 0.78rem; line-height: 1.6;
+    min-height: 300px; max-height: calc(100vh - 260px); overflow-y: auto;
+    white-space: pre-wrap; word-break: break-all;
+  }
+  #log:empty::before { content: 'Results will appear here…'; color: var(--fg2); font-style: italic; }
+
+  .row { display: flex; gap: 0.6rem; align-items: baseline; padding: 0.1rem 0; }
+  .ts  { color: var(--fg2); font-size: 0.7rem; min-width: 85px; flex-shrink: 0; }
+  .step { min-width: 180px; flex-shrink: 0; color: var(--fg2); font-weight: 500; }
+  .badge {
+    font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 3px;
+    min-width: 44px; text-align: center; flex-shrink: 0;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .badge-PASS { background: #14532d; color: var(--pass); }
+  .badge-FAIL { background: #450a0a; color: var(--fail); }
+  .badge-WARN { background: #451a03; color: var(--warn); }
+  .badge-INFO { background: #1e3a5f; color: var(--info); }
+  .badge-RUNNING { background: #1e3a5f; color: #93c5fd; }
+  .badge-SENT { background: #2e1065; color: var(--sent); }
+  .badge-RAW  { background: var(--bg3); color: var(--raw); }
+  .badge-SKIP { background: var(--bg3); color: var(--fg2); }
+  .detail { color: var(--fg); flex: 1; }
+  .detail-RAW { color: var(--raw); }
+  .detail-SENT { color: var(--sent); }
+
+  .sep { border-top: 1px solid var(--border); margin: 0.4rem 0; }
+  .row-DONE .detail { color: var(--pass); font-weight: 600; }
+  .row-FAIL .step, .row-FAIL .detail { color: var(--fail); }
+</style>
+</head>
+<body>
+<header>
+  <h1>XMPP S2S Federation Tester</h1>
+  <p>DNS SRV · STARTTLS · XEP-0368 Direct TLS · XEP-0156 host-meta · XEP-0468 WebSocket S2S · BOSH S2S</p>
+</header>
+<main>
+  <div class="form-row">
+    <div class="field">
+      <label for="target">Target domain</label>
+      <input id="target" type="text" placeholder="jabber.org" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="source">From domain (your domain)</label>
+      <input id="source" type="text" placeholder="dure.co" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="controls">
+      <button id="runBtn">Run test</button>
+      <button id="clearBtn">Clear</button>
+    </div>
+  </div>
+  <div id="status"></div>
+  <div id="log" role="log" aria-live="polite"></div>
+</main>
+
+<script>
+  const targetEl = document.getElementById('target');
+  const sourceEl = document.getElementById('source');
+  const runBtn   = document.getElementById('runBtn');
+  const clearBtn = document.getElementById('clearBtn');
+  const logEl    = document.getElementById('log');
+  const statusEl = document.getElementById('status');
+
+  const WS_URL = `ws://${location.host}`;
+  let ws = null;
+
+  const STEP_LABELS = {
+    START:            'Start',
+    DNS_SRV:          'DNS SRV (standard)',
+    DNS_SRV_TLS:      'DNS SRV (XEP-0368)',
+    STD_TCP:          'TCP connect',
+    STD_STREAM:       'Stream open',
+    STD_DATA:         'Server data',
+    STD_STARTTLS:     'STARTTLS',
+    STD_TLS:          'TLS upgrade',
+    STD_SECURE:       'Encrypted data',
+    STD_FEATURES:     'Stream features',
+    STD_DONE:         'Standard path done',
+    DIRECT_TLS_CONNECT: 'Direct TLS (XEP-0368)',
+    DIRECT_TLS_TLS:   'Direct TLS verify',
+    DIRECT_TLS_DATA:  'Direct TLS data',
+    DIRECT_TLS_FEATURES: 'Direct TLS features',
+    HOST_META:        'XEP-0156 host-meta',
+    WS_S2S_CONNECT:   'WS S2S connect',
+    WS_S2S_PROTO:     'WS S2S protocol',
+    WS_S2S_OPEN:      'WS S2S open frame',
+    WS_S2S_RESPONSE:  'WS S2S response',
+    WS_S2S_FRAMING:   'WS S2S framing NS',
+    WS_S2S_FEATURES:  'WS S2S features',
+    WS_S2S:              'WS S2S (XEP-0468)',
+    BOSH_S2S:            'BOSH S2S (skip/run)',
+    BOSH_S2S_SESSION:    'BOSH S2S session',
+    BOSH_S2S_FEATURES:   'BOSH S2S features',
+    BOSH_S2S_DIALBACK:   'BOSH S2S dialback',
+    BOSH_S2S_TERM:       'BOSH S2S terminate',
+    DONE:                '✓ All tests done',
+    ERROR:            'Error',
+  };
+
+  function appendRow(msg) {
+    const { ts, step, status, detail } = msg;
+
+    if (step === 'START') {
+      const sep = document.createElement('div');
+      sep.className = 'sep';
+      logEl.appendChild(sep);
+    }
+
+    const row = document.createElement('div');
+    row.className = `row row-${status} row-step-${step}`;
+
+    const time = new Date(ts).toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const label = STEP_LABELS[step] || step;
+
+    row.innerHTML =
+      `<span class="ts">${time}</span>` +
+      `<span class="step">${label}</span>` +
+      `<span class="badge badge-${status}">${status}</span>` +
+      `<span class="detail detail-${status}">${escHtml(detail)}</span>`;
+
+    logEl.appendChild(row);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function setStatus(msg, color) {
+    statusEl.textContent = msg;
+    statusEl.style.color = color || 'var(--fg2)';
+  }
+
+  function connect() {
+    return new Promise((resolve, reject) => {
+      const sock = new WebSocket(WS_URL);
+      sock.onopen  = () => resolve(sock);
+      sock.onerror = (e) => reject(new Error('WebSocket error'));
+    });
+  }
+
+  runBtn.addEventListener('click', async () => {
+    const target = targetEl.value.trim();
+    const source = sourceEl.value.trim() || 'tester.local';
+    if (!target) { setStatus('Enter a target domain', 'var(--warn)'); return; }
+
+    runBtn.disabled = true;
+    setStatus('Connecting…');
+
+    try {
+      ws = await connect();
+      setStatus(`Testing ${target}…`, 'var(--info)');
+
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        appendRow(msg);
+        if (msg.step === 'DONE' || msg.step === 'ERROR') {
+          setStatus(msg.step === 'DONE' ? `Done — ${target}` : `Error: ${msg.detail}`,
+                    msg.step === 'DONE' ? 'var(--pass)' : 'var(--fail)');
+          runBtn.disabled = false;
+          ws.close();
+        }
+      };
+
+      ws.onerror = () => { setStatus('WebSocket error', 'var(--fail)'); runBtn.disabled = false; };
+      ws.onclose = () => { if (runBtn.disabled) { setStatus('Disconnected', 'var(--fail)'); runBtn.disabled = false; } };
+
+      ws.send(JSON.stringify({ action: 'TEST_S2S', targetDomain: target, sourceDomain: source }));
+    } catch (err) {
+      setStatus(`Failed to connect to tester server: ${err.message}`, 'var(--fail)');
+      runBtn.disabled = false;
+    }
+  });
+
+  clearBtn.addEventListener('click', () => {
+    logEl.innerHTML = '';
+    statusEl.textContent = '';
+  });
+
+  targetEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') runBtn.click(); });
+  sourceEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') runBtn.click(); });
+</script>
+</body>
+</html>

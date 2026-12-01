@@ -9,6 +9,55 @@ import (
 	"github.com/dure-one/dure-mycart/internal/testutil"
 )
 
+func TestGetS2SWebSocketURL(t *testing.T) {
+	tests := []struct {
+		name         string
+		mycartDomain string
+		xmppDomain   string
+		s2sPath      string
+		wantURL      string
+	}{
+		{
+			name:         "uses MYCART_DOMAIN with default path",
+			mycartDomain: "example.com",
+			wantURL:      "wss://example.com/xmpp-s2s-websocket",
+		},
+		{
+			name:       "falls back to XMPP_DOMAIN",
+			xmppDomain: "xmpp.example.com",
+			wantURL:    "wss://xmpp.example.com/xmpp-s2s-websocket",
+		},
+		{
+			name:         "uses custom XMPP_S2S_WEBSOCKET_PATH",
+			mycartDomain: "example.com",
+			s2sPath:      "/s2s-ws",
+			wantURL:      "wss://example.com/s2s-ws",
+		},
+		{
+			name:    "returns empty when no domain configured",
+			wantURL: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.xmppDomain != "" {
+				t.Setenv("XMPP_DOMAIN", tt.xmppDomain)
+			}
+			if tt.s2sPath != "" {
+				t.Setenv("XMPP_S2S_WEBSOCKET_PATH", tt.s2sPath)
+			}
+			url := getS2SWebSocketURL()
+			if url != tt.wantURL {
+				t.Errorf("getS2SWebSocketURL() = %q, want %q", url, tt.wantURL)
+			}
+		})
+	}
+}
+
 func TestGetBOSHURL(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -176,6 +225,15 @@ func TestHostMetaXML(t *testing.T) {
 			wantStatus: http.StatusOK,
 			wantNotContain: "urn:xmpp:alt-connections:xbosh",
 		},
+		{
+			name:         "includes S2S WebSocket link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`<Link rel="urn:xmpp:alt-connections:s2s-websocket"`,
+				`href="wss://example.com/xmpp-s2s-websocket"`,
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -266,6 +324,15 @@ func TestHostMetaJSON(t *testing.T) {
 			wantContains: []string{
 				`"rel":"urn:xmpp:alt-connections:xbosh"`,
 				`"href":"https://example.com/http-bind"`,
+			},
+		},
+		{
+			name:         "includes S2S WebSocket link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`"rel":"urn:xmpp:alt-connections:s2s-websocket"`,
+				`"href":"wss://example.com/xmpp-s2s-websocket"`,
 			},
 		},
 	}

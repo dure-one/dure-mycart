@@ -1,0 +1,515 @@
+-- mod_bosh_s2s: S2S over BOSH (XEP-0124 / XEP-0206 adapted for server-to-server)
+-- Based on mod_bosh.lua; swaps c2s sessionmanager for s2smanager and uses
+-- jabber:server stream semantics.
+--
+-- Non-standard extension: no XMPP server discovers this endpoint automatically.
+-- Both endpoints must be explicitly configured to use /s2s-bosh for federation.
+-- Authentication via Server Dialback (XEP-0220) or SASL EXTERNAL if the reverse
+-- proxy forwards client TLS certificates.
+
+module:set_global();
+
+local new_xmpp_stream    = require "prosody.util.xmppstream".new;
+local s2smanager         = require "prosody.core.s2smanager";
+local new_uuid           = require "prosody.util.uuid".generate;
+local core_process_stanza = prosody.core_process_stanza;
+local st                 = require "prosody.util.stanza";
+local log                = module._log;
+local math_min           = math.min;
+local tostring, type     = tostring, type;
+local traceback          = debug.traceback;
+local runner             = require "prosody.util.async".runner;
+local nameprep           = require "prosody.util.encodings".stringprep.nameprep;
+local cache              = require "prosody.util.cache";
+
+local xmlns_streams      = "http://etherx.jabber.org/streams";
+local xmlns_xmpp_streams = "urn:ietf:params:xml:ns:xmpp-streams";
+local xmlns_bosh         = "http://jabber.org/protocol/httpbind";
+local xmlns_xbosh        = "urn:xmpp:xbosh";
+local xmlns_server       = "jabber:server";
+local xmlns_dialback     = "jabber:server:dialback";
+
+-- BOSH stream parser: default namespace is jabber:server (not jabber:client)
+local stream_callbacks = {
+	stream_ns = xmlns_bosh, stream_tag = "body", default_ns = xmlns_server
+};
+
+local BOSH_HOLD         = 1;
+local BOSH_MAX_REQUESTS = 2;
+
+local bosh_max_inactivity = module:get_option_period("bosh_s2s_max_inactivity", 60);
+local bosh_max_polling    = module:get_option_period("bosh_s2s_max_polling", 5);
+local bosh_max_wait       = module:get_option_period("bosh_s2s_max_wait", 120);
+local consider_secure     = module:get_option_boolean("consider_bosh_s2s_secure");
+-- s2s uses a larger stanza limit than c2s
+local unauthed_stanza_size_limit = module:get_option_integer("s2s_stanza_size_limit", 512000, 1000);
+local max_child_elements = module:get_option_integer("s2s_max_child_elements", 25000, 0);
+
+local t_insert, t_remove, t_concat = table.insert, table.remove, table.concat;
+
+-- Shared session table (keyed by sid)
+local sessions = module:shared("sessions");
+
+local measure_active   = module:measure("active_sessions",   "amount");
+local measure_inactive = module:measure("inactive_sessions", "amount");
+local report_bad_host  = module:measure("bad_host",  "rate");
+local report_bad_sid   = module:measure("bad_sid",   "rate");
+local report_new_sid   = module:measure("new_sid",   "rate");
+local report_timeout   = module:measure("timeout",   "rate");
+
+module:hook("stats-update", function ()
+	local active, inactive = 0, 0;
+	for _, session in pairs(sessions) do
+		if #session.requests > 0 then active = active + 1;
+		else inactive = inactive + 1; end
+	end
+	measure_active(active);
+	measure_inactive(inactive);
+end);
+
+function on_destroy_request(request)
+	local log = request.log or log;
+	log("debug", "Request destroyed: %s", request);
+	local session = sessions[request.context.sid];
+	if session then
+		log = session.log or log;
+		local requests = session.requests;
+		for i, r in ipairs(requests) do
+			if r == request then t_remove(requests, i); break; end
+		end
+		local max_inactive = session.bosh_max_inactive;
+		if max_inactive and #requests == 0 then
+			if session.inactive_timer then session.inactive_timer:stop(); end
+			session.inactive_timer = module:add_timer(max_inactive, session_timeout, session,
+				request.context, "BOSH S2S client silent for over "..max_inactive.." seconds");
+			(session.log or log)("debug", "BOSH S2S session marked inactive (for %ds)", max_inactive);
+		end
+		if session.bosh_wait_timer then
+			session.bosh_wait_timer:stop();
+			session.bosh_wait_timer = nil;
+		end
+	end
+end
+
+function session_timeout(now, session, context, reason) -- luacheck: ignore 212/now
+	if not session.destroyed then
+		report_timeout();
+		sessions[context.sid] = nil;
+		s2smanager.destroy_session(session, reason);
+	end
+end
+
+function handle_POST(event)
+	local request, response = event.request, event.response;
+	local log = request.log or log;
+	response.on_destroy = on_destroy_request;
+	local body = request.body;
+
+	local context = { request = request, response = response, notopen = true };
+	local stream = new_xmpp_stream(context, stream_callbacks, unauthed_stanza_size_limit, {
+		max_elements = max_child_elements;
+	});
+	response.context = context;
+	context.stream = stream;
+
+	local headers = response.headers;
+	headers.content_type = "text/xml; charset=utf-8";
+
+	local ok, err = stream:feed(body);
+	if not ok then
+		module:log("warn", "Error parsing BOSH S2S payload: %s", err);
+		local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+			["xmlns:stream"] = xmlns_streams, condition = "bad-request" });
+		return tostring(close_reply);
+	end
+
+	local session = sessions[context.sid];
+	if session then
+		if session.inactive_timer and #session.requests > 0 then
+			session.inactive_timer:stop();
+			session.inactive_timer = nil;
+		end
+		if session.bosh_wait_timer then
+			session.bosh_wait_timer:stop();
+			session.bosh_wait_timer = nil;
+		end
+
+		local r = session.requests;
+		log("debug", "S2S BOSH session %s has %d/%d requests open", context.sid, #r, BOSH_HOLD);
+		if #r > BOSH_HOLD then
+			if #session.send_buffer > 0 then
+				session.send(t_concat(session.send_buffer));
+				session.send_buffer = {};
+			else
+				session.send("");
+			end
+		elseif #session.send_buffer > 0 then
+			local resp = t_concat(session.send_buffer);
+			session.send_buffer = {};
+			session.send(resp);
+		end
+
+		if not response.finished then
+			log("debug", "No pending data, holding request");
+		end
+
+		if session.bosh_terminate then
+			session.log("debug", "Closing S2S BOSH session with %d requests open", #session.requests);
+			session:close();
+			return nil;
+		else
+			if session.bosh_wait and #session.requests > 0 then
+				session.bosh_wait_timer = module:add_timer(session.bosh_wait,
+					after_bosh_wait, session.requests[1], session);
+			end
+			return true;
+		end
+	elseif response.finished or context.ignore_request then
+		return;
+	end
+	module:log("warn", "Unable to associate S2S BOSH request with session (incomplete request?)");
+	report_bad_sid();
+	local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+		["xmlns:stream"] = xmlns_streams, condition = "item-not-found" });
+	return tostring(close_reply).."\n";
+end
+
+function after_bosh_wait(now, request, session) -- luacheck: ignore 212
+	if request.conn then session.send(""); end
+end
+
+local function bosh_reset_stream(session) session.notopen = true; end
+
+local stream_xmlns_attr = { xmlns = xmlns_xmpp_streams };
+local function bosh_close_stream(session, reason)
+	(session.log or log)("info", "BOSH S2S client disconnected: %s",
+		(reason and reason.condition or reason) or "session close");
+
+	local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+		["xmlns:stream"] = xmlns_streams });
+
+	if reason then
+		close_reply.attr.condition = "remote-stream-error";
+		if type(reason) == "string" then
+			close_reply:tag("stream:error"):tag(reason, { xmlns = xmlns_xmpp_streams });
+		elseif st.is_stanza(reason) then
+			close_reply = reason;
+		elseif type(reason) == "table" then
+			if reason.condition then
+				close_reply:tag("stream:error"):tag(reason.condition, stream_xmlns_attr):up();
+				if reason.text then
+					close_reply:tag("text", stream_xmlns_attr):text(reason.text):up();
+				end
+				if reason.extra then close_reply:add_child(reason.extra); end
+			end
+		end
+		log("info", "Disconnecting S2S BOSH peer, <stream:error>: %s", close_reply);
+	end
+
+	local response_body = tostring(close_reply);
+	for _, held_request in ipairs(session.requests) do
+		held_request:send(response_body);
+	end
+	sessions[session.sid] = nil;
+	s2smanager.destroy_session(session);
+end
+
+local runner_callbacks = {};
+
+function stream_callbacks.streamopened(context, attr)
+	local request, response = context.request, context.response;
+	local log = request.log or log;
+	local sid, rid = attr.sid, tonumber(attr.rid);
+	log("debug", "BOSH S2S body open (sid: %s)", sid or "<none>");
+	context.rid = rid;
+
+	if not sid then
+		-- New incoming s2s BOSH session
+		context.notopen = nil;
+
+		if not attr.to then
+			log("debug", "BOSH S2S client connected without 'to' attribute");
+			report_bad_host();
+			local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+				["xmlns:stream"] = xmlns_streams, condition = "improper-addressing" });
+			response:send(tostring(close_reply));
+			return;
+		end
+
+		local to_host = nameprep(attr.to);
+		if not to_host then
+			log("debug", "BOSH S2S client sent invalid 'to' domain: %s", attr.to);
+			report_bad_host();
+			local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+				["xmlns:stream"] = xmlns_streams, condition = "improper-addressing" });
+			response:send(tostring(close_reply));
+			return;
+		end
+
+		-- Intentionally no local-host existence check here: the connecting party
+		-- is a remote server, not a local client. The local VirtualHost exists
+		-- only as the destination, not the authenticating entity.
+
+		local from_host = nameprep(attr.from or "");
+
+		local wait = tonumber(attr.wait);
+		if not rid or not wait or wait < 0 or wait % 1 ~= 0 then
+			log("debug", "BOSH S2S client sent invalid rid or wait: rid=%s wait=%s", attr.rid, attr.wait);
+			local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+				["xmlns:stream"] = xmlns_streams, condition = "bad-request" });
+			response:send(tostring(close_reply));
+			return;
+		end
+		wait = math_min(wait, bosh_max_wait);
+
+		sid = new_uuid();
+
+		-- Create incoming s2s session over the HTTP conn
+		local session = s2smanager.new_incoming(request.conn);
+		session.sid         = sid;
+		session.to_host     = to_host;
+		session.from_host   = from_host;
+		session.type        = "s2sin_unauthed";
+		session.rid         = rid - 1;
+		session.streamid    = sid;
+		session.bosh_wait   = wait;
+		session.bosh_max_inactive = bosh_max_inactivity;
+		session.bosh_responses = cache.new(BOSH_HOLD + 1):table();
+		session.requests    = {};
+		session.send_buffer = {};
+		session.stanza_size_limit = unauthed_stanza_size_limit;
+		session.reset_stream  = bosh_reset_stream;
+		session.close         = bosh_close_stream;
+		session.dispatch_stanza = core_process_stanza;
+		session.notopen       = true;
+		session.secure        = consider_secure or request.secure;
+		sessions[sid]         = session;
+
+		session.thread = runner(function(stanza)
+			session:dispatch_stanza(stanza);
+		end, runner_callbacks, session);
+
+		session.log("debug", "BOSH S2S session created for %s → %s from %s",
+			from_host or "?", to_host, session.ip or "?");
+		log("info", "New BOSH S2S session, sid '%s'", sid);
+		report_new_sid();
+
+		module:fire_event("bosh-s2s-session", { session = session, request = request });
+
+		local creating_session = true;
+		local r = session.requests;
+
+		-- rawsend: queues outgoing XML into send_buffer and flushes via held HTTP request.
+		-- Uses jabber:server namespace (not jabber:client).
+		function session.rawsend(s)
+			if s.attr and not s.attr.xmlns then
+				s = st.clone(s);
+				s.attr.xmlns = xmlns_server;
+			end
+			s = session.filter("bytes/out", tostring(s));
+			if not s then return true end
+			t_insert(session.send_buffer, tostring(s));
+
+			local oldest_request = r[1];
+			if oldest_request and not session.bosh_processing then
+				log("debug", "BOSH S2S: flushing via held request");
+				local body_attr = {
+					xmlns = xmlns_bosh,
+					["xmlns:stream"] = xmlns_streams,
+					["xmlns:db"]     = xmlns_dialback,
+					type = session.bosh_terminate and "terminate" or nil;
+					sid  = sid;
+				};
+				if creating_session then
+					creating_session = nil;
+					body_attr.requests = tostring(BOSH_MAX_REQUESTS);
+					body_attr.hold     = tostring(BOSH_HOLD);
+					body_attr.inactivity = tostring(bosh_max_inactivity);
+					body_attr.polling  = tostring(bosh_max_polling);
+					body_attr.wait     = tostring(session.bosh_wait);
+					body_attr.authid   = sid;
+					body_attr.secure   = "true";
+					body_attr.ver      = "1.6";
+					body_attr.from     = session.to_host;
+					body_attr["xmlns:xmpp"] = xmlns_xbosh;
+					body_attr["xmpp:version"] = "1.0";
+				end
+				local response_xml = st.stanza("body", body_attr):top_tag()
+					..t_concat(session.send_buffer).."</body>";
+				session.bosh_responses[oldest_request.context.rid] = response_xml;
+				oldest_request:send(response_xml);
+				session.send_buffer = {};
+			end
+			return true;
+		end
+
+		-- sends2s: alias so the s2s router can push outbound stanzas into this session
+		session.sends2s = session.send;
+
+		request.sid = sid;
+	end
+
+	local session = sessions[sid];
+	if not session then
+		log("info", "BOSH S2S client used unknown sid '%s'", sid);
+		report_bad_sid();
+		response:send(tostring(st.stanza("body", {
+			xmlns = xmlns_bosh, type = "terminate", condition = "item-not-found"
+		})));
+		context.notopen = nil;
+		return;
+	end
+
+	session.conn   = request.conn;
+	session.stream = context.stream;
+
+	if session.stanza_size_limit then
+		session.stream:set_stanza_size_limit(session.stanza_size_limit);
+	end
+
+	if session.rid then
+		local diff = rid - session.rid;
+		session.log("debug", "rid: %d, sess: %d, diff: %d", rid, session.rid, diff);
+		if diff ~= 1 then
+			context.sid = sid;
+			context.notopen = nil;
+			if diff == 2 then
+				context.defer = true;
+				session.bosh_deferred = {
+					context = context, sid = sid, rid = rid,
+					terminate = attr.type == "terminate"
+				};
+				return;
+			end
+			context.ignore = true;
+			if session.bosh_responses[rid] then
+				session.log("debug", "rid repeated, replaying cached response");
+				response:send(session.bosh_responses[rid]);
+				return;
+			elseif diff == 0 then
+				session.log("debug", "current rid repeated, ignoring stanzas");
+				t_insert(session.requests, response);
+				context.sid = sid;
+				return;
+			end
+			session.log("debug", "rid out of range: %d (diff %d)", rid, diff);
+			response:send(tostring(st.stanza("body", {
+				xmlns = xmlns_bosh, type = "terminate", condition = "item-not-found"
+			})));
+			return;
+		end
+		session.rid = rid;
+	end
+
+	if attr.type == "terminate" then session.bosh_terminate = true; end
+
+	context.notopen = nil;
+	t_insert(session.requests, response);
+	context.sid = sid;
+	session.bosh_processing = true;
+
+	-- Send s2s stream features on first (or restarted) stream
+	if session.notopen then
+		local features = st.stanza("stream:features", { ["xmlns:db"] = xmlns_dialback });
+		if prosody.hosts[session.to_host] then
+			module:context(session.to_host):fire_event(
+				"s2s-stream-features", { origin = session, features = features });
+		else
+			module:fire_event(
+				"s2s-stream-features", { origin = session, features = features });
+		end
+		session.send(features);
+		session.notopen = nil;
+	end
+end
+
+local function handleerr(err)
+	log("error", "Traceback[bosh-s2s]: %s", traceback(err, 2));
+end
+
+function runner_callbacks:error(err) -- luacheck: ignore 212/self
+	return handleerr(err);
+end
+
+function stream_callbacks.handlestanza(context, stanza)
+	if context.ignore then return; end
+	local session = sessions[context.sid];
+	if session then
+		if stanza.attr.xmlns == xmlns_bosh then stanza.attr.xmlns = nil; end
+		if context.defer and session.bosh_deferred then
+			log("debug", "Deferring S2S BOSH stanza");
+			t_insert(session.bosh_deferred, stanza);
+		else
+			stanza = session.filter("stanzas/in", stanza);
+			session.thread:run(stanza);
+		end
+	else
+		log("debug", "No S2S BOSH session for stanza (sid: %s)", context.sid or "none");
+	end
+end
+
+function stream_callbacks.streamclosed(context)
+	local session = sessions[context.sid];
+	if session then
+		if not context.defer and session.bosh_deferred then
+			local deferred = session.bosh_deferred;
+			local deferred_context = deferred.context;
+			session.bosh_deferred = nil;
+			log("debug", "Handling deferred S2S BOSH stanzas from rid %d", deferred.rid);
+			session.rid = deferred.rid;
+			t_insert(session.requests, deferred_context.response);
+			for _, stanza in ipairs(deferred) do
+				stream_callbacks.handlestanza(deferred_context, stanza);
+			end
+			if deferred.terminate then session.bosh_terminate = true; end
+		end
+		session.bosh_processing = false;
+		if #session.send_buffer > 0 then session.send(""); end
+	end
+end
+
+function stream_callbacks.error(context, error)
+	if not context.sid then
+		log("debug", "Error parsing BOSH S2S request: %s", error);
+		local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+			["xmlns:stream"] = xmlns_streams, condition = "bad-request" });
+		context.response:send(tostring(close_reply));
+		return;
+	end
+	local session = sessions[context.sid];
+	(session and session.log or log)("warn", "Error parsing BOSH S2S request: %s", error);
+	if error == "stream-error" then
+		session:close();
+	else
+		session:close({ condition = "bad-format", text = "Error processing stream" });
+	end
+end
+
+local function GET_response(event)
+	return module:fire_event("http-message", {
+		response = event.response;
+		title = "Prosody BOSH S2S endpoint";
+		message = "BOSH S2S endpoint (custom s2s-over-BOSH federation). Point a configured peer at this URL.";
+		warning = not (consider_secure or event.request.secure)
+			and "This endpoint is not considered secure!" or nil;
+	}) or "BOSH S2S endpoint.";
+end
+
+function module.add_host(module)
+	module:depends("s2s");
+	module:depends("http");
+	module:provides("http", {
+		default_path = "/s2s-bosh";
+		cors = { enabled = true };
+		route = {
+			["GET"]    = GET_response;
+			["GET /"]  = GET_response;
+			["POST"]   = handle_POST;
+			["POST /"] = handle_POST;
+		};
+	});
+end
+
+if require "prosody.core.modulemanager".get_modules_for_host("*"):contains(module.name) then
+	module:add_host();
+end
