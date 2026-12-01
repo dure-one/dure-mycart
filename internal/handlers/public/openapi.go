@@ -1,14 +1,15 @@
 package handlers
 
 import (
-	"os"
-	"path/filepath"
+	"encoding/json"
 	"sync"
 
+	"github.com/gofiber/fiber/v3"
+
+	swaggerdocs "github.com/dure-one/dure-mycart/docs/swagger"
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
 	"github.com/dure-one/dure-mycart/internal/seo"
-	"github.com/gofiber/fiber/v3"
 )
 
 var (
@@ -24,16 +25,30 @@ func OpenAPISpec(c fiber.Ctx) error {
 	}
 
 	specOnce.Do(func() {
-		specPath := filepath.Join("docs", "swagger", "swagger.json")
-		specData, _ = os.ReadFile(specPath)
+		specData, _ = swaggerdocs.FS.ReadFile("swagger.json")
 	})
 
 	if len(specData) == 0 {
 		return c.SendStatus(fiber.StatusNotFound)
 	}
 
+	// Patch host and schemes per-request so Swagger UI builds correct URLs.
+	// swagger.json has a hardcoded host/no schemes; override with the
+	// actual request host and protocol to prevent "URL scheme must be
+	// http or https" errors in the browser.
+	var spec map[string]any
+	if err := json.Unmarshal(specData, &spec); err != nil {
+		return c.SendStatus(fiber.StatusInternalServerError)
+	}
+	spec["host"] = c.Host()
+	spec["schemes"] = []string{c.Scheme()}
+	patched, err := json.Marshal(spec)
+	if err != nil {
+		return c.SendStatus(fiber.StatusInternalServerError)
+	}
+
 	m := seo.NewMatcher(s.OpenAPIInclude, s.OpenAPIExclude)
-	filtered, err := seo.FilterSpec(specData, m)
+	filtered, err := seo.FilterSpec(patched, m)
 	if err != nil {
 		return c.SendStatus(fiber.StatusInternalServerError)
 	}
