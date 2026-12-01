@@ -74,6 +74,17 @@ for f in render-prosody-config.sh render-xmpp-proxy-config.sh pull-test-image.sh
 done
 
 echo ""
+echo "=== Module naming ==="
+
+grep -q 'mod_websocket_s2s' "$README" \
+  && pass "README uses mod_websocket_s2s (not old mod_s2s_websocket)" \
+  || fail "README uses mod_websocket_s2s" "mod_websocket_s2s not found in README"
+
+! grep -q 'mod_s2s_websocket' "$README" \
+  && pass "README does not contain old mod_s2s_websocket name" \
+  || fail "README does not contain old mod_s2s_websocket name" "Old name still present"
+
+echo ""
 echo "=== node_modules not tracked ==="
 
 tracked=$(git -C "$STACK" ls-files tools/xmpp-s2s-tester/node_modules/ 2>/dev/null | wc -l)

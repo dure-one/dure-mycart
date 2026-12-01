@@ -22,7 +22,7 @@
 <tr><td><b>Certificate validation</b></td><td>All outgoing S2S connections use xmpp-proxy's <code>XmppServerCertVerifier</code> (CA roots + POSH + key pinning). Prosody's <code>s2s_secure_auth=false</code> is safe — validation happens in xmpp-proxy.</td></tr>
 <tr><td><b>IP preservation</b></td><td>PROXY protocol v1 from xmpp-proxy to Prosody preserves real client IPs for logging and fail2ban-rs banning.</td></tr>
 <tr><td><b>Intrusion prevention</b></td><td>fail2ban-rs monitors Prosody, mycart, and xmpp-proxy logs; bans abusive IPs via nftables.</td></tr>
-<tr><td><b>Custom Prosody modules</b></td><td>mod_net_proxy (PROXY protocol), mod_s2s_websocket (XEP-0468), mod_bosh_s2s (S2S over BOSH).</td></tr>
+<tr><td><b>Custom Prosody modules</b></td><td>mod_net_proxy (PROXY protocol), mod_websocket_s2s (XEP-0468), mod_bosh_s2s (S2S over BOSH).</td></tr>
 </table>
 
 ---
@@ -47,7 +47,7 @@ flowchart LR
     subgraph prosody container
         P["Prosody 13.0"]
         NP[mod_net_proxy]
-        WS[mod_s2s_websocket]
+        WS[mod_websocket_s2s]
         BS[mod_bosh_s2s]
     end
 
@@ -171,7 +171,7 @@ Implements PROXY protocol v1/v2 for Prosody. Receives connections from xmpp-prox
 - Configured via `proxy_port_mappings`, `proxy_trusted_proxies`, `proxy_secure_in`, `proxy_out`
 - Ports `15222` (C2S) and `15269` (S2S) owned exclusively by this module
 
-### mod_s2s_websocket — XEP-0468
+### mod_websocket_s2s — XEP-0468
 
 Accepts inbound S2S connections over WebSocket (`wss://domain/xmpp-s2s-websocket`).
 
@@ -179,7 +179,7 @@ Accepts inbound S2S connections over WebSocket (`wss://domain/xmpp-s2s-websocket
 - Uses `portmanager.get_service("s2s").listener` to hand off to core S2S pipeline
 - Safe `<open>` frame conversion via `oc:top_tag()` (no raw attribute concatenation)
 - Keepalive via WebSocket ping on `s2s-read-timeout` hook
-- Enable: `consider_s2s_websocket_secure = true` (set in template)
+- Enable: `consider_websocket_s2s_secure = true` (set in template, controlled by `PROSODY_ENABLE_WEBSOCKET`)
 
 ### mod_bosh_s2s — S2S over BOSH
 
@@ -188,7 +188,7 @@ Accepts inbound S2S connections over BOSH HTTP (`https://domain/s2s-bosh`). Non-
 - Uses `s2smanager.new_incoming()`, `jabber:server` namespace, `sends2s` alias
 - Fires `s2s-stream-features` (not `stream-features`)
 - Server Dialback (XEP-0220) supported via `xmlns:db`
-- Enable: `consider_bosh_s2s_secure = true` (set in template)
+- Enable: `consider_bosh_s2s_secure = true` (set in template, controlled by `PROSODY_ENABLE_BOSH`)
 
 Both S2S WebSocket and BOSH S2S endpoints are advertised in `/.well-known/host-meta` and `/.well-known/host-meta.json`.
 
@@ -295,7 +295,7 @@ Static-analysis TDD tests for custom Prosody modules:
 
 ```bash
 cd prosody-mycart-stack
-bash tests/test_s2s_websocket_module.sh   # 12 tests
+bash tests/test_websocket_s2s_module.sh   # 13 tests
 bash tests/test_bosh_s2s_module.sh        # 13 tests
 bash tests/test_readme.sh                 # README + cleanup verification
 ```

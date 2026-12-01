@@ -26,7 +26,7 @@ local stanza_size_limit = module:get_option_integer("s2s_stanza_size_limit", 102
 local frame_buffer_limit = module:get_option_integer("websocket_frame_buffer_limit", 2 * stanza_size_limit, 0);
 local frame_fragment_limit = module:get_option_integer("websocket_frame_fragment_limit", 8, 0);
 local stream_close_timeout = module:get_option_period("s2s_close_timeout", 5);
-local consider_secure = module:get_option_boolean("consider_s2s_websocket_secure");
+local consider_secure = module:get_option_boolean("consider_websocket_s2s_secure");
 
 -- XEP-0468: S2S uses a distinct framing namespace from C2S (XEP-0477)
 local xmlns_framing = "urn:ietf:params:xml:ns:xmpp-framing-server";

@@ -113,7 +113,7 @@ echo ""
 echo "=== Config template ==="
 
 # --- Template enables bosh_s2s ---
-if ! grep -q 'bosh_s2s' "$TEMPLATE"; then
+if ! grep -q '"bosh_s2s"' "$TEMPLATE"; then
     fail "Template enables bosh_s2s" "modules_enabled:append{\"bosh_s2s\"} not found"
 else
     pass "Template enables bosh_s2s"
@@ -124,6 +124,25 @@ if ! grep -q 'consider_bosh_s2s_secure' "$TEMPLATE"; then
     fail "consider_bosh_s2s_secure set" "Option missing from template"
 else
     pass "consider_bosh_s2s_secure set in template"
+fi
+
+# --- Template wraps bosh_s2s in PROSODY_ENABLE_BOSH conditional ---
+if ! grep -q 'PROSODY_ENABLE_BOSH' "$TEMPLATE"; then
+    fail "Template uses PROSODY_ENABLE_BOSH conditional" "Conditional not found"
+else
+    pass "Template uses PROSODY_ENABLE_BOSH conditional"
+fi
+
+echo ""
+echo "=== .env.example ==="
+
+ENV_EXAMPLE="$SCRIPT_DIR/../.env.example"
+
+# --- REVERSE_PROXY_BINDINGS includes /s2s-bosh ---
+if ! grep -q '/s2s-bosh' "$ENV_EXAMPLE"; then
+    fail "REVERSE_PROXY_BINDINGS routes /s2s-bosh" "/s2s-bosh not found in .env.example"
+else
+    pass "REVERSE_PROXY_BINDINGS routes /s2s-bosh"
 fi
 
 echo ""
