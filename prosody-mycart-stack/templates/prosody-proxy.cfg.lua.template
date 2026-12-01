@@ -86,9 +86,11 @@ end
 
 -- Configure which ports expect PROXY protocol headers
 proxy_port_mappings = {
-    [5222] = "c2s",  -- Client-to-server connections
-    [5269] = "s2s"   -- Server-to-server with PROXY protocol (from xmpp-proxy)
+    [15222] = "c2s",  -- Client-to-server connections
+    [15269] = "s2s"   -- Server-to-server with PROXY protocol (from xmpp-proxy)
 }
+
+proxy_ports = { 15222, 15269 }
 
 -- Mark incoming connections from proxy as secure (xmpp-proxy guarantees this)
 proxy_secure_in = true
@@ -100,7 +102,7 @@ c2s_ports = {5222}
 -- create new ports from proxy_port_mappings alone. Without 5269 here, incoming
 -- S2S from remote servers (hitting xmpp-proxy:5269 → 172.19.0.2:5269) has
 -- nothing to land on, breaking inbound federation.
-s2s_ports = {15268, 5269}
+s2s_ports = {15268}
 
 -- Outgoing S2S via xmpp-proxy outgoing listener (for federation)
 -- xmpp-proxy runs in dure-mycart container, accessible via Docker DNS
@@ -132,7 +134,7 @@ Lua.table.insert(modules_enabled, "net_proxy")
 -- Auth logging for fail2ban-rs xmpp-auth jail
 -- mod_saslauth fires authentication-failure event but doesn't log it
 -- This module logs "Failed authentication attempt (<condition>) for user <user>@<host> from IP: <ip>"
-Lua.table.insert(modules_enabled, "log_auth")
+modules_enabled:append{"log_auth"}
 
 ---------- HTTP/BOSH CONFIGURATION ----------
 
