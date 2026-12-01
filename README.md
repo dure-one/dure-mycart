@@ -1,81 +1,30 @@
-# dure-mycart
+<h1 align="center">dure-mycart</h1>
 
-E-commerce platform with integrated XMPP customer support — Go + SvelteKit single-binary application.
+<p align="center">
+  E-commerce platform with integrated XMPP customer support — Go + SvelteKit single-binary application.
+</p>
 
-## Overview
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
+  <a href="https://go.dev/"><img src="https://img.shields.io/badge/Go-1.27-00ADD8?style=for-the-badge&logo=go&logoColor=white" alt="Go 1.27"></a>
+  <a href="https://svelte.dev/"><img src="https://img.shields.io/badge/SvelteKit-Svelte_5-FF3E00?style=for-the-badge&logo=svelte&logoColor=white" alt="SvelteKit Svelte 5"></a>
+  <a href="https://www.sqlite.org/"><img src="https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite"></a>
+  <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
+  <a href="prosody-mycart-stack/docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-stack-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose"></a>
+  <a href="https://xmpp.org/"><img src="https://img.shields.io/badge/XMPP-Prosody_13.0-5cb85c?style=for-the-badge&logo=xmpp&logoColor=white" alt="XMPP Prosody 13.0"></a>
+</p>
 
-dure-mycart is a production-ready e-commerce system built as a downstream fork of [nikescar/mycart:main_dure](https://github.com/nikescar/mycart/tree/main_dure), which derives from [shurco/mycart:main](https://github.com/shurco/mycart). It runs from a single binary with embedded frontends, supports dual database backends (SQLite/PostgreSQL), and includes a complete XMPP-based customer support system powered by Prosody.
+**A production-ready e-commerce system built as a downstream fork of [nikescar/mycart:main_dure](https://github.com/nikescar/mycart/tree/main_dure), which derives from [shurco/mycart:main](https://github.com/shurco/mycart). Runs from a single binary with embedded frontends, supports dual database backends (SQLite/PostgreSQL), and includes a complete XMPP-based customer support system powered by Prosody.**
 
-## Key Features
+<table>
+<tr><td><b>Single binary</b></td><td>Embedded admin and store frontends via <code>go:embed</code>. No separate Node.js runtime in production.</td></tr>
+<tr><td><b>Dual database</b></td><td>SQLite (zero-config default) and PostgreSQL with identical feature parity. Switch at runtime via environment variables.</td></tr>
+<tr><td><b>XMPP customer support</b></td><td>Responder system with MAM sync, workflow automation, and admin panel. Integrates Prosody 13.0 with QUIC and Direct TLS.</td></tr>
+<tr><td><b>Optional sqlc</b></td><td>Choose raw SQL (fast builds) or sqlc-generated type-safe queries at build time. Both backends pass identical test suites.</td></tr>
+<tr><td><b>Product variants</b></td><td>Advanced product configuration inherited from upstream with extended workflow and responder integrations.</td></tr>
+</table>
 
-**Single Binary Deployment:**
-Embedded admin and store frontends via `go:embed`. No separate frontend build or Node.js runtime required in production.
-
-**Dual Database Support:**
-SQLite (zero-config default) and PostgreSQL with identical feature parity. Switch at runtime via environment variables.
-
-**XMPP Customer Support:**
-Complete responder system with message archive sync (MAM), workflow automation, and admin panel. Integrates Prosody 13.0 with QUIC and Direct TLS support.
-
-**Optional Type Safety:**
-Choose between raw SQL (fast builds) or sqlc-generated type-safe queries at build time. Both backends pass identical test suites.
-
-**Product Variants:**
-Advanced product configuration inherited from upstream with extended workflow and responder integrations.
-
-## Installation
-
-**Docker (Recommended):**
-
-Most users deploy via the `prosody-mycart` stack, which includes dure-mycart, xmpp-proxy, and Prosody in a production-ready configuration.
-
-```bash
-cd prosody-mycart-stack
-
-# Configure environment
-cp .env.example .env
-# Edit .env: set XMPP_DOMAIN, MYCART_DOMAIN, XMPP_ADMIN
-
-# Production deployment
-docker compose up -d
-```
-
-**Images used:**
-- `ghcr.io/dure-one/prosody-mycart:latest` - Combined stack (dure-mycart + xmpp-proxy + fail2ban-rs)
-- `prosodyim/prosody:13.0` - XMPP server
-
-**Build from Source (Linux):**
-
-```bash
-git clone https://github.com/dure-one/dure-mycart.git
-cd dure-mycart
-go build -o dure-mycart
-./dure-mycart init
-./dure-mycart serve
-```
-
-**Download Binary:**
-
-```bash
-curl -L https://github.com/dure-one/dure-mycart/releases/latest/download/dure-mycart-linux-amd64 -o dure-mycart
-chmod +x dure-mycart
-./dure-mycart init
-./dure-mycart serve
-```
-
-## Fork Hierarchy
-
-This repository is downstream of `nikescar/mycart:main_dure`, which is derived from `shurco/mycart:main`.
-
-| Repository | Branch | Added Features |
-|------------|--------|----------------|
-| `shurco/mycart` | `main` | • Product variants<br>• Product image ordering |
-| `nikescar/mycart` | `main_dure` | • Optional sqlc support with build tags<br>• sqlc-generated type-safe query layer<br>• SEO settings (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
-| `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
-
-**Technical Note (sqlc imports):**
-
-The sqlc-generated packages exist only in `dure-one/dure-mycart` and do not exist upstream. Import paths in generated code reference `github.com/dure-one/dure-mycart/internal/queries/sqlcgen/*` while the upstream `github.com/shurco/mycart` is imported as a dependency for base types. See commit `199b29c0` for the import path resolution.
+---
 
 ## Quick Start
 
@@ -84,104 +33,209 @@ The sqlc-generated packages exist only in `dure-one/dure-mycart` and do not exis
 | `./dure-mycart init` | Initialize database and config |
 | `./dure-mycart serve` | Start HTTP server (port 8080) |
 | `./dure-mycart install --email <email> --password <pass> --domain <domain>` | CLI-based installation |
-| `go test ./... -count=1 -race` | Run SQLite test suite |
-| `make test-queries-all` | Test all query backends (raw+sqlc × SQLite+PostgreSQL) |
 
-**First-time setup:**
-Visit `http://localhost:8080/_/install` or use the CLI install command above.
+**Docker (Recommended):**
+
+```bash
+cd prosody-mycart-stack
+cp .env.example .env
+# Edit .env: set XMPP_DOMAIN, MYCART_DOMAIN, XMPP_ADMIN
+docker compose up -d
+```
+
+**Build from source:**
+
+```bash
+git clone https://github.com/dure-one/dure-mycart.git
+cd dure-mycart
+go build -o dure-mycart ./cmd
+./dure-mycart init
+./dure-mycart serve
+```
+
+**Download binary:**
+
+```bash
+curl -L https://github.com/dure-one/dure-mycart/releases/latest/download/dure-mycart-linux-amd64 -o dure-mycart
+chmod +x dure-mycart
+./dure-mycart init && ./dure-mycart serve
+```
+
+---
+
+## Architecture
+
+Application layers inside `internal/`:
+
+```mermaid
+flowchart TD
+    subgraph Entry
+        CMD["cmd/main.go"]
+    end
+
+    subgraph Core ["internal/app.go · server.go"]
+        APP["Fiber app setup\nACME · static · embed"]
+        ROUTES["routes/\nAdmin · Public · Site · Swagger"]
+        MW["middleware/\nJWT · CORS · rate-limit"]
+        WAF["waf/\nrequest filtering"]
+    end
+
+    subgraph Handlers ["internal/handlers/"]
+        PUB["public/\nstore · SEO · payments\nwebhooks · well-known"]
+        PRIV["private/\nadmin API · responder\nsellerinfo · digitalfiles"]
+    end
+
+    subgraph QueryLayer ["internal/queries/"]
+        Q["raw SQL\n(default)"]
+        SQLC["sqlcgen/\n(build tag: sqlc)"]
+    end
+
+    subgraph DB ["database backends"]
+        SQ[("SQLite")]
+        PG[("PostgreSQL")]
+    end
+
+    subgraph Features ["internal/ features"]
+        SEO["seo/\nsitemap · robots · llms.txt"]
+        RESP["responder/\nXMPP MAM worker · cron"]
+        WOOK["webhook/\npayment events"]
+        MAIL["mailer/"]
+        CERT["certexport/\nACME TLS share → xmpp-proxy"]
+    end
+
+    CMD --> APP
+    APP --> ROUTES
+    ROUTES --> MW
+    MW --> WAF
+    ROUTES --> PUB
+    ROUTES --> PRIV
+    PUB --> Q
+    PRIV --> Q
+    SQLC -.->|build tag| Q
+    Q --> SQ
+    Q --> PG
+    PRIV --> RESP
+    PRIV --> WOOK
+    APP --> MAIL
+    APP --> CERT
+    PUB --> SEO
+```
+
+---
+
+## Make
+
+```bash
+make help   # full target list
+```
+
+| Group | Target | Description |
+|-------|--------|-------------|
+| **Setup** | `make setup` | Install all prerequisites (npm + Go deps) — run first |
+| **Dev** | `make dev` | Clean cache, rebuild frontends, start server |
+| | `make dev-fast` | Start server without full frontend rebuild |
+| **Build** | `make build` | Raw SQL backend (default) |
+| | `make build-sqlc` | sqlc type-safe backend |
+| | `make build-both` | Both backends side by side |
+| | `make build-all` | Build both frontends (admin + site) |
+| **Test** | `make test` | All Go tests (SQLite) |
+| | `make test-unit` | Unit tests only (fast) |
+| | `make test-sqlite` | Integration tests (SQLite) |
+| | `make test-postgres` | Integration tests (PostgreSQL, requires `TEST_POSTGRES_DSN`) |
+| | `make test-all` | Tests against both SQLite and PostgreSQL |
+| **Query tests** | `make test-queries-all` | 4-mode matrix: raw+sqlc × SQLite+PostgreSQL |
+| **Frontend** | `make e2e-all` | Playwright E2E tests |
+| **sqlc** | `make sqlc-generate` | Generate type-safe query code |
+| | `make sqlc-verify` | Verify generated code is not stale |
+| **Database** | `make migrate-up` | Run migrations (up) |
+| | `make migrate-down` | Run migrations (down) |
+| **Docker** | `make docker-build-test` | Build and push test image to ghcr.io |
+
+---
 
 ## Database Configuration
 
-**SQLite (Default):**
-
-Zero configuration. Database stored at `./lc_base/data.db`.
+**SQLite (default):** zero config, stored at `./lc_base/data.db`.
 
 **PostgreSQL:**
 
 ```bash
-# Via environment variables (recommended)
 export MYCART_DB_DRIVER=postgres
 export MYCART_DB_DSN='postgres://user:password@host:5432/dure-mycart?sslmode=disable'
 ./dure-mycart serve
+```
 
-# Via command line
-./dure-mycart serve --db postgres --db-dsn 'postgres://...'
+**Docker:**
 
-# Docker deployment
-cd prosody-mycart-stack
-# Add to .env:
+```bash
+# Add to prosody-mycart-stack/.env:
 # MYCART_DB_DRIVER=postgres
 # MYCART_DB_DSN=postgres://...
 docker compose up -d
 ```
 
+---
+
 ## Optional sqlc Support
 
-Choose SQL backend at build time:
-
-1. **Raw SQL (default)** - Hand-written queries, fast builds
-2. **sqlc (optional)** - Compile-time type-safe generated queries
-
-Both support SQLite + PostgreSQL with identical test coverage.
+Both raw SQL and sqlc backends support SQLite + PostgreSQL with identical test coverage.
 
 ```bash
-# Install sqlc
-make install-sqlc
-
-# Generate type-safe code from SQL
-make sqlc-generate
-
-# Build with sqlc backend
-make build-sqlc
-
-# Test all combinations
-make test-queries-all
+make install-sqlc       # Install sqlc code generator
+make sqlc-generate      # Generate type-safe code from SQL
+make build-sqlc         # Build with sqlc backend
+make test-queries-all   # Test all 4 combinations
 ```
 
-**Details:** See [./docs/optional_sqlc_support.md](./docs/optional_sqlc_support.md) for when to use sqlc vs raw SQL, adding new queries, and PostgreSQL test setup.
+See [./docs/optional_sqlc_support.md](./docs/optional_sqlc_support.md) for adding new queries and PostgreSQL test setup.
+
+---
 
 ## XMPP Stack Architecture
 
-The `prosody-mycart-stack` Docker Compose deployment provides a production-ready 3-container architecture:
+The `prosody-mycart-stack/` Docker Compose deployment provides a production-ready 2-container design. See [prosody-mycart-stack/README.md](./prosody-mycart-stack/README.md) for full documentation.
 
 **Services:**
-- **prosody-mycart** (merged container): dure-mycart HTTP server + xmpp-proxy + fail2ban-rs
+- **prosody-mycart** (merged container): dure-mycart + xmpp-proxy + fail2ban-rs
 - **prosody**: XMPP server backend (172.19.0.2 on bridge network)
 
-**Protocol Support:**
-- XMPP QUIC (XEP-0467): 443/udp
-- XMPP Direct TLS: 5222, 5223, 5269/tcp
-- HTTP/HTTPS: 80, 443/tcp
+**Protocol support:**
 
-**Features:**
-- TLS certificates issued by dure-mycart (ACME), shared via `/certs` volume
-- PROXY protocol v1 for preserving real client IPs
-- S2S federation via Direct TLS (5269/tcp) and QUIC (443/udp)
-- Message Archive Management (MAM) sync for customer support responder
+| Port | Protocol | Description |
+|------|----------|-------------|
+| `80/tcp` | HTTP | ACME challenges, HTTP redirect |
+| `443/tcp` | HTTPS | Web + WebSocket S2S + BOSH |
+| `443/udp` | QUIC | XEP-0467 XMPP over QUIC |
+| `5222/tcp` | Direct TLS | C2S connections |
+| `5223/tcp` | Legacy SSL | Legacy C2S clients |
+| `5269/tcp` | Direct TLS | S2S federation |
 
-**Configuration:**
-See `prosody-mycart-stack/.env.example` for required environment variables.
+---
+
+## Fork Hierarchy
+
+| Repository | Branch | Added Features |
+|------------|--------|----------------|
+| `shurco/mycart` | `main` | • Product variants<br>• Product image ordering |
+| `nikescar/mycart` | `main_dure` | • Optional sqlc with build tags<br>• sqlc-generated query layer<br>• SEO (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
+| `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
+
+**sqlc import note:** Generated packages exist only in `dure-one/dure-mycart`. Import paths reference `github.com/dure-one/dure-mycart/internal/queries/sqlcgen/*` while `github.com/shurco/mycart` is imported as a dependency for base types. See commit `199b29c0`.
+
+---
 
 ## Development
 
-**Frontend development:**
-
 ```bash
-cd web/admin
-bun run dev
-```
-
-**Testing:**
-
-```bash
-# SQLite tests
+# Backend tests
 go test ./... -count=1 -race
-
-# PostgreSQL tests
 TEST_DB_DRIVER=postgres TEST_POSTGRES_DSN='postgres://...' go test ./... -count=1 -race
+
+# Frontend
+cd web/admin && bun run dev
 ```
 
 **Documentation:**
-- `AGENTS.md` - Comprehensive development guide
-- `internal/database/AGENTS.md` - Database layer architecture
-- `migrations/AGENTS.md` - Portable SQL migration patterns
+- `AGENTS.md` — comprehensive development guide
+- `internal/database/AGENTS.md` — database layer architecture
+- `migrations/AGENTS.md` — portable SQL migration patterns

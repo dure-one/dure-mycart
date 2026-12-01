@@ -1,9 +1,5 @@
 <h1 align="center">
-  <br>
-  <img src="https://prosody.im/img/prosody.svg" alt="Prosody logo" width="140">
-  <br>
   dure-mycart XMPP Stack
-  <br>
 </h1>
 
 <p align="center">
