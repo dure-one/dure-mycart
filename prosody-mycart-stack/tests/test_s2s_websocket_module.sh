@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Test: mod_s2s_websocket.lua correctness (XEP-0468)
+# TDD — run before and after fixes; all tests must pass in CI.
+#
+# Usage:
+#   bash tests/test_s2s_websocket_module.sh
+#   PROSODY_HOST=172.19.0.2:5280 bash tests/test_s2s_websocket_module.sh  (live)
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+MODULE="$SCRIPT_DIR/../custom-modules/mod_s2s_websocket.lua"
+TEMPLATE="$SCRIPT_DIR/../templates/prosody-proxy.cfg.lua.template"
+PASS=0; FAIL=0
+
+pass() { echo "✓ PASS: $1"; PASS=$((PASS+1)); }
+fail() { echo "✗ FAIL: $1"; echo "  $2"; FAIL=$((FAIL+1)); }
+
+echo "=== mod_s2s_websocket.lua — static analysis ==="
+
+# --- Module file exists ---
+if [ ! -f "$MODULE" ]; then
+    fail "Module file exists" "$MODULE not found"
+    exit 1
+fi
+pass "Module file exists"
+
+# --- XEP-0468 framing namespace (must be -server variant, NOT plain xmpp-framing) ---
+if grep -q 'xmlns_framing.*urn:ietf:params:xml:ns:xmpp-framing"' "$MODULE"; then
+    fail "XEP-0468 framing namespace" \
+        "Found c2s framing NS urn:ietf:params:xml:ns:xmpp-framing; must be urn:ietf:params:xml:ns:xmpp-framing-server"
+elif grep -q 'xmpp-framing-server' "$MODULE"; then
+    pass "XEP-0468 framing namespace (xmpp-framing-server)"
+else
+    fail "XEP-0468 framing namespace" "xmlns_framing not found in module"
+fi
+
+# --- Module depends on s2s, not c2s ---
+if grep -q 'module:depends("c2s")' "$MODULE"; then
+    fail "Module depends on s2s" "Found module:depends(\"c2s\"); XEP-0468 s2s module must depend on s2s"
+elif grep -q 'module:depends("s2s")' "$MODULE"; then
+    pass "Module depends on s2s"
+else
+    fail "Module depends on s2s" "No module:depends(\"s2s\") found"
+fi
+
+# --- XML escaping: must use oc:top_tag() not raw string concat for attributes ---
+# Raw concat pattern: oc.attr.from .. "'"  (or similar)
+if grep -qE "oc\.attr\.(from|to|version|id)\s*\.\." "$MODULE"; then
+    fail "XML-safe attribute serialization" \
+        "filter_open_close concatenates oc.attr.* directly into XML string — XSS/injection risk. Use oc:top_tag() instead."
+else
+    pass "XML-safe attribute serialization (no raw attr concat)"
+fi
+
+# --- Uses oc:top_tag() for open frame conversion ---
+if ! grep -q 'top_tag' "$MODULE"; then
+    fail "Safe open-frame serialization via top_tag()" \
+        "filter_open_close must call oc:top_tag() so Prosody's serializer escapes attribute values"
+else
+    pass "Safe open-frame serialization via top_tag()"
+fi
+
+# --- filter_open_close renames element to stream:stream ---
+if ! grep -q '"stream:stream"' "$MODULE"; then
+    fail "filter_open_close renames <open> to <stream:stream>" "Name change missing"
+else
+    pass "filter_open_close renames <open> to <stream:stream>"
+fi
+
+# --- jabber:server xmlns is set ---
+if ! grep -q 'xmlns_server' "$MODULE"; then
+    fail "xmlns jabber:server declared" "xmlns_server missing"
+else
+    pass "xmlns jabber:server declared"
+fi
+
+# --- dialback namespace present ---
+if ! grep -q 'xmlns_dialback' "$MODULE"; then
+    fail "xmlns:db dialback namespace declared" "xmlns_dialback missing"
+else
+    pass "xmlns:db dialback namespace declared"
+fi
+
+# --- keepalive ping registered for s2s-read-timeout (not c2s) ---
+if grep -q '"c2s-read-timeout"' "$MODULE"; then
+    fail "Keepalive hooked on s2s-read-timeout" \
+        "Found c2s-read-timeout hook; must use s2s-read-timeout for s2s module"
+elif grep -q '"s2s-read-timeout"' "$MODULE"; then
+    pass "Keepalive hooked on s2s-read-timeout"
+else
+    fail "Keepalive hooked on s2s-read-timeout" "No s2s-read-timeout hook found"
+fi
+
+# --- HTTP path exposed ---
+if ! grep -q 'xmpp-s2s-websocket\|s2s.websocket\|s2s-websocket' "$MODULE"; then
+    fail "HTTP endpoint path defined" "No s2s-websocket path found"
+else
+    pass "HTTP endpoint path defined"
+fi
+
+echo ""
+echo "=== Config template ==="
+
+# --- Template enables s2s_websocket ---
+if ! grep -q 's2s_websocket' "$TEMPLATE"; then
+    fail "Template enables s2s_websocket" "modules_enabled:append{\"s2s_websocket\"} not found"
+else
+    pass "Template enables s2s_websocket"
+fi
+
+# --- Template sets consider_s2s_websocket_secure ---
+if ! grep -q 'consider_s2s_websocket_secure' "$TEMPLATE"; then
+    fail "consider_s2s_websocket_secure set in template" "Option missing"
+else
+    pass "consider_s2s_websocket_secure set in template"
+fi
+
+echo ""
+echo "=== Summary: $PASS passed, $FAIL failed ==="
+[ "$FAIL" -eq 0 ] && exit 0 || exit 1

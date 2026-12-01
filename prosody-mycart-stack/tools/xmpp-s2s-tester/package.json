@@ -1,0 +1,14 @@
+{
+  "name": "xmpp-s2s-tester",
+  "version": "1.0.0",
+  "description": "XMPP S2S federation tester: DNS SRV, STARTTLS, XEP-0368, XEP-0156, XEP-0468",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^4.4.0",
+    "ws": "^8.18.0"
+  }
+}
