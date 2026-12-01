@@ -28,7 +28,9 @@ export default withMermaid(defineConfig({
     /^\/swagger\//,
     /^\/e2e\//,
     /http:\/\/localhost/,
-    /\.\.\/k8s\//
+    /\.\.\/k8s\//,
+    /prosody-mycart-stack\/README/,
+    /^\.\/README/
   ],
 
   head: [
