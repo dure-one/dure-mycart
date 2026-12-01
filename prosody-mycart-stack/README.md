@@ -1,3 +1,5 @@
+[English](README.md) | [한국어](README.ko.md)
+
 <h1 align="center">
   dure-mycart XMPP Stack
 </h1>
@@ -8,10 +10,6 @@
   <a href="docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-stack-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose"></a>
   <a href="https://xmpp.org/"><img src="https://img.shields.io/badge/XMPP-federated-5cb85c?style=for-the-badge&logo=xmpp&logoColor=white" alt="XMPP"></a>
   <a href="https://xmpp.org/extensions/xep-0468.html"><img src="https://img.shields.io/badge/XEP--0468-S2S_WebSocket-blueviolet?style=for-the-badge" alt="XEP-0468"></a>
-</p>
-
-<p align="center">
-  <a href="README.ko.md">🇰🇷 한국어</a>
 </p>
 
 **A production Docker Compose stack combining [Prosody 13.0](https://prosody.im/) XMPP server with [dure-mycart](https://github.com/dure-one/dure-mycart) — HTTP server, [xmpp-proxy](https://github.com/moparisthebest/xmpp-proxy) (QUIC + Direct TLS + STARTTLS), and fail2ban-rs — in a 2-container design.**

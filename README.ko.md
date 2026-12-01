@@ -1,3 +1,5 @@
+[English](README.md) | [한국어](README.ko.md)
+
 <h1 align="center">dure-mycart</h1>
 
 <p align="center">
@@ -12,10 +14,6 @@
   <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
   <a href="prosody-mycart-stack/docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-stack-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose"></a>
   <a href="https://xmpp.org/"><img src="https://img.shields.io/badge/XMPP-Prosody_13.0-5cb85c?style=for-the-badge&logo=xmpp&logoColor=white" alt="XMPP Prosody 13.0"></a>
-</p>
-
-<p align="center">
-  <a href="README.md">🇺🇸 English</a>
 </p>
 
 **[nikescar/mycart:main_dure](https://github.com/nikescar/mycart/tree/main_dure)의 다운스트림 포크로 구축된 프로덕션 준비 전자상거래 시스템으로, [shurco/mycart:main](https://github.com/shurco/mycart)에서 파생되었습니다. 임베디드 프론트엔드를 포함한 단일 바이너리로 실행되며, 이중 데이터베이스 백엔드(SQLite/PostgreSQL)를 지원하고, Prosody 기반의 완전한 XMPP 고객 지원 시스템을 포함합니다.**

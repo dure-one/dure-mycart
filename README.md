@@ -1,3 +1,5 @@
+[English](README.md) | [한국어](README.ko.md)
+
 <h1 align="center">dure-mycart</h1>
 
 <p align="center">
@@ -12,10 +14,6 @@
   <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL"></a>
   <a href="prosody-mycart-stack/docker-compose.yml"><img src="https://img.shields.io/badge/Docker_Compose-stack-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose"></a>
   <a href="https://xmpp.org/"><img src="https://img.shields.io/badge/XMPP-Prosody_13.0-5cb85c?style=for-the-badge&logo=xmpp&logoColor=white" alt="XMPP Prosody 13.0"></a>
-</p>
-
-<p align="center">
-  <a href="README.ko.md">🇰🇷 한국어</a>
 </p>
 
 **A production-ready e-commerce system built as a downstream fork of [nikescar/mycart:main_dure](https://github.com/nikescar/mycart/tree/main_dure), which derives from [shurco/mycart:main](https://github.com/shurco/mycart). Runs from a single binary with embedded frontends, supports dual database backends (SQLite/PostgreSQL), and includes a complete XMPP-based customer support system powered by Prosody.**
