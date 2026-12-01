@@ -16,12 +16,12 @@ func TestSignIn_MalformedJSON(t *testing.T) {
 	testutil.AssertStatus(t, resp, http.StatusBadRequest)
 }
 
-func TestSignOut_WithoutCookieReturns500(t *testing.T) {
+func TestSignOut_WithoutCookieReturns204(t *testing.T) {
 	app, _, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()
 
 	app.Post("/api/sign/out", SignOut)
-	// No cookie → ExtractTokenMetadata fails → 500.
+	// No cookie → best-effort sign-out still clears cookie and returns 204.
 	resp := testutil.DoRequest(t, app, http.MethodPost, "/api/sign/out", "", "")
-	testutil.AssertStatus(t, resp, http.StatusInternalServerError)
+	testutil.AssertStatus(t, resp, http.StatusNoContent)
 }
