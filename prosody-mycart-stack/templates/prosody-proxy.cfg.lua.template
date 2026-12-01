@@ -140,6 +140,10 @@ modules_enabled:append{"net_proxy"}
 -- This module logs "Failed authentication attempt (<condition>) for user <user>@<host> from IP: <ip>"
 modules_enabled:append{"log_auth"}
 
+-- BOSH (Bidirectional-streams Over Synchronous HTTP) for XEP-0124/XEP-0206
+-- Required for /.well-known/host-meta BOSH discovery and S2S via HTTP
+modules_enabled:append{"bosh"}
+
 ---------- HTTP/BOSH CONFIGURATION ----------
 
 -- HTTP configuration for web admin
