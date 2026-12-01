@@ -260,6 +260,94 @@ func TestCheckCertificateExpiry(t *testing.T) {
 	}
 }
 
+// generateTestCertSignedBy creates a leaf cert whose Issuer matches the given org/cn.
+func generateTestCertSignedBy(t *testing.T, issuerOrg, issuerCN string) []byte {
+	t.Helper()
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generateTestCertSignedBy: CA key: %v", err)
+	}
+	caTemplate := &x509.Certificate{
+		SerialNumber:          big.NewInt(1),
+		Subject:               pkix.Name{Organization: []string{issuerOrg}, CommonName: issuerCN},
+		NotBefore:             time.Now().Add(-time.Minute),
+		NotAfter:              time.Now().Add(365 * 24 * time.Hour),
+		IsCA:                  true,
+		BasicConstraintsValid: true,
+	}
+	caDER, err := x509.CreateCertificate(rand.Reader, caTemplate, caTemplate, &caKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatalf("generateTestCertSignedBy: CA cert: %v", err)
+	}
+	caCert, err := x509.ParseCertificate(caDER)
+	if err != nil {
+		t.Fatalf("generateTestCertSignedBy: parse CA: %v", err)
+	}
+	leafKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatalf("generateTestCertSignedBy: leaf key: %v", err)
+	}
+	leafTemplate := &x509.Certificate{
+		SerialNumber: big.NewInt(2),
+		Subject:      pkix.Name{CommonName: "test.example.com"},
+		NotBefore:    time.Now().Add(-time.Minute),
+		NotAfter:     time.Now().Add(90 * 24 * time.Hour),
+		DNSNames:     []string{"test.example.com"},
+	}
+	leafDER, err := x509.CreateCertificate(rand.Reader, leafTemplate, caCert, &leafKey.PublicKey, caKey)
+	if err != nil {
+		t.Fatalf("generateTestCertSignedBy: leaf cert: %v", err)
+	}
+	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: leafDER})
+}
+
+func TestCertIssuedByProvider(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		issuerOrg string
+		issuerCN  string
+		provider  string
+		want      bool
+	}{
+		{name: "LE cert + letsencrypt", issuerOrg: "Let's Encrypt", issuerCN: "R3", provider: "letsencrypt", want: true},
+		{name: "GTS cert + letsencrypt", issuerOrg: "Google Trust Services LLC", issuerCN: "GTS CA 1P5", provider: "letsencrypt", want: false},
+		{name: "GTS cert + google", issuerOrg: "Google Trust Services LLC", issuerCN: "GTS CA 1P5", provider: "google", want: true},
+		{name: "GTS cert + gts alias", issuerOrg: "Google Trust Services", issuerCN: "", provider: "gts", want: true},
+		{name: "LE cert + google", issuerOrg: "Let's Encrypt", issuerCN: "R3", provider: "google", want: false},
+		{name: "ZeroSSL cert + zerossl", issuerOrg: "ZeroSSL", issuerCN: "", provider: "zerossl", want: true},
+		{name: "GTS cert + zerossl", issuerOrg: "Google Trust Services LLC", issuerCN: "", provider: "zerossl", want: false},
+		{name: "unknown provider skips check", issuerOrg: "SomePKI", issuerCN: "", provider: "custom", want: true},
+		{name: "empty provider defaults to letsencrypt mismatch", issuerOrg: "Google Trust Services LLC", issuerCN: "", provider: "", want: false},
+		{name: "empty provider defaults to letsencrypt match", issuerOrg: "Let's Encrypt", issuerCN: "R10", provider: "", want: true},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			certPEM := generateTestCertSignedBy(t, tt.issuerOrg, tt.issuerCN)
+			got, err := certIssuedByProvider(certPEM, tt.provider)
+			if err != nil {
+				t.Fatalf("certIssuedByProvider returned unexpected error: %v", err)
+			}
+			if got != tt.want {
+				t.Errorf("certIssuedByProvider(org=%q, provider=%q) = %v, want %v",
+					tt.issuerOrg, tt.provider, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestCertIssuedByProvider_InvalidPEM(t *testing.T) {
+	t.Parallel()
+	_, err := certIssuedByProvider([]byte("not a cert"), "letsencrypt")
+	if err == nil {
+		t.Error("expected error for invalid PEM, got nil")
+	}
+}
+
 // TestCheckCertificateExpiry_InvalidPEM tests error handling for invalid PEM
 func TestCheckCertificateExpiry_InvalidPEM(t *testing.T) {
 	t.Parallel()

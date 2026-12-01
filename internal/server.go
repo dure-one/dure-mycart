@@ -171,6 +171,18 @@ func getEAB() (*acme.ExternalAccountBinding, error) {
 	}, nil
 }
 
+// probeACMEDirectory verifies the ACME provider is reachable by fetching its
+// directory. Called at startup so a misconfigured provider (wrong URL, network
+// block, bad EAB) surfaces immediately rather than 90 days later at renewal.
+func probeACMEDirectory(ctx context.Context, client *acme.Client) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if _, err := client.Discover(ctx); err != nil {
+		return fmt.Errorf("ACME directory unreachable at %s: %w", client.DirectoryURL, err)
+	}
+	return nil
+}
+
 // getAllowedDomains returns all domains that should be allowed in autocert.
 // Includes MYCART_DOMAIN and optionally xmpp.MYCART_DOMAIN for XMPP SRV compatibility.
 func getAllowedDomains() []string {
@@ -204,6 +216,17 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 	acmeClient, err := getACMEClient()
 	if err != nil {
 		return fmt.Errorf("failed to configure ACME client: %w", err)
+	}
+
+	// Only probe when MYCART_DOMAIN is set: without it the process is not in
+	// production HTTPS mode and there is no meaningful provider to check.
+	if os.Getenv("MYCART_DOMAIN") != "" {
+		if err := probeACMEDirectory(context.Background(), acmeClient); err != nil {
+			if lg := logger(); lg != nil {
+				lg.Error().Err(err).Msg("ACME connectivity check failed — cannot obtain or renew certificates")
+			}
+			return err
+		}
 	}
 
 	// Get External Account Binding if required
@@ -286,6 +309,15 @@ func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
 	acmeClient, err := getACMEClient()
 	if err != nil {
 		return fmt.Errorf("failed to configure ACME client: %w", err)
+	}
+
+	if os.Getenv("MYCART_DOMAIN") != "" {
+		if err := probeACMEDirectory(context.Background(), acmeClient); err != nil {
+			if lg := logger(); lg != nil {
+				lg.Error().Err(err).Msg("ACME connectivity check failed — cannot obtain or renew certificates")
+			}
+			return err
+		}
 	}
 
 	// Get External Account Binding if required

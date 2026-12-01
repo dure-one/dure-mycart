@@ -1,12 +1,15 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/crypto/acme"
 )
 
 func TestServeCertWaitPage(t *testing.T) {
@@ -251,4 +254,49 @@ func TestGetAllowedDomains(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestProbeACMEDirectory(t *testing.T) {
+	t.Parallel()
+
+	const validDir = `{"newNonce":"https://x/n","newAccount":"https://x/a","newOrder":"https://x/o","revokeCert":"https://x/r","keyChange":"https://x/k"}`
+
+	t.Run("reachable directory succeeds", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Write([]byte(validDir))
+		}))
+		defer srv.Close()
+
+		client := &acme.Client{DirectoryURL: srv.URL}
+		if err := probeACMEDirectory(context.Background(), client); err != nil {
+			t.Errorf("expected nil, got %v", err)
+		}
+	})
+
+	t.Run("unreachable directory returns error", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+		srv.Close() // close immediately so the port is unreachable
+
+		client := &acme.Client{DirectoryURL: srv.URL}
+		if err := probeACMEDirectory(context.Background(), client); err == nil {
+			t.Error("expected error for unreachable directory, got nil")
+		}
+	})
+
+	t.Run("non-JSON response returns error", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusInternalServerError)
+			w.Write([]byte("internal error"))
+		}))
+		defer srv.Close()
+
+		client := &acme.Client{DirectoryURL: srv.URL}
+		if err := probeACMEDirectory(context.Background(), client); err == nil {
+			t.Error("expected error for 500 response, got nil")
+		}
+	})
 }
