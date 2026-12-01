@@ -1,22 +1,28 @@
 #!/usr/bin/env bash
-# Test: mod_s2s_websocket.lua correctness (XEP-0468)
+# Test: mod_websocket_s2s.lua correctness (XEP-0468)
 # TDD — run before and after fixes; all tests must pass in CI.
 #
 # Usage:
-#   bash tests/test_s2s_websocket_module.sh
-#   PROSODY_HOST=172.19.0.2:5280 bash tests/test_s2s_websocket_module.sh  (live)
+#   bash tests/test_websocket_s2s_module.sh
+#   PROSODY_HOST=172.19.0.2:5280 bash tests/test_websocket_s2s_module.sh  (live)
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-MODULE="$SCRIPT_DIR/../custom-modules/mod_s2s_websocket.lua"
+MODULE="$SCRIPT_DIR/../custom-modules/mod_websocket_s2s.lua"
+OLD_MODULE="$SCRIPT_DIR/../custom-modules/mod_s2s_websocket.lua"
 TEMPLATE="$SCRIPT_DIR/../templates/prosody-proxy.cfg.lua.template"
 PASS=0; FAIL=0
 
 pass() { echo "✓ PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "✗ FAIL: $1"; echo "  $2"; FAIL=$((FAIL+1)); }
 
-echo "=== mod_s2s_websocket.lua — static analysis ==="
+echo "=== mod_websocket_s2s.lua — static analysis ==="
+
+# --- Old filename gone ---
+[ ! -f "$OLD_MODULE" ] \
+    && pass "Old mod_s2s_websocket.lua removed" \
+    || fail "Old mod_s2s_websocket.lua removed" "File still exists: $OLD_MODULE"
 
 # --- Module file exists ---
 if [ ! -f "$MODULE" ]; then
@@ -102,18 +108,25 @@ fi
 echo ""
 echo "=== Config template ==="
 
-# --- Template enables s2s_websocket ---
-if ! grep -q 's2s_websocket' "$TEMPLATE"; then
-    fail "Template enables s2s_websocket" "modules_enabled:append{\"s2s_websocket\"} not found"
+# --- Template enables websocket_s2s ---
+if ! grep -q '"websocket_s2s"' "$TEMPLATE"; then
+    fail "Template enables websocket_s2s" "modules_enabled:append{\"websocket_s2s\"} not found"
 else
-    pass "Template enables s2s_websocket"
+    pass "Template enables websocket_s2s"
 fi
 
-# --- Template sets consider_s2s_websocket_secure ---
-if ! grep -q 'consider_s2s_websocket_secure' "$TEMPLATE"; then
-    fail "consider_s2s_websocket_secure set in template" "Option missing"
+# --- Template sets consider_websocket_s2s_secure ---
+if ! grep -q 'consider_websocket_s2s_secure' "$TEMPLATE"; then
+    fail "consider_websocket_s2s_secure set in template" "Option missing"
 else
-    pass "consider_s2s_websocket_secure set in template"
+    pass "consider_websocket_s2s_secure set in template"
+fi
+
+# --- Template wraps websocket_s2s in PROSODY_ENABLE_WEBSOCKET conditional ---
+if ! grep -q 'PROSODY_ENABLE_WEBSOCKET' "$TEMPLATE"; then
+    fail "Template uses PROSODY_ENABLE_WEBSOCKET conditional" "Conditional not found"
+else
+    pass "Template uses PROSODY_ENABLE_WEBSOCKET conditional"
 fi
 
 echo ""
