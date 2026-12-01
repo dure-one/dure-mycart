@@ -3,6 +3,7 @@ package handlers
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -67,6 +68,38 @@ func getBOSHURL() string {
 	return fmt.Sprintf("https://%s%s", domain, path)
 }
 
+// getS2SBoshURL constructs S2S BOSH URL from environment variables.
+// Returns empty string if no domain is configured.
+func getS2SBoshURL() string {
+	domain := os.Getenv("MYCART_DOMAIN")
+	if domain == "" {
+		domain = os.Getenv("XMPP_DOMAIN")
+	}
+	if domain == "" {
+		return ""
+	}
+
+	path := os.Getenv("XMPP_S2S_BOSH_PATH")
+	if path == "" {
+		path = "/s2s-bosh"
+	}
+
+	return fmt.Sprintf("https://%s%s", domain, path)
+}
+
+// getEnvPort reads an integer port from an environment variable, returning def on missing or invalid value.
+func getEnvPort(envVar string, def int) int {
+	s := os.Getenv(envVar)
+	if s == "" {
+		return def
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < 1 || n > 65535 {
+		return def
+	}
+	return n
+}
+
 // HostMetaXML serves XEP-0156 host-meta in XML format
 //
 // @Summary      XMPP WebSocket discovery (XML)
@@ -82,6 +115,7 @@ func HostMetaXML(c fiber.Ctx) error {
 	wsURL := getWebSocketURL()
 	boshURL := getBOSHURL()
 	s2sWsURL := getS2SWebSocketURL()
+	s2sBoshURL := getS2SBoshURL()
 
 	xrd := "<?xml version='1.0' encoding='utf-8'?>\n<XRD xmlns='http://docs.oasis-open.org/ns/xri/xrd-1.0'>\n"
 	if wsURL != "" {
@@ -92,6 +126,9 @@ func HostMetaXML(c fiber.Ctx) error {
 	}
 	if s2sWsURL != "" {
 		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:s2s-websocket\" href=\"%s\" />\n", s2sWsURL)
+	}
+	if s2sBoshURL != "" {
+		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:s2s-xbosh\" href=\"%s\" />\n", s2sBoshURL)
 	}
 	xrd += "</XRD>"
 
@@ -113,26 +150,37 @@ func HostMetaJSON(c fiber.Ctx) error {
 	wsURL := getWebSocketURL()
 	boshURL := getBOSHURL()
 	s2sWsURL := getS2SWebSocketURL()
+	s2sBoshURL := getS2SBoshURL()
 
-	links := []map[string]string{}
+	domain := os.Getenv("MYCART_DOMAIN")
+	if domain == "" {
+		domain = os.Getenv("XMPP_DOMAIN")
+	}
+
+	links := []map[string]any{}
 	if wsURL != "" {
-		links = append(links, map[string]string{
-			"rel":  "urn:xmpp:alt-connections:websocket",
-			"href": wsURL,
-		})
+		links = append(links, map[string]any{"rel": "urn:xmpp:alt-connections:websocket", "href": wsURL})
 	}
 	if boshURL != "" {
-		links = append(links, map[string]string{
-			"rel":  "urn:xmpp:alt-connections:xbosh",
-			"href": boshURL,
-		})
+		links = append(links, map[string]any{"rel": "urn:xmpp:alt-connections:xbosh", "href": boshURL})
 	}
 	if s2sWsURL != "" {
-		links = append(links, map[string]string{
-			"rel":  "urn:xmpp:alt-connections:s2s-websocket",
-			"href": s2sWsURL,
-		})
+		links = append(links, map[string]any{"rel": "urn:xmpp:alt-connections:s2s-websocket", "href": s2sWsURL})
+	}
+	if s2sBoshURL != "" {
+		links = append(links, map[string]any{"rel": "urn:xmpp:alt-connections:s2s-xbosh", "href": s2sBoshURL})
+	}
+	if domain != "" {
+		links = append(links,
+			map[string]any{"rel": "urn:xmpp:alt-connections:tls", "port": getEnvPort("XMPP_C2S_TLS_PORT", 5222)},
+			map[string]any{"rel": "urn:xmpp:alt-connections:quic", "port": getEnvPort("XMPP_C2S_QUIC_PORT", 443)},
+			map[string]any{"rel": "urn:xmpp:alt-connections:s2s-tls", "port": getEnvPort("XMPP_S2S_TLS_PORT", 5269)},
+			map[string]any{"rel": "urn:xmpp:alt-connections:s2s-quic", "port": getEnvPort("XMPP_S2S_QUIC_PORT", 443)},
+		)
 	}
 
-	return c.JSON(map[string]any{"links": links})
+	return c.JSON(map[string]any{
+		"xmpp":  map[string]any{"ttl": getEnvPort("XMPP_HOST_META_TTL", 3600)},
+		"links": links,
+	})
 }
