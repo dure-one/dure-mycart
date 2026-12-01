@@ -168,6 +168,55 @@ func TestGetWebSocketURL(t *testing.T) {
 	}
 }
 
+func TestGetS2SBoshURL(t *testing.T) {
+	tests := []struct {
+		name         string
+		mycartDomain string
+		xmppDomain   string
+		s2sBoshPath  string
+		wantURL      string
+	}{
+		{
+			name:         "uses MYCART_DOMAIN with default path",
+			mycartDomain: "example.com",
+			wantURL:      "https://example.com/s2s-bosh",
+		},
+		{
+			name:       "falls back to XMPP_DOMAIN",
+			xmppDomain: "xmpp.example.com",
+			wantURL:    "https://xmpp.example.com/s2s-bosh",
+		},
+		{
+			name:         "uses custom XMPP_S2S_BOSH_PATH",
+			mycartDomain: "example.com",
+			s2sBoshPath:  "/custom-s2s-bosh",
+			wantURL:      "https://example.com/custom-s2s-bosh",
+		},
+		{
+			name:    "returns empty when no domain configured",
+			wantURL: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.xmppDomain != "" {
+				t.Setenv("XMPP_DOMAIN", tt.xmppDomain)
+			}
+			if tt.s2sBoshPath != "" {
+				t.Setenv("XMPP_S2S_BOSH_PATH", tt.s2sBoshPath)
+			}
+			url := getS2SBoshURL()
+			if url != tt.wantURL {
+				t.Errorf("getS2SBoshURL() = %q, want %q", url, tt.wantURL)
+			}
+		})
+	}
+}
+
 func TestHostMetaXML(t *testing.T) {
 	app, _, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()
@@ -233,6 +282,20 @@ func TestHostMetaXML(t *testing.T) {
 				`<Link rel="urn:xmpp:alt-connections:s2s-websocket"`,
 				`href="wss://example.com/xmpp-s2s-websocket"`,
 			},
+		},
+		{
+			name:         "includes S2S BOSH link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`<Link rel="urn:xmpp:alt-connections:s2s-xbosh"`,
+				`href="https://example.com/s2s-bosh"`,
+			},
+		},
+		{
+			name:           "does not include S2S BOSH link when no domain",
+			wantStatus:     http.StatusOK,
+			wantNotContain: "urn:xmpp:alt-connections:s2s-xbosh",
 		},
 	}
 
@@ -333,6 +396,33 @@ func TestHostMetaJSON(t *testing.T) {
 			wantContains: []string{
 				`"rel":"urn:xmpp:alt-connections:s2s-websocket"`,
 				`"href":"wss://example.com/xmpp-s2s-websocket"`,
+			},
+		},
+		{
+			name:         "includes S2S BOSH link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`"rel":"urn:xmpp:alt-connections:s2s-xbosh"`,
+				`"href":"https://example.com/s2s-bosh"`,
+			},
+		},
+		{
+			name:         "includes XEP-0487 xmpp.ttl in response",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{`"ttl":`, `"xmpp":{`},
+		},
+		{
+			name:         "includes port-based links when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`"rel":"urn:xmpp:alt-connections:tls"`,
+				`"port":5222`,
+				`"rel":"urn:xmpp:alt-connections:s2s-tls"`,
+				`"port":5269`,
+				`"rel":"urn:xmpp:alt-connections:s2s-quic"`,
 			},
 		},
 	}
