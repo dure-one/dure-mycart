@@ -9,6 +9,61 @@ import (
 	"github.com/dure-one/dure-mycart/internal/testutil"
 )
 
+func TestGetBOSHURL(t *testing.T) {
+	tests := []struct {
+		name         string
+		mycartDomain string
+		xmppDomain   string
+		boshPath     string
+		wantURL      string
+	}{
+		{
+			name:         "uses MYCART_DOMAIN with default path",
+			mycartDomain: "example.com",
+			wantURL:      "https://example.com/http-bind",
+		},
+		{
+			name:       "falls back to XMPP_DOMAIN",
+			xmppDomain: "xmpp.example.com",
+			wantURL:    "https://xmpp.example.com/http-bind",
+		},
+		{
+			name:         "MYCART_DOMAIN takes precedence over XMPP_DOMAIN",
+			mycartDomain: "mycart.example.com",
+			xmppDomain:   "xmpp.example.com",
+			wantURL:      "https://mycart.example.com/http-bind",
+		},
+		{
+			name:         "uses custom XMPP_BOSH_PATH",
+			mycartDomain: "example.com",
+			boshPath:     "/bosh",
+			wantURL:      "https://example.com/bosh",
+		},
+		{
+			name:    "returns empty when no domain configured",
+			wantURL: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if tt.mycartDomain != "" {
+				t.Setenv("MYCART_DOMAIN", tt.mycartDomain)
+			}
+			if tt.xmppDomain != "" {
+				t.Setenv("XMPP_DOMAIN", tt.xmppDomain)
+			}
+			if tt.boshPath != "" {
+				t.Setenv("XMPP_BOSH_PATH", tt.boshPath)
+			}
+			url := getBOSHURL()
+			if url != tt.wantURL {
+				t.Errorf("getBOSHURL() = %q, want %q", url, tt.wantURL)
+			}
+		})
+	}
+}
+
 func TestGetWebSocketURL(t *testing.T) {
 	tests := []struct {
 		name           string
@@ -107,6 +162,20 @@ func TestHostMetaXML(t *testing.T) {
 				`href="wss://test.example.com/ws"`,
 			},
 		},
+		{
+			name:         "includes BOSH link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`<Link rel="urn:xmpp:alt-connections:xbosh"`,
+				`href="https://example.com/http-bind"`,
+			},
+		},
+		{
+			name:       "returns empty XRD without BOSH when no domain",
+			wantStatus: http.StatusOK,
+			wantNotContain: "urn:xmpp:alt-connections:xbosh",
+		},
 	}
 
 	for _, tt := range tests {
@@ -188,6 +257,15 @@ func TestHostMetaJSON(t *testing.T) {
 			wantStatus:    http.StatusOK,
 			wantContains: []string{
 				`"href":"wss://test.example.com/ws"`,
+			},
+		},
+		{
+			name:         "includes BOSH link when domain configured",
+			mycartDomain: "example.com",
+			wantStatus:   http.StatusOK,
+			wantContains: []string{
+				`"rel":"urn:xmpp:alt-connections:xbosh"`,
+				`"href":"https://example.com/http-bind"`,
 			},
 		},
 	}

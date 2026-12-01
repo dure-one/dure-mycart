@@ -29,6 +29,25 @@ func getWebSocketURL() string {
 	return fmt.Sprintf("wss://%s%s", domain, path)
 }
 
+// getBOSHURL constructs BOSH URL from environment variables.
+// Returns empty string if no domain is configured.
+func getBOSHURL() string {
+	domain := os.Getenv("MYCART_DOMAIN")
+	if domain == "" {
+		domain = os.Getenv("XMPP_DOMAIN")
+	}
+	if domain == "" {
+		return ""
+	}
+
+	path := os.Getenv("XMPP_BOSH_PATH")
+	if path == "" {
+		path = "/http-bind"
+	}
+
+	return fmt.Sprintf("https://%s%s", domain, path)
+}
+
 // HostMetaXML serves XEP-0156 host-meta in XML format
 //
 // @Summary      XMPP WebSocket discovery (XML)
@@ -42,10 +61,14 @@ func HostMetaXML(c fiber.Ctx) error {
 	c.Set("Access-Control-Allow-Origin", "*")
 
 	wsURL := getWebSocketURL()
+	boshURL := getBOSHURL()
 
 	xrd := "<?xml version='1.0' encoding='utf-8'?>\n<XRD xmlns='http://docs.oasis-open.org/ns/xri/xrd-1.0'>\n"
 	if wsURL != "" {
 		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:websocket\" href=\"%s\" />\n", wsURL)
+	}
+	if boshURL != "" {
+		xrd += fmt.Sprintf("  <Link rel=\"urn:xmpp:alt-connections:xbosh\" href=\"%s\" />\n", boshURL)
 	}
 	xrd += "</XRD>"
 
@@ -65,19 +88,21 @@ func HostMetaJSON(c fiber.Ctx) error {
 	c.Set("Access-Control-Allow-Origin", "*")
 
 	wsURL := getWebSocketURL()
+	boshURL := getBOSHURL()
 
-	jrd := map[string]any{
-		"links": []map[string]string{},
-	}
-
+	links := []map[string]string{}
 	if wsURL != "" {
-		jrd["links"] = []map[string]string{
-			{
-				"rel":  "urn:xmpp:alt-connections:websocket",
-				"href": wsURL,
-			},
-		}
+		links = append(links, map[string]string{
+			"rel":  "urn:xmpp:alt-connections:websocket",
+			"href": wsURL,
+		})
+	}
+	if boshURL != "" {
+		links = append(links, map[string]string{
+			"rel":  "urn:xmpp:alt-connections:xbosh",
+			"href": boshURL,
+		})
 	}
 
-	return c.JSON(jrd)
+	return c.JSON(map[string]any{"links": links})
 }
