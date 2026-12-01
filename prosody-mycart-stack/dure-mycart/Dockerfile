@@ -6,7 +6,7 @@ ARG HORUST_VERSION=0.1.13
 ##
 ## Stage 1: frontend-builder (Bun)
 ##
-FROM oven/bun:1-alpine AS frontend-builder
+FROM --platform=$BUILDPLATFORM oven/bun:1-alpine AS frontend-builder
 
 WORKDIR /app
 
@@ -39,7 +39,7 @@ RUN bun run build
 ##
 ## Stage 2: backend-builder (Go)
 ##
-FROM golang:1.27-alpine AS backend-builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS backend-builder
 
 WORKDIR /go/src/app
 
@@ -62,7 +62,7 @@ COPY migrations ./migrations
 COPY web/embed.go ./web/embed.go
 
 # Generate swagger docs (required by cmd/main.go import)
-RUN /go/bin/swag init -g cmd/main.go --output docs/swagger --parseDependency --parseInternal
+RUN /go/bin/swag init -g cmd/main.go --output docs/swagger
 
 # Copy built frontend from previous stage
 COPY --from=frontend-builder /app/web/admin/build ./web/admin/build
@@ -86,7 +86,7 @@ RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build \
 ##
 ## Stage 3: fail2ban-builder (Debian)
 ##
-FROM debian:13-slim AS fail2ban-builder
+FROM --platform=$BUILDPLATFORM debian:13-slim AS fail2ban-builder
 
 ARG TARGETARCH
 ARG FAIL2BAN_RS_VERSION
@@ -131,7 +131,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
 ##
 ## Stage 4: xmpp-proxy-builder (Debian)
 ##
-FROM debian:13-slim AS xmpp-proxy-builder
+FROM --platform=$BUILDPLATFORM debian:13-slim AS xmpp-proxy-builder
 
 ARG TARGETARCH
 ARG XMPP_PROXY_VERSION=v1.1.2
@@ -165,7 +165,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
 ##
 ## Stage 5: horust-builder (Alpine)
 ##
-FROM alpine:latest AS horust-builder
+FROM --platform=$BUILDPLATFORM alpine:latest AS horust-builder
 
 ARG TARGETARCH
 ARG HORUST_VERSION
