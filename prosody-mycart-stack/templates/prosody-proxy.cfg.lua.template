@@ -19,9 +19,11 @@ pidfile = "/var/run/prosody/prosody.pid"
 -- jails, which read /var/log/prosody/prosody.log (mounted through to
 -- prosody-mycart-stack as /logs/prosody/prosody.log) and had nothing to read
 -- before this, since Prosody never wrote to a file at all.
+local _loglevel = (Lua.os.getenv("PROSODY_DEBUG") == "true") and "debug"
+    or (Lua.os.getenv("PROSODY_LOGLEVEL") or "info")
 log = {
-    { to = "console", levels = { min = "info" } };
-    { to = "file", filename = "/var/log/prosody/prosody.log", levels = { min = "info" } };
+    { to = "console", levels = { min = _loglevel } };
+    { to = "file", filename = "/var/log/prosody/prosody.log", levels = { min = _loglevel } };
 }
 
 -- PROXY protocol support via custom mod_net_proxy (supports proxy_out)
