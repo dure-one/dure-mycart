@@ -293,6 +293,32 @@ func checkCertificateExpiry(certPEM []byte, renewThreshold time.Duration) (int, 
 	return daysLeft, shouldRenew, nil
 }
 
+// certIssuedByProvider checks whether the first cert in certPEM was issued by
+// the expected ACME provider. Returns (true, nil) on match, (false, nil) on
+// mismatch, (false, err) if the PEM cannot be parsed. Unknown/custom providers
+// always return (true, nil) so the cert is accepted without a CA check.
+func certIssuedByProvider(certPEM []byte, provider string) (bool, error) {
+	block, _ := pem.Decode(certPEM)
+	if block == nil || block.Type != "CERTIFICATE" {
+		return false, fmt.Errorf("invalid certificate PEM")
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		return false, fmt.Errorf("failed to parse certificate: %w", err)
+	}
+	org := strings.Join(cert.Issuer.Organization, " ")
+	switch strings.ToLower(provider) {
+	case "letsencrypt", "":
+		return strings.Contains(org, "Let's Encrypt"), nil
+	case "google", "gts":
+		return strings.Contains(org, "Google Trust Services"), nil
+	case "zerossl":
+		return strings.Contains(org, "ZeroSSL"), nil
+	default:
+		return true, nil // custom directory URL; skip issuer check
+	}
+}
+
 // importPEMToCache imports PEM files back into autocert cache format.
 // Combines privkey.pem + fullchain.pem → certDir/domain (autocert cache format).
 // This allows pre-populating cache from existing certs or recovering from corruption.
@@ -337,6 +363,24 @@ func importPEMToCache(domains []string, certDir string) (bool, error) {
 	if shouldRenew {
 		logger().Warn().Msgf("Certificate expires in %d days (<7 day threshold) - forcing renewal", daysLeft)
 		return false, nil // Skip import, autocert will request new cert
+	}
+
+	// Skip import when the cert's issuer doesn't match the configured provider.
+	// Reusing a GTS cert with a Let's Encrypt manager (or vice versa) silently
+	// breaks renewal 90 days later when the ACME account key mismatches.
+	provider := os.Getenv("ACME_PROVIDER")
+	if provider == "" {
+		provider = "letsencrypt"
+	}
+	if ok, err := certIssuedByProvider(fullchain, provider); err != nil {
+		logger().Warn().Err(err).Msg("Cannot verify cert issuer, skipping import")
+		return false, nil
+	} else if !ok {
+		logger().Warn().Msgf(
+			"Certificate issuer does not match provider %s — skipping import, will re-issue",
+			getProviderDisplayName(provider),
+		)
+		return false, nil
 	}
 
 	logger().Info().Msgf("Certificate valid for %d more days - importing to cache", daysLeft)
