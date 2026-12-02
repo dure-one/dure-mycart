@@ -50,6 +50,24 @@ local function get_s2s_listener()
 	return s2s_listener;
 end
 
+-- Convert between WebSocket S2S framing and raw XMPP stream
+local function filter_open_close(data)
+	if not data:find(xmlns_framing, 1, true) then return data; end
+	local oc = parse_xml(data);
+	if not oc or oc.attr.xmlns ~= xmlns_framing then return data; end
+
+	if oc.name == "open" then
+		oc.name = "stream:stream";
+		oc.attr.xmlns = xmlns_server;
+		oc.attr["xmlns:stream"] = xmlns_streams;
+		oc.attr["xmlns:db"] = xmlns_dialback;
+		return "<?xml version='1.0'?>" .. oc:top_tag();
+	elseif oc.name == "close" then
+		return "</stream:stream>";
+	end
+	return data;
+end
+
 -- ── Outbound S2S WebSocket discovery (XEP-0468 / XEP-0156) ─────────────────
 
 local rel_s2s_ws = "urn:xmpp:alt-connections:s2s-websocket";
@@ -234,7 +252,7 @@ local function session_open_stream(session, from, to)
 		xmlns = xmlns_framing,
 		from = from,
 		to = to,
-		id = session.streamid,
+		id = session.streamid or "",
 		version = "1.0",
 	}));
 end
@@ -271,24 +289,6 @@ local function session_close(session, reason)
 			conn:close();
 		end
 	end
-end
-
--- Convert between WebSocket S2S framing and raw XMPP stream
-local function filter_open_close(data)
-	if not data:find(xmlns_framing, 1, true) then return data; end
-	local oc = parse_xml(data);
-	if not oc or oc.attr.xmlns ~= xmlns_framing then return data; end
-
-	if oc.name == "open" then
-		oc.name = "stream:stream";
-		oc.attr.xmlns = xmlns_server;
-		oc.attr["xmlns:stream"] = xmlns_streams;
-		oc.attr["xmlns:db"] = xmlns_dialback;
-		return "<?xml version='1.0'?>" .. oc:top_tag();
-	elseif oc.name == "close" then
-		return "</stream:stream>";
-	end
-	return data;
 end
 
 local function validate_frame(frame, max_length)
@@ -363,6 +363,7 @@ function handle_request(event)
 		return frame.data;
 	end
 
+	-- Set s2s listener now so onconnect can register the session.
 	conn:setlistener(listener);
 	listener.onconnect(conn);
 
@@ -423,6 +424,15 @@ function handle_request(event)
 		request.headers.sec_websocket_key .. "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 	));
 	response.headers.sec_webSocket_protocol = "xmpp";
+
+	-- Prosody's HTTP module may reset conn's listener after sending the 101
+	-- response. Re-set the s2s listener on the next event loop tick, after the
+	-- HTTP module finishes with the conn, so incoming WebSocket frames are routed
+	-- correctly to the s2s session.
+	add_task(0, function()
+		conn:setlistener(listener);
+		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101");
+	end);
 
 	module:fire_event("s2s-websocket-session", { session = session, request = request });
 	session.log("debug", "S2S WebSocket handshake complete");
