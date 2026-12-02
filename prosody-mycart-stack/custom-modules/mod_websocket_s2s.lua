@@ -250,7 +250,7 @@ end
 local function session_open_stream(session, from, to)
 	session.log("debug", "S2S WS session_open_stream called: from=%s to=%s streamid=%s",
 		tostring(from), tostring(to), tostring(session.streamid));
-	session.send(st.stanza("open", {
+	session.sends2s(st.stanza("open", {
 		xmlns = xmlns_framing,
 		from = from,
 		to = to,
@@ -277,10 +277,10 @@ local function session_close(session, reason)
 					end
 				end
 			end
-			session.send(stanza);
+			session.sends2s(stanza);
 		end
-		session.send(st.stanza("close", { xmlns = xmlns_framing }));
-		function session.send() return false; end
+		session.sends2s(st.stanza("close", { xmlns = xmlns_framing }));
+		function session.sends2s() return false; end
 
 		local conn = session.conn;
 		if reason then
