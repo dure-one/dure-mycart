@@ -248,6 +248,8 @@ end
 -- ── End outbound helpers ────────────────────────────────────────────────────
 
 local function session_open_stream(session, from, to)
+	session.log("debug", "S2S WS session_open_stream called: from=%s to=%s streamid=%s",
+		tostring(from), tostring(to), tostring(session.streamid));
 	session.send(st.stanza("open", {
 		xmlns = xmlns_framing,
 		from = from,
@@ -383,6 +385,7 @@ function handle_request(event)
 	local frameBuffer = dbuffer.new(frame_buffer_limit, frame_fragment_limit);
 
 	add_filter(session, "bytes/in", function(data)
+		session.log("debug", "S2S WS bytes/in filter: %d bytes", #data);
 		if not frameBuffer:write(data) then
 			session.log("warn", "s2s websocket frame buffer full");
 			session:close({ condition = "resource-constraint", text = "frame buffer exceeded" });
@@ -396,7 +399,9 @@ function handle_request(event)
 			frameBuffer:discard(length);
 			local result = handle_frame(frame);
 			if result == nil then break; end
-			cache[#cache+1] = filter_open_close(result);
+			local converted = filter_open_close(result);
+			session.log("debug", "S2S WS bytes/in converted: %s", converted:sub(1, 200));
+			cache[#cache+1] = converted;
 			frame, length = parse_frame(frameBuffer);
 		end
 
@@ -414,6 +419,7 @@ function handle_request(event)
 	end, -1000);
 
 	add_filter(session, "bytes/out", function(data)
+		session.log("debug", "S2S WS bytes/out filter: %d bytes", #tostring(data));
 		return build_frame({ FIN = true, opcode = 0x01, data = tostring(data) });
 	end);
 
@@ -430,8 +436,10 @@ function handle_request(event)
 	-- HTTP module finishes with the conn, so incoming WebSocket frames are routed
 	-- correctly to the s2s session.
 	add_task(0, function()
+		session.log("debug", "S2S WebSocket: pre-setlistener conn=%s current_listener=%s",
+			tostring(conn), tostring(conn:getlistener and conn:getlistener() or "n/a"));
 		conn:setlistener(listener);
-		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101");
+		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101 conn=%s", tostring(conn));
 	end);
 
 	module:fire_event("s2s-websocket-session", { session = session, request = request });
