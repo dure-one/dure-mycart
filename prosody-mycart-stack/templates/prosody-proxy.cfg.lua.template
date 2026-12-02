@@ -145,6 +145,11 @@ modules_enabled:append{"log_auth"}
 if Lua.os.getenv("PROSODY_ENABLE_WEBSOCKET") ~= "false" then
     modules_enabled:append{"websocket_s2s"}
     consider_websocket_s2s_secure = true  -- TLS handled by mycart reverse proxy
+    -- XEP-0468 inbound auth via Cloudflare mTLS Client-Cert header (RFC 9440)
+    -- Requires Cloudflare Transform Rule + WAF Rule; see mod_s2s_cf_mtls.lua header
+    if Lua.os.getenv("PROSODY_ENABLE_CF_MTLS") ~= "false" then
+        modules_enabled:append{"s2s_cf_mtls"}
+    end
 end
 
 -- S2S over BOSH (non-standard) - controlled by PROSODY_ENABLE_BOSH (default: true)

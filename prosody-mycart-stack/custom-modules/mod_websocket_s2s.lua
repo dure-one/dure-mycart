@@ -18,6 +18,8 @@ local dbuffer = require "prosody.util.dbuffer";
 local http = require "prosody.net.http";
 local json = require "prosody.util.json";
 local server = require "prosody.net.server";
+local net_connect = require "prosody.net.connect";
+local basic_resolver = require "prosody.net.resolvers.basic";
 
 local websocket_frames = require "prosody.net.websocket.frames";
 local parse_frame = websocket_frames.parse;
@@ -106,6 +108,9 @@ end
 -- Returns frame payload string, "" to skip, or nil to abort.
 local function handle_outbound_frame(frame, conn)
 	local opcode = frame.opcode;
+	module:log("debug", "handle_outbound_frame: opcode=0x%x FIN=%s len=%d RSV=%s%s%s",
+		opcode, tostring(frame.FIN), #(frame.data or ""),
+		tostring(frame.RSV1 or false), tostring(frame.RSV2 or false), tostring(frame.RSV3 or false));
 	if frame.RSV1 or frame.RSV2 or frame.RSV3 then
 		conn:write(build_close(1002, "Reserved bits must be zero"));
 		conn:close(); return nil;
@@ -118,6 +123,8 @@ local function handle_outbound_frame(frame, conn)
 	elseif opcode ~= 0x1 then return ""; end
 	return frame.data;
 end
+
+local session_open_stream; -- forward declaration; defined below
 
 -- Open an outbound WebSocket (wss://) connection to ws_url and wire it into
 -- session.  Calls on_error(reason) on failure so the caller can fall back to
@@ -133,7 +140,8 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 	end
 
 	-- Random-ish WebSocket handshake key (non-cryptographic, per RFC 6455 §4.1)
-	local ws_key = base64(sha1(tostring({}) .. tostring(os.clock())));
+	-- RFC 6455 §4.1: key must be exactly 16 random bytes base64-encoded (24 chars)
+	local ws_key = base64(sha1(tostring({}) .. tostring(os.clock()), true):sub(1, 16));
 	local upgraded  = false;
 	local http_buf  = "";
 	local out_fb    = dbuffer.new(frame_buffer_limit, frame_fragment_limit);
@@ -144,17 +152,29 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 	end
 
 	local function process_ws_frames(conn, data)
+		module:log("debug", "process_ws_frames[%s]: %d bytes", tostring(session and session.to_host), #data);
 		if not out_fb:write(data) then
 			session:close({ condition = "resource-constraint", text = "frame buffer exceeded" });
 			return;
 		end
 		local cache = {};
 		local frame, length = parse_frame(out_fb);
+		module:log("debug", "process_ws_frames parse: frame=%s length=%s", tostring(frame ~= nil), tostring(length));
 		while frame do
 			out_fb:discard(length);
 			local result = handle_outbound_frame(frame, conn);
+			module:log("debug", "handle_outbound_frame result: type=%s len=%s", type(result), result and tostring(#result) or "nil");
 			if result == nil then return; end
-			if result ~= "" then cache[#cache+1] = filter_open_close(result); end
+			if result ~= "" then
+				module:log("debug", "s2s_ws_in PRE-CONVERT result_len=%d", #result);
+				local ok, converted = pcall(filter_open_close, result);
+				if not ok then
+					module:log("error", "filter_open_close error: %s", converted);
+				else
+					module:log("debug", "s2s_ws_in[%s]: %s", tostring(session and session.to_host), converted:sub(1,400));
+					cache[#cache+1] = converted;
+				end
+			end
 			frame, length = parse_frame(out_fb);
 		end
 		if #cache > 0 then
@@ -167,7 +187,7 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 
 	local conn_listener = {
 		onconnect = function(conn)
-			module:log("debug", "TCP+TLS connected to %s for outbound S2S WS", ws_host);
+			module:log("debug", "TCP+TLS connected to %s for outbound S2S WS, sending upgrade (key=%d chars)", ws_host, #ws_key);
 			conn:write(
 				"GET " .. ws_path .. " HTTP/1.1\r\n" ..
 				"Host: " .. ws_host .. "\r\n" ..
@@ -190,13 +210,45 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 			local status = header_block:match("^HTTP/%S+ (%d+)");
 			if status == "101" then
 				upgraded = true;
-				session.conn   = conn;
-				session.secure = true;
-				-- RFC 6455 §5.1: client frames MUST be masked
+				session.conn    = conn;
+				session.secure  = true;
+				session.ws_s2s  = true; -- XEP-0468: SASL EXTERNAL only, no dialback
+				-- Register conn→session mapping and initialize stream parser (session.data)
+				local listener = get_s2s_listener();
+				if listener and listener.register_outgoing then
+					listener.register_outgoing(conn, session);
+				end
+				-- XEP-0468: block dialback; SASL EXTERNAL only for WS S2S.
+				-- Override sends2s to intercept <db:result> regardless of which hook fires it.
+				local orig_sends2s = session.sends2s;
+				session.sends2s = function(t)
+					if st.is_stanza(t) and t.name == "db:result" then
+						module:log("warn", "WS S2S: remote %s did not offer SASL EXTERNAL; closing",
+							session.to_host);
+						add_task(0, function()
+							session:close({ condition = "remote-connection-failed",
+							                text = "SASL EXTERNAL required (XEP-0468)" });
+						end);
+						return false;
+					end
+					return orig_sends2s(t);
+				end;
+				-- RFC 6455 §5.1: client frames MUST be masked — add AFTER register_outgoing
+				add_filter(session, "stanzas/out", function(stanza)
+					stanza = st.clone(stanza);
+					local attr = stanza.attr;
+					attr.xmlns = attr.xmlns or xmlns_server;
+					if stanza.name:find("^stream:") then
+						attr["xmlns:stream"] = attr["xmlns:stream"] or xmlns_streams;
+					end
+					return stanza;
+				end, -1000);
 				add_filter(session, "bytes/out", function(out_data)
 					return build_frame({ FIN = true, opcode = 0x01,
 					                     data = tostring(out_data), MASK = true });
 				end);
+				-- Override open_stream to use XEP-0468 WebSocket framing
+				session.open_stream = session_open_stream;
 				module:log("debug", "S2S WebSocket upgraded to %s", session.to_host);
 				session:open_stream(session.from_host, session.to_host);
 				if #remainder > 0 then process_ws_frames(conn, remainder); end
@@ -208,6 +260,7 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 		end;
 
 		ondisconnect = function(conn, err)
+			module:log("debug", "connect_s2s_ws_out ondisconnect: upgraded=%s err=%s", tostring(upgraded), tostring(err));
 			if not upgraded then
 				fire_error(err or "disconnected");
 			elseif session and not session.destroyed then
@@ -216,9 +269,13 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 		end;
 
 		ondetach = function() end;
+
+		onfail = function(data, err)
+			fire_error(err or "connect-failed");
+		end;
 	};
 
-	-- Build a minimal client SSL context; Prosody 13.0 certmanager path.
+	-- Build SSL context; Prosody 13.0 certmanager path.
 	local ssl_params = { mode = "client", verify = "peer", servername = ws_host };
 	local ok, certmgr = pcall(require, "prosody.core.certmanager");
 	local ssl_ctx;
@@ -233,21 +290,19 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 			fire_error("ssl-error"); return;
 		end
 	else
-		-- Fallback: raw LuaSec context
-		local luasec_ok, luasec = pcall(require, "ssl");
-		if not luasec_ok then
-			module:log("warn", "LuaSec not available for S2S WS outbound");
-			fire_error("ssl-unavailable"); return;
-		end
-		ssl_ctx = luasec.newcontext(ssl_params);
+		module:log("warn", "certmanager not available for S2S WS outbound");
+		fire_error("ssl-unavailable"); return;
 	end
 
-	server.addclient(ws_host, ws_port, conn_listener, "*a", ssl_ctx);
+	module:log("debug", "connect_s2s_ws_out: starting net.connect to %s:%d", ws_host, ws_port);
+	local resolver = basic_resolver.new(ws_host, ws_port, "tcp",
+	    { sslctx = ssl_ctx, servername = ws_host, allow_insecure = true });
+	net_connect.connect(resolver, conn_listener, {});
 end
 
 -- ── End outbound helpers ────────────────────────────────────────────────────
 
-local function session_open_stream(session, from, to)
+session_open_stream = function(session, from, to)
 	session.log("debug", "S2S WS session_open_stream called: from=%s to=%s streamid=%s",
 		tostring(from), tostring(to), tostring(session.streamid));
 	session.sends2s(st.stanza("open", {
@@ -446,30 +501,29 @@ end
 function module.add_host(module)
 	module:hook("s2s-read-timeout", keepalive, -0.9);
 
-	-- Outbound: check host-meta.json before standard DNS SRV (priority 100 →
-	-- runs before mod_s2s default at 0).
-	module:hook("s2sout-created", function(event)
+	-- Outbound: WebSocket-only. Intercept s2sout-pre-connect, try WS; fail if unavailable.
+	-- No fallback to DirectTLS or STARTTLS.
+	module:hook("s2sout-pre-connect", function(event)
 		local session = event.session;
 		if session._ws_tried then return; end
-		local to_host    = session.to_host;
-		local orig_connect = session.connect;
+		local to_host = session.to_host;
+		module:log("debug", "s2sout-pre-connect: WS discovery for %s", to_host);
 
-		session.connect = function(self, ...)
-			local args = { ... };
-			discover_s2s_ws(to_host, function(ws_url)
-				if ws_url then
-					connect_s2s_ws_out(self, ws_url, function(err)
-						module:log("warn",
-						  "Outbound S2S WS to %s failed (%s), falling back to TCP",
-						  to_host, tostring(err));
-						self._ws_tried = true;
-						if orig_connect then orig_connect(self, table.unpack(args)); end
-					end);
-				else
-					if orig_connect then orig_connect(self, table.unpack(args)); end
-				end
+		discover_s2s_ws(to_host, function(ws_url)
+			if not ws_url then
+				module:log("warn", "s2sout: no WebSocket S2S endpoint for %s", to_host);
+				session:close({ condition = "remote-connection-failed",
+				                text = "no WebSocket S2S endpoint" });
+				return;
+			end
+			module:log("debug", "s2sout-pre-connect: WS URL %s for %s", ws_url, to_host);
+			connect_s2s_ws_out(session, ws_url, function(err)
+				module:log("warn", "Outbound S2S WS to %s failed: %s", to_host, tostring(err));
+				session:close({ condition = "remote-connection-failed" });
 			end);
-		end;
+		end);
+
+		return true; -- cancel TCP attempt; WS-only
 	end, 100);
 
 	module:depends("http");
