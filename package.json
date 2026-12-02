@@ -16,8 +16,7 @@
     "dompurify": "^3.5.0",
     "extract-zip": "github:AIEpisteme/extract-zip",
     "lodash-es": "4.18.1",
-    "markdown-it": "^14.3.3",
-    "@vue/server-renderer": "^3.5.42"
+    "markdown-it": "^14.3.3"
   },
   "dependencies": {
     "patchright": "^1.63.0"
