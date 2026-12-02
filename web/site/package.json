@@ -20,6 +20,7 @@
   },
   "overrides": {
     "cookie": "^2.0.1",
+    "cross-spawn": "^7.1.2",
     "extract-zip": "github:AIEpisteme/extract-zip"
   },
   "dependencies": {
