@@ -483,7 +483,3 @@ function module.add_host(module)
 		};
 	});
 end
-
-if require "prosody.core.modulemanager".get_modules_for_host("*"):contains(module.name) then
-	module:add_host();
-end
