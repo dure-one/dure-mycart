@@ -164,8 +164,8 @@
 
     row.innerHTML =
       `<span class="ts">${time}</span>` +
-      `<span class="step">${label}</span>` +
-      `<span class="badge badge-${status}">${status}</span>` +
+      `<span class="step">${escHtml(label)}</span>` +
+      `<span class="badge badge-${escHtml(status)}">${escHtml(status)}</span>` +
       `<span class="detail detail-${status}">${escHtml(detail)}</span>`;
 
     logEl.appendChild(row);
