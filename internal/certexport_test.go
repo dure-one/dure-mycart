@@ -217,7 +217,7 @@ func TestCheckCertificateExpiry(t *testing.T) {
 		},
 		{
 			name:           "cert with 7 days left - boundary",
-			expiresIn:      7 * 24 * time.Hour,
+			expiresIn:      7*24*time.Hour + time.Second, // +1s: x509 DER truncates sub-seconds, guard the boundary
 			renewThreshold: 7 * 24 * time.Hour,
 			wantRenew:      false, // Equal to threshold, still safe
 		},
