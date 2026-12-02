@@ -277,8 +277,8 @@ function testWebSocketS2S(wsUrl, targetDomain, fromDomain, ws) {
     }
 
     const timer = setTimeout(() => {
-      if (!done) { done = true; client.terminate(); send(ws, 'WS_S2S_CONNECT', 'FAIL', 'WebSocket connection timed out'); resolve(); }
-    }, CONNECT_TIMEOUT_MS);
+      if (!done) { done = true; client.terminate(); send(ws, 'WS_S2S_CONNECT', 'FAIL', 'WebSocket S2S timed out waiting for XMPP <open> response'); resolve(); }
+    }, 15000);
 
     client.on('open', () => {
       send(ws, 'WS_S2S_CONNECT', 'PASS', `WebSocket upgraded. Protocol: ${client.protocol || '(none)'}`);
@@ -293,12 +293,22 @@ function testWebSocketS2S(wsUrl, targetDomain, fromDomain, ws) {
 
     client.on('message', (data) => {
       const xml = data.toString();
-      send(ws, 'WS_S2S_RESPONSE', 'PASS', `Server replied: ${xml}`);
-      if (xml.includes('stream:error') || xml.includes('<close')) {
-        send(ws, 'WS_S2S_RESPONSE', 'FAIL', 'Server sent stream error or immediate close');
-      } else if (xml.includes(`xmlns='${xmlns.framing}'`) || xml.includes(`xmlns="${xmlns.framing}"`)) {
+      send(ws, 'WS_S2S_RESPONSE', 'RAW', `Server replied: ${xml}`);
+
+      const hasFramingNS = xml.includes(`xmlns='${xmlns.framing}'`) || xml.includes(`xmlns="${xmlns.framing}"`);
+      const isOpen   = /^<open[\s/>]/.test(xml.trim()) || xml.includes('<open ');
+      const isError  = xml.includes('stream:error') || xml.includes('<close');
+
+      if (isError) {
+        send(ws, 'WS_S2S_RESPONSE', 'FAIL', `Server sent error/close: ${xml.slice(0, 200)}`);
+      } else if (hasFramingNS && isOpen) {
+        send(ws, 'WS_S2S_FRAMING', 'PASS', 'XEP-0468 <open> with framing-server namespace confirmed');
+      } else if (hasFramingNS) {
         send(ws, 'WS_S2S_FRAMING', 'PASS', 'XEP-0468 framing namespace confirmed');
+      } else {
+        send(ws, 'WS_S2S_RESPONSE', 'WARN', `Unexpected response (no framing NS): ${xml.slice(0, 200)}`);
       }
+
       // Detect features in subsequent messages
       if (xml.includes('<stream:features')) {
         detectFeatures(xml, 'WS_S2S', ws);
