@@ -436,10 +436,8 @@ function handle_request(event)
 	-- HTTP module finishes with the conn, so incoming WebSocket frames are routed
 	-- correctly to the s2s session.
 	add_task(0, function()
-		session.log("debug", "S2S WebSocket: pre-setlistener conn=%s current_listener=%s",
-			tostring(conn), tostring(conn:getlistener and conn:getlistener() or "n/a"));
 		conn:setlistener(listener);
-		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101 conn=%s", tostring(conn));
+		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101");
 	end);
 
 	module:fire_event("s2s-websocket-session", { session = session, request = request });
