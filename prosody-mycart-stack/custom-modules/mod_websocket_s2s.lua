@@ -431,15 +431,6 @@ function handle_request(event)
 	));
 	response.headers.sec_webSocket_protocol = "xmpp";
 
-	-- Prosody's HTTP module may reset conn's listener after sending the 101
-	-- response. Re-set the s2s listener on the next event loop tick, after the
-	-- HTTP module finishes with the conn, so incoming WebSocket frames are routed
-	-- correctly to the s2s session.
-	add_task(0, function()
-		conn:setlistener(listener);
-		session.log("debug", "S2S WebSocket: listener re-set after HTTP 101");
-	end);
-
 	module:fire_event("s2s-websocket-session", { session = session, request = request });
 	session.log("debug", "S2S WebSocket handshake complete");
 	return "";
