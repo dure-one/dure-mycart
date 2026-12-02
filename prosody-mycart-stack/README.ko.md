@@ -287,17 +287,6 @@ git checkout test && git merge main && git push origin test
 
 프로덕션과 테스트 컨테이너가 동시에 실행됩니다.
 
-### 모듈 테스트
-
-커스텀 Prosody 모듈의 정적 분석 TDD 테스트:
-
-```bash
-cd prosody-mycart-stack
-bash tests/test_websocket_s2s_module.sh   # 13개 테스트
-bash tests/test_bosh_s2s_module.sh        # 13개 테스트
-bash tests/test_readme.sh                 # README + 정리 검증
-```
-
 ---
 
 ## S2S 페더레이션 테스터
