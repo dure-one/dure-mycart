@@ -287,17 +287,6 @@ git checkout test && git merge main && git push origin test
 
 Both production and test containers run simultaneously.
 
-### Module Tests
-
-Static-analysis TDD tests for custom Prosody modules:
-
-```bash
-cd prosody-mycart-stack
-bash tests/test_websocket_s2s_module.sh   # 13 tests
-bash tests/test_bosh_s2s_module.sh        # 13 tests
-bash tests/test_readme.sh                 # README + cleanup verification
-```
-
 ---
 
 ## S2S Federation Tester
