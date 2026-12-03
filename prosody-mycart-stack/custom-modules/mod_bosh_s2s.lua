@@ -729,8 +729,12 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 
 	-- Override open_stream: the initial BOSH POST opens the XMPP stream.
 	session.open_stream = function(session_self, from, to)
-		from = from or session_self.from_host;
+		from = from or session_self.from_host or module.host;
 		to   = to   or session_self.to_host;
+		if not from or not to then
+			module:log("error", "BOSH S2S open_stream: from=%s to=%s — cannot open stream", tostring(from), tostring(to));
+			on_error("missing-host"); return;
+		end
 		if rid >= MAX_RID then destroyed = true; session:close({ condition = "undefined-condition", text = "RID overflow" }); return; end
 		rid  = rid + 1;
 		out_buffer = {};
@@ -825,11 +829,12 @@ function module.add_host(module)
 		if session._bosh_tried then return; end  -- prevent retry
 		local to_host = session.to_host;
 		module:log("debug", "s2sout-pre-connect(bosh-standalone): BOSH discovery for %s", to_host);
-		-- Replace resolver with an empty one so Prosody's TCP connect (always started after
-		-- this hook) fails immediately via listener.onfail (which only logs), instead of a
-		-- real TCP connection to 5269 racing with and potentially overwriting the BOSH setup.
+		-- Replace resolver with a hang resolver: net.connect calls next() but never gets a
+		-- callback, so no TCP attempt is ever started. This prevents onfail from firing and
+		-- destroying the session before our async BOSH init completes. The resolver hangs
+		-- until the s2s_timeout (300s) fires, but BOSH establishes the session well before that.
 		event.resolver = { hostname = "bosh-intercept",
-			next = function(_, cb) cb(nil); end,
+			next = function(_, _cb) end,  -- intentionally never calls back
 			last_error = "s2s-bosh-standalone intercept" };
 		local function safe_close(reason)
 			if session.close then session:close(reason);
