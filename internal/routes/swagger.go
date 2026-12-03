@@ -14,6 +14,8 @@ func RegisterSwagger(app *fiber.App) error {
 	if err != nil {
 		return err
 	}
+	// Must be registered before the /_/swagger static handler to avoid being caught by it.
+	app.Get("/_/swagger/api-spec.json", handlers.OpenAPISpecFull)
 	app.Use("/_/swagger", setupSPAHandler(sub, func(string) bool { return false }, "/_/swagger"))
 
 	app.Get("/openapi.json", handlers.OpenAPISpec)

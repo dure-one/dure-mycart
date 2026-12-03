@@ -103,6 +103,32 @@ func TestOpenAPISpec_PatchesHostFromRequest(t *testing.T) {
 	}
 }
 
+func TestOpenAPISpecFull_AlwaysReturnsSpec(t *testing.T) {
+	_, _, cleanup := testutil.SetupTestApp(t)
+	defer cleanup()
+	resetSpecOnce()
+
+	// OpenAPIEnabled is false (default) — SpecFull must still return 200.
+	app := fiber.New()
+	app.Get("/_/swagger/api-spec.json", OpenAPISpecFull)
+
+	resp, err := app.Test(httptest.NewRequest(http.MethodGet, "/_/swagger/api-spec.json", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200 (OpenAPISpecFull must ignore OpenAPIEnabled)", resp.StatusCode)
+	}
+	body, _ := io.ReadAll(resp.Body)
+	var spec map[string]any
+	if err := json.Unmarshal(body, &spec); err != nil {
+		t.Fatalf("response is not valid JSON: %v", err)
+	}
+	if spec["swagger"] == nil && spec["openapi"] == nil {
+		t.Error("response missing swagger/openapi version field")
+	}
+}
+
 func TestOpenAPISpec_PatchesSchemesFromRequest(t *testing.T) {
 	_, _, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()
