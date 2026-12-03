@@ -57,14 +57,14 @@ var rootCmd = &cobra.Command{
 	Use:                "mycart",
 	Short:              "myCart CLI",
 	Long:               "🛒 myCart - shopping-cart in 1 file",
-	Version:            fmt.Sprintf("myCart %s (%s) from %s", version, gitCommit, buildDate),
+	Version:            fmt.Sprintf("Version: %s (%s)", update.StripGDescribe(version), gitCommit),
 	FParseErrWhitelist: cobra.FParseErrWhitelist{UnknownFlags: true},
 	CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
 }
 
 func main() {
 	update.SetVersion(&update.Version{
-		CurrentVersion: version,
+		CurrentVersion: update.StripGDescribe(version),
 		GitCommit:      gitCommit,
 		BuildDate:      buildDate,
 	})

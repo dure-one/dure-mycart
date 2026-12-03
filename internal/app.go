@@ -21,6 +21,7 @@ import (
 	"github.com/dure-one/dure-mycart/internal/seo"
 	"github.com/dure-one/dure-mycart/internal/waf"
 	"github.com/dure-one/dure-mycart/migrations"
+	"github.com/dure-one/dure-mycart/pkg/cloudflare"
 	"github.com/dure-one/dure-mycart/pkg/logging"
 	"github.com/dure-one/dure-mycart/pkg/security"
 	"github.com/dure-one/dure-mycart/pkg/update"
@@ -148,16 +149,30 @@ func determineSchemaAndAddr(httpAddr, httpsAddr string) (schema, mainAddr string
 
 // setupFiberApp configures and returns a Fiber application instance.
 func setupFiberApp(noSite bool) (*fiber.App, error) {
+	// Fetch Cloudflare IP ranges so c.IP() reads CF-Connecting-IP only when
+	// the direct connection actually comes from a Cloudflare edge node.
+	// Falls back to a static list if the fetch fails; logs a warning.
+	cfRanges := cloudflare.FetchRanges(func(msg string) {
+		if l := logger(); l != nil {
+			l.Warn().Msg(msg)
+		}
+	})
+
 	config := fiber.Config{
 		BodyLimit: DefaultBodyLimit,
 		// Trust loopback/private proxies so c.Scheme() (and therefore the
 		// Secure cookie flag and generated payment URLs) honors
 		// X-Forwarded-Proto from a TLS-terminating reverse proxy, while
 		// spoofed headers from direct clients are ignored.
-		TrustProxy: true,
+		// CF-Connecting-IP is trusted only when the direct connection is from
+		// a known Cloudflare IP; prevents header spoofing on direct requests.
+		TrustProxy:         true,
+		ProxyHeader:        "CF-Connecting-IP",
+		EnableIPValidation: true,
 		TrustProxyConfig: fiber.TrustProxyConfig{
 			Loopback: true,
 			Private:  true,
+			Proxies:  cfRanges,
 		},
 	}
 
