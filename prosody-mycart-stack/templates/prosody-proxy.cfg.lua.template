@@ -264,6 +264,10 @@ end
 -- S2S stanza size limit (default: 512KB)
 s2s_stanza_size_limit = Lua.tonumber(Lua.os.getenv("PROSODY_S2S_STANZA_LIMIT")) or 512000
 
+-- S2S session connect timeout: allow extra time for BOSH S2S dialback round-trips
+-- (default 90s is too short when remote does WS→TCP fallback for dialback verify)
+s2s_timeout = Lua.tonumber(Lua.os.getenv("PROSODY_S2S_TIMEOUT")) or 300
+
 -- Insecure domains (allow dialback for specific servers)
 local s2s_insecure = Lua.os.getenv("PROSODY_S2S_INSECURE_DOMAINS")  -- comma-separated
 if s2s_insecure then
