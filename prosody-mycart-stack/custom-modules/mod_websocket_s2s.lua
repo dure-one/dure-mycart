@@ -20,6 +20,7 @@ local json = require "prosody.util.json";
 local server = require "prosody.net.server";
 local net_connect = require "prosody.net.connect";
 local basic_resolver = require "prosody.net.resolvers.basic";
+local random = require "prosody.util.random";
 
 local websocket_frames = require "prosody.net.websocket.frames";
 local parse_frame = websocket_frames.parse;
@@ -33,6 +34,16 @@ local frame_buffer_limit = module:get_option_integer("websocket_frame_buffer_lim
 local frame_fragment_limit = module:get_option_integer("websocket_frame_fragment_limit", 8, 0);
 local stream_close_timeout = module:get_option_period("s2s_close_timeout", 5);
 local consider_secure = module:get_option_boolean("consider_websocket_s2s_secure");
+-- consider_websocket_s2s_secure=true marks sessions secure regardless of TLS.
+-- The path proxy→Prosody is plaintext; that segment must be network-isolated
+-- (loopback or Cloudflare Tunnel) or stanzas are visible in cleartext.
+if consider_secure then
+	module:log("warn", "consider_websocket_s2s_secure is enabled — sessions marked secure "
+		.. "regardless of TLS; ensure the internal proxy→Prosody path is network-isolated");
+end
+
+local max_ws_per_host = module:get_option_integer("s2s_ws_max_sessions_per_host", 5, 1);
+local ws_sessions_by_ip = {}; -- IP → open WS S2S session count
 
 -- XEP-0468: S2S uses a distinct framing namespace from C2S (XEP-0477)
 local xmlns_framing = "urn:ietf:params:xml:ns:xmpp-framing-server";
@@ -72,6 +83,16 @@ end
 
 -- ── Outbound S2S WebSocket discovery (XEP-0468 / XEP-0156) ─────────────────
 
+-- SSRF guard: href hostname must equal or be a subdomain of the target domain.
+-- A poisoned host-meta.json cannot redirect to arbitrary internal IPs.
+local function ws_url_valid_for_domain(url, domain)
+	local hostname = url:match("^wss://([^/:]+)");
+	if not hostname then return false; end
+	hostname = hostname:lower();
+	domain = domain:lower();
+	return hostname == domain or hostname:sub(-(#domain + 1)) == ("." .. domain);
+end
+
 local rel_s2s_ws = "urn:xmpp:alt-connections:s2s-websocket";
 local endpoint_cache = {};
 local cache_ttl          = module:get_option_integer("s2s_ws_cache_ttl",          3600, 60);
@@ -92,7 +113,8 @@ local function discover_s2s_ws(domain, callback)
 				for _, link in ipairs(data.links) do
 					if link.rel == rel_s2s_ws
 					   and type(link.href) == "string"
-					   and link.href:match("^wss://") then
+					   and link.href:match("^wss://")
+					   and ws_url_valid_for_domain(link.href, domain) then
 						endpoint_cache[domain] = { url = link.href, expires = os.time() + cache_ttl };
 						callback(link.href); return;
 					end
@@ -139,9 +161,9 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 		on_error("invalid-url"); return;
 	end
 
-	-- Random-ish WebSocket handshake key (non-cryptographic, per RFC 6455 §4.1)
-	-- RFC 6455 §4.1: key must be exactly 16 random bytes base64-encoded (24 chars)
-	local ws_key = base64(sha1(tostring({}) .. tostring(os.clock()), true):sub(1, 16));
+	-- RFC 6455 §4.1: key is 16 random bytes base64-encoded (24 chars).
+	-- Purpose is to prove the connection is intentional (anti-caching), not cryptographic.
+	local ws_key = base64(random.bytes(16));
 	local upgraded  = false;
 	local http_buf  = "";
 	local out_fb    = dbuffer.new(frame_buffer_limit, frame_fragment_limit);
@@ -236,6 +258,14 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 				session.open_stream = session_open_stream;
 				module:log("debug", "S2S WebSocket upgraded to %s", session.to_host);
 				session:open_stream(session.from_host, session.to_host);
+				-- Periodic ping to prevent Cloudflare/proxy 100s idle timeout
+				local function outbound_ping()
+					if not session.destroyed and session.conn == conn then
+						conn:write(build_frame({ opcode = 0x9, FIN = true, MASK = true }));
+						add_task(55, outbound_ping);
+					end
+				end
+				add_task(55, outbound_ping);
 				if #remainder > 0 then process_ws_frames(conn, remainder); end
 			else
 				module:log("warn", "S2S WS upgrade rejected by %s: HTTP %s",
@@ -370,10 +400,26 @@ function handle_request(event)
 		return 501;
 	end
 
+	-- Reject browser-style cross-origin connections (CORS bypass via WebSocket).
+	-- S2S peers are servers; they never send an http:// or https:// Origin header.
+	local origin = request.headers.origin;
+	if origin and origin:match("^https?://") then
+		module:log("warn", "S2S WS rejected browser-style Origin header: %s", origin);
+		return 403;
+	end
+
 	local listener = get_s2s_listener();
 	if not listener then
 		module:log("warn", "S2S service not available (s2s_ports not configured?)");
 		return 503;
+	end
+
+	-- Per-IP connection cap: guard against file descriptor exhaustion.
+	local remote_ip = request.ip or "unknown";
+	local ip_count = ws_sessions_by_ip[remote_ip] or 0;
+	if ip_count >= max_ws_per_host then
+		module:log("warn", "S2S WS rate limit: %d connections from %s, rejecting", ip_count, remote_ip);
+		return 429;
 	end
 
 	local function websocket_close(code, message)
@@ -421,6 +467,18 @@ function handle_request(event)
 	session.websocket_request = request;
 	session.open_stream = session_open_stream;
 	session.close = session_close;
+	-- Store IP for cleanup in s2s-destroyed hook
+	session._ws_remote_ip = remote_ip;
+	ws_sessions_by_ip[remote_ip] = (ws_sessions_by_ip[remote_ip] or 0) + 1;
+
+	-- Periodic ping to prevent Cloudflare/proxy 100s idle timeout
+	local function inbound_ping()
+		if not session.destroyed and session.conn == conn then
+			conn:write(build_frame({ opcode = 0x9, FIN = true }));
+			add_task(55, inbound_ping);
+		end
+	end
+	add_task(55, inbound_ping);
 
 	local frameBuffer = dbuffer.new(frame_buffer_limit, frame_fragment_limit);
 
@@ -490,6 +548,9 @@ function module.add_host(module)
 	-- No fallback to DirectTLS or STARTTLS.
 	module:hook("s2sout-pre-connect", function(event)
 		local session = event.session;
+		-- dialback_verify sessions MUST use TCP 5269, never WS — prevents loop and
+		-- ensures Cloudflare is NOT in the dialback verification path (KEY INVARIANT).
+		if session.db_verify then return; end
 		if session._ws_tried then return; end
 		local to_host = session.to_host;
 		module:log("debug", "s2sout-pre-connect: WS discovery for %s", to_host);
@@ -515,6 +576,15 @@ function module.add_host(module)
 
 		return true; -- cancel TCP attempt; WS-only
 	end, 100);
+
+	-- Decrement per-IP session counter when a WS S2S session is destroyed
+	module:hook("s2s-destroyed", function(ev)
+		local ip = ev.session and ev.session._ws_remote_ip;
+		if ip then
+			local n = ws_sessions_by_ip[ip] or 0;
+			ws_sessions_by_ip[ip] = n > 1 and (n - 1) or nil;
+		end
+	end);
 
 	module:depends("http");
 	module:provides("http", {

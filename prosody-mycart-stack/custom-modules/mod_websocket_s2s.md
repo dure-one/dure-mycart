@@ -280,16 +280,25 @@ Outbound connections use `certmanager.create_context(from_host, "client", nil, n
 
 ## 7. Security Considerations
 
+> Items marked **Fixed** were addressed in the 2026-12 hardening pass. Items marked **Covered** were already handled in the original implementation. Items marked **Documented** are architectural constraints that cannot be fixed in this module alone.
+
 | # | Severity | Issue | Status |
 |---|---|---|---|
-| 1 | High | SSRF via unconstrained WS URL from `host-meta.json` | **Not mitigated.** Only `wss://` scheme is checked; hostname is not validated against the target XMPP domain. A poisoned `host-meta.json` can redirect outbound connections to an arbitrary host. Mitigation: add `bosh_url_valid_for_domain`-equivalent check. |
-| 2 | Medium | WS handshake key is non-cryptographic | Acknowledged; per RFC 6455 the key's purpose is anti-caching, not security. `sha1(table_addr .. clock)` has limited entropy. Mitigation: use `prosody.util.random.bytes(16)` for the key. |
-| 3 | Medium | `consider_websocket_s2s_secure` overrides TLS | Same risk as `consider_bosh_s2s_secure`. Marks all sessions secure regardless of transport; suppresses dialback downgrade detection. |
-| 4 | Medium | Reserved bits not checked on outbound frames | Outbound `handle_outbound_frame` checks RSV bits and closes with 1002. Inbound `validate_frame` also checks. Both paths are covered. |
-| 5 | Low | No per-domain connection rate limit | Unlike `mod_bosh_s2s`, there is no `sessions_by_domain` cap. A remote host can open many WS connections consuming file descriptors. |
-| 6 | Low | No DNSSEC / DANE (XEP-0375) | TLS peer cert verification is enforced, but DNS responses are not DNSSEC-validated. A DNS hijack combined with a rogue CA cert bypasses protection. |
-
-**SSRF gap vs. mod_bosh_s2s:** `mod_bosh_s2s` validates that the BOSH URL hostname matches the target domain. `mod_websocket_s2s` does not perform equivalent validation. This is an open gap that should be addressed before federation with untrusted peers.
+| 1 | Critical | SSRF via unconstrained WS URL from `host-meta.json` | **Fixed.** `ws_url_valid_for_domain(url, domain)` validates that the WS URL hostname equals or is a subdomain of the target XMPP domain before connecting. |
+| 2 | Critical | `consider_websocket_s2s_secure` marks sessions secure unconditionally; Cloudflare→Prosody path is plaintext | **Fixed (warning).** A `module:log("warn", ...)` fires at startup when `consider_websocket_s2s_secure = true`, noting that the internal path must be network-isolated. Architectural fix requires TLS from proxy to Prosody (loopback TLS socket or Cloudflare Tunnel). |
+| 3 | Critical | Bidi registration before dialback completes — timing ambiguous | **Mitigated by `mod_s2s_bidi`.** This module sets `session.ws_s2s = true`. Actual `outgoing = true` is deferred to the `s2s-authenticated` event by `mod_s2s_bidi`, not this module. `mod_s2s_bidi` must be loaded. |
+| 4 | High | Dialback callback fires `s2sout-pre-connect` WS hook — may loop | **Fixed.** `s2sout-pre-connect` checks `session.db_verify`; if set (dialback verification session), the WS hook returns immediately, forcing TCP 5269 for verification. Cloudflare is not in the dialback path. |
+| 5 | High | Verification WS session promoted to `s2sout` without re-authentication | **Documented.** Session promotion reuses the state machine thread wired by `register_outgoing`. Post-auth hooks fire via `s2s-authenticated`; no additional hook is required by this module. |
+| 6 | High | `from` in `<open>` is untrusted but treated as identity before dialback | **Documented.** `session.from_host` is unverified until dialback completes. The `mod_s2s` state machine enforces `s2sin_unauthed` state: no stanza delivery or routing occurs on unauthenticated sessions. This module does not bypass that guard. |
+| 7 | High | No WebSocket `Origin` header validation | **Fixed.** `handle_request` rejects connections whose `Origin` header matches `^https?://` with HTTP 403. S2S server peers never send browser-style `Origin` headers. |
+| 8 | Medium | WS handshake key uses `sha1(table_addr .. clock)` — low entropy | **Fixed.** WS key is now `base64(random.bytes(16))` — 16 cryptographically random bytes, correct per RFC 6455 §4.1. |
+| 9 | Medium | No WS keepalive → Cloudflare 100-second idle timeout silently drops session | **Fixed.** A 55-second `add_task` periodic Ping frame is scheduled on both inbound (after session setup) and outbound (after HTTP 101 upgrade) paths. 55 s is below Cloudflare's 100 s idle threshold. |
+| 10 | Medium | Double-bidi race: simultaneous outbound from both sides | **Documented.** WS sessions register in `module:shared("s2s/sessions")` — the same table as TCP S2S sessions. Prosody's standard stream-clash resolution (RFC 6120 §4.9.3.14 / XEP-0220 §2.4) applies. |
+| 11 | Medium | No WS frame/stanza size limit | **Covered (original).** `validate_frame(frame, stanza_size_limit)` enforces the per-frame payload limit. `stanza_size_limit` defaults to 1 MB; configurable via `s2s_stanza_size_limit`. |
+| 12 | Medium | Reserved bits not checked on outbound frames | **Covered (original).** Both `validate_frame` (inbound) and `handle_outbound_frame` (outbound) check RSV1/RSV2/RSV3 and close with WS 1002. |
+| 13 | Low | No per-domain connection rate limit | **Fixed (IP-based).** Per-IP cap (`s2s_ws_max_sessions_per_host`, default 5) enforced at HTTP upgrade time. Returns HTTP 429. Note: cap is by remote IP, not XMPP domain — domain is not known until the `<open>` frame arrives post-upgrade. |
+| 14 | Low | No DNSSEC / DANE (XEP-0375) | **Acknowledged, out of scope.** TLS peer cert verification is enforced. DNSSEC validation requires platform-level resolver support. |
+| 15 | Low | Non-standard `xmpp-framing-server` namespace | **Intentional.** XEP-0468 (Experimental) does not finalize the S2S framing namespace. `urn:ietf:params:xml:ns:xmpp-framing-server` distinguishes S2S framing from C2S framing (`urn:ietf:params:xml:ns:xmpp-framing`, XEP-0477). Third-party implementations following a different draft may need configuration. |
 
 ---
 
@@ -304,6 +313,7 @@ Outbound connections use `certmanager.create_context(from_host, "client", nil, n
 | `consider_websocket_s2s_secure` | boolean | `false` | Mark WS S2S sessions secure regardless of transport TLS state |
 | `s2s_ws_cache_ttl` | integer | `3600` s | Positive endpoint cache TTL |
 | `s2s_ws_cache_negative_ttl` | integer | `600` s | Negative endpoint cache TTL |
+| `s2s_ws_max_sessions_per_host` | integer | `5` | Maximum concurrent WS S2S connections from a single remote IP; excess returns HTTP 429 |
 
 ---
 
@@ -318,11 +328,12 @@ Outbound connections use `certmanager.create_context(from_host, "client", nil, n
 | `prosody.core.s2smanager` | (via `s2s_listener`) Session creation, destruction |
 | `prosody.util.stanza` | Stanza construction for `<open>`, `<close>`, `<stream:error>` |
 | `prosody.util.xml` | `parse` for `filter_open_close` framing conversion |
-| `prosody.util.hashes` | `sha1` for WS handshake key and `Sec-WebSocket-Accept` |
+| `prosody.util.hashes` | `sha1` for `Sec-WebSocket-Accept` only (WS handshake key now uses `random.bytes`) |
+| `prosody.util.random` | `bytes(16)` for cryptographically random WS handshake key |
 | `prosody.util.encodings` | `base64.encode` for WS key encoding |
 | `prosody.util.http` | `contains_token` for subprotocol validation |
 | `prosody.util.filters` | `add_filter` for `bytes/in`, `stanzas/out`, `bytes/out` |
-| `prosody.util.timer` | `add_task` for TCP close timeout |
+| `prosody.util.timer` | `add_task` for TCP close timeout and 55 s keepalive pings |
 | `prosody.util.dbuffer` | Streaming frame buffer for partial frame reassembly |
 | `prosody.net.http` | Outbound HTTPS request for `host-meta.json` |
 | `prosody.net.connect` | TCP+TLS dial for outbound WS |
@@ -394,15 +405,21 @@ The WebSocket upgrade (`101`) must pass through the reverse proxy unmodified. Re
 
 1. **No TCP/STARTTLS S2S fallback.** The `s2sout-pre-connect` hook returns `true` unconditionally, cancelling the default TCP dial. If neither WebSocket nor BOSH S2S endpoints are found, the session fails. Add `mod_s2s` as the final fallback if direct TLS federation is needed.
 
-2. **SSRF gap in endpoint validation.** The `href` from `host-meta.json` is only checked for the `wss://` scheme. The hostname is not validated against the target domain (contrast with `mod_bosh_s2s` which calls `bosh_url_valid_for_domain`). This is an open security issue.
+2. **SSRF gap in endpoint validation — Fixed.** `ws_url_valid_for_domain(url, domain)` now validates that the WS URL hostname equals or is a subdomain of the target XMPP domain. A poisoned `host-meta.json` cannot redirect to arbitrary hosts.
 
 3. **XEP-0468 vs. XEP-0477 framing namespaces.** C2S WebSocket (XEP-0477) uses `urn:ietf:params:xml:ns:xmpp-framing`. S2S WebSocket (XEP-0468) uses `urn:ietf:params:xml:ns:xmpp-framing-server`. The difference is subtle; using the wrong namespace causes `filter_open_close` to pass frames through unconverted, breaking the stream.
 
 4. **Endpoint cache is in-memory only.** `endpoint_cache` is a plain Lua table. It does not survive a module reload and is not shared across worker processes. High-frequency module reloads on a busy server cause repeated `host-meta.json` fetches.
 
-5. **WebSocket key entropy.** The handshake key uses `sha1(table_address + clock)`. On some platforms `tostring({})` returns a constant; `os.clock()` has low resolution. This reduces key uniqueness. The key serves only as an anti-caching measure per RFC 6455 and does not affect session security, but replacing it with `base64(prosody.util.random.bytes(16))` is straightforward.
+5. **WebSocket key entropy — Fixed.** The handshake key is now `base64(prosody.util.random.bytes(16))` — 16 cryptographically random bytes. Per RFC 6455 the key is an anti-caching measure, not a security primitive.
 
 6. **`session_close` before stream open.** If `session_close` is called while `session.notopen` is true (stream was never opened), it calls `session:open_stream()` before sending the error. This synthesises an empty `<open>` to give the peer a valid stream context in which to receive the error — but the resulting `<open>` has no `id` or `from` attributes, which may confuse strict peers.
+
+7. **Cloudflare TLS trust boundary.** `consider_websocket_s2s_secure = true` marks sessions secure even when the proxy→Prosody path is plaintext. A startup warning is logged. To eliminate the trust gap, configure TLS from the proxy to Prosody (loopback TLS socket or Cloudflare Tunnel), or ensure the internal network segment is unroutable from outside the host.
+
+8. **Dialback verification uses TCP 5269, not WebSocket.** Sessions with `session.db_verify` set (created by `mod_dialback` for verification) are skipped by the `s2sout-pre-connect` WS hook and fall through to the standard TCP+STARTTLS path. Cloudflare is not in the dialback verification path.
+
+9. **Per-IP cap, not per-domain.** The `s2s_ws_max_sessions_per_host` cap is enforced at HTTP upgrade time against `request.ip`. The XMPP domain is not known until the `<open>` frame arrives post-upgrade. An attacker with multiple IPs can bypass the cap; the cap primarily guards against single-IP exhaustion attacks.
 
 ---
 
@@ -416,6 +433,7 @@ Located in `prosody-mycart-stack/tools/xmpp-s2s-tester/`:
 | `test-dialback-bidi.mjs` | Dialback + XEP-0288 bidi over WebSocket S2S: open session, `<db:result>`, `<bidi/>`, verify no terminate. |
 | `test-bidirectional.mjs` | Bidirectional stanza exchange over an authenticated WS S2S session. |
 | `run-c2s-s2s-test.mjs` | C2S WebSocket → message → triggers outbound WS S2S from dure.co to getonthe.top. |
+| `test-ws-s2s-security.mjs` | WS S2S security assertions: SSRF logic (local), Origin rejection, rate limit, RSV bits, frame size, upgrade acceptance. Run with `--local-only` for logic tests only. |
 
 **Run against a live server:**
 
