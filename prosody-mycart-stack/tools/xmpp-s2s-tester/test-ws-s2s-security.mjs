@@ -1,27 +1,23 @@
 /**
  * WS S2S security test suite.
  *
- * Tests the mod_websocket_s2s.lua inbound endpoint for the security fixes
- * applied in the 2026-12 hardening pass.
- *
- * Tests 1-4 are pure-logic (no server needed).
- * Tests 5-8 require a live Prosody with mod_websocket_s2s loaded.
+ * Tests 1-5 are pure logic (no server needed).
+ * Tests 6-10 require a live Prosody with mod_websocket_s2s loaded.
  *
  * Usage:
- *   # With live server via SSH tunnel:
  *   ssh -f -L 15280:172.19.0.2:5280 root@35.212.193.170 sleep 60
  *   node test-ws-s2s-security.mjs [--ws-url ws://localhost:15280/xmpp-s2s-websocket]
- *
- *   # Logic-only tests (no network):
  *   node test-ws-s2s-security.mjs --local-only
  */
+
+import http from 'http';
 
 const args   = process.argv.slice(2);
 const getArg = (flag, def) => { const i = args.indexOf(flag); return i >= 0 ? args[i+1] : def; };
 const LOCAL_ONLY = args.includes('--local-only');
 
-const WS_URL   = getArg('--ws-url', 'ws://localhost:15280/xmpp-s2s-websocket');
-const HTTP_URL = WS_URL.replace(/^ws(s?):\/\//, 'http$1://');
+const WS_URL = getArg('--ws-url', 'ws://localhost:15280/xmpp-s2s-websocket');
+const url    = new URL(WS_URL.replace(/^ws/, 'http'));
 
 let passed = 0, failed = 0, skipped = 0;
 function pass(msg)  { process.stdout.write(`  PASS  ${msg}\n`); passed++; }
@@ -32,20 +28,19 @@ function skip(msg)  { process.stdout.write(`  SKIP  ${msg}\n`); skipped++; }
 
 process.stdout.write('\n=== Local logic tests ===\n');
 
-// Replicate ws_url_valid_for_domain logic from mod_websocket_s2s.lua
-function ws_url_valid_for_domain(url, domain) {
-  const m = url.match(/^wss?:\/\/([^/:]+)/);
+function ws_url_valid_for_domain(u, domain) {
+  const m = u.match(/^wss?:\/\/([^/:]+)/);
   if (!m) return false;
   const hostname = m[1].toLowerCase();
   const d = domain.toLowerCase();
   return hostname === d || hostname.endsWith('.' + d);
 }
 
-pass(ws_url_valid_for_domain('wss://dure.co/path', 'dure.co')   === true  ? 'SSRF: exact match allowed'    : 'SSRF: exact match WRONG');
-pass(ws_url_valid_for_domain('wss://sub.dure.co/', 'dure.co')   === true  ? 'SSRF: subdomain allowed'       : 'SSRF: subdomain WRONG');
-pass(ws_url_valid_for_domain('wss://evil.com/', 'dure.co')      === false ? 'SSRF: different host rejected' : 'SSRF: different host WRONG');
-pass(ws_url_valid_for_domain('wss://169.254.169.254/', 'dure.co') === false ? 'SSRF: metadata IP rejected'  : 'SSRF: metadata IP WRONG');
-pass(ws_url_valid_for_domain('wss://notdure.co/', 'dure.co')    === false ? 'SSRF: suffix-only rejected'    : 'SSRF: suffix-only WRONG');
+(ws_url_valid_for_domain('wss://dure.co/path', 'dure.co')     === true)  ? pass('SSRF: exact match allowed')    : fail('SSRF: exact match WRONG');
+(ws_url_valid_for_domain('wss://sub.dure.co/', 'dure.co')     === true)  ? pass('SSRF: subdomain allowed')       : fail('SSRF: subdomain WRONG');
+(ws_url_valid_for_domain('wss://evil.com/', 'dure.co')        === false) ? pass('SSRF: different host rejected') : fail('SSRF: different host WRONG');
+(ws_url_valid_for_domain('wss://169.254.169.254/', 'dure.co') === false) ? pass('SSRF: metadata IP rejected')    : fail('SSRF: metadata IP WRONG');
+(ws_url_valid_for_domain('wss://notdure.co/', 'dure.co')      === false) ? pass('SSRF: suffix-only rejected')    : fail('SSRF: suffix-only WRONG');
 
 // ── Live server tests ─────────────────────────────────────────────────────
 
@@ -57,110 +52,149 @@ if (LOCAL_ONLY) {
 
 process.stdout.write('\n=== Live server tests ===\n');
 
-function wsUpgradeRequest(extraHeaders = {}) {
-  const wsKey = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
-  return fetch(HTTP_URL, {
-    method: 'GET',
-    headers: {
-      'Upgrade': 'websocket',
-      'Connection': 'Upgrade',
-      'Sec-WebSocket-Key': wsKey,
-      'Sec-WebSocket-Protocol': 'xmpp',
-      'Sec-WebSocket-Version': '13',
-      ...extraHeaders,
-    },
-    redirect: 'manual',
-  });
-}
+// Use http.request to handle both 101 and non-101 responses
+function wsRequest(extraHeaders = {}) {
+  return new Promise((resolve, reject) => {
+    const wsKey = Buffer.from(
+      Array.from({ length: 16 }, () => Math.floor(Math.random() * 256))
+    ).toString('base64');
 
-// Test 6: browser-style Origin → 403
-{
-  process.stdout.write('\n--- Test 6: Browser Origin rejected (HTTP 403) ---\n');
-  try {
-    const res = await wsUpgradeRequest({ 'Origin': 'http://evil.example.com' });
-    if (res.status === 403) {
-      pass('Origin: http://evil.example.com → 403');
-    } else {
-      fail(`Origin: http://evil.example.com → ${res.status} (expected 403)`);
-    }
-  } catch (e) { fail(`request failed: ${e.message}`); }
-}
-
-// Test 7: https:// Origin also rejected
-{
-  try {
-    const res = await wsUpgradeRequest({ 'Origin': 'https://evil.example.com' });
-    if (res.status === 403) {
-      pass('Origin: https://evil.example.com → 403');
-    } else {
-      fail(`Origin: https://evil.example.com → ${res.status} (expected 403)`);
-    }
-  } catch (e) { fail(`request failed: ${e.message}`); }
-}
-
-// Test 8: valid upgrade (no Origin) → 101
-{
-  process.stdout.write('\n--- Test 8: Valid upgrade accepted (HTTP 101) ---\n');
-  try {
-    const res = await wsUpgradeRequest();
-    if (res.status === 101) {
-      pass('No Origin → 101 Switching Protocols');
-      const accept = res.headers.get('sec-websocket-accept') || '';
-      if (accept.length === 28 && /^[A-Za-z0-9+/]+=*$/.test(accept)) {
-        pass(`Sec-WebSocket-Accept is 28-char base64: ${accept}`);
-      } else {
-        fail(`Sec-WebSocket-Accept unexpected: "${accept}"`);
-      }
-    } else {
-      fail(`No Origin → ${res.status} (expected 101)`);
-      skip('Sec-WebSocket-Accept check (no 101 response)');
-    }
-  } catch (e) { fail(`request failed: ${e.message}`); }
-}
-
-// Test 9: missing Sec-WebSocket-Protocol: xmpp → 501
-{
-  process.stdout.write('\n--- Test 9: Missing xmpp subprotocol → 501 ---\n');
-  const wsKey = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64');
-  try {
-    const res = await fetch(HTTP_URL, {
+    const opts = {
+      hostname: url.hostname,
+      port: parseInt(url.port) || 80,
+      path: url.pathname,
       method: 'GET',
       headers: {
         'Upgrade': 'websocket',
         'Connection': 'Upgrade',
         'Sec-WebSocket-Key': wsKey,
+        'Sec-WebSocket-Protocol': 'xmpp',
         'Sec-WebSocket-Version': '13',
-        // No Sec-WebSocket-Protocol header
+        ...extraHeaders,
       },
-      redirect: 'manual',
+    };
+
+    const req = http.request(opts, (res) => {
+      // Non-101: read body and return
+      let body = '';
+      res.on('data', d => body += d);
+      res.on('end', () => resolve({
+        status: res.statusCode,
+        headers: res.headers,
+        wsKey,
+        body,
+      }));
     });
-    if (res.status === 501) {
-      pass('No Sec-WebSocket-Protocol → 501');
-    } else {
-      fail(`No Sec-WebSocket-Protocol → ${res.status} (expected 501)`);
-    }
-  } catch (e) { fail(`request failed: ${e.message}`); }
+
+    req.on('upgrade', (res, socket) => {
+      // 101 Switching Protocols
+      socket.destroy();
+      resolve({ status: 101, headers: res.headers, wsKey });
+    });
+
+    req.setTimeout(8000, () => {
+      req.destroy();
+      reject(new Error('timeout'));
+    });
+    req.on('error', reject);
+    req.end();
+  });
 }
 
-// Test 10: rate limit — open max_ws_per_host+1 connections, last should get 429
+// Test 6: browser-style http:// Origin → 403
 {
-  process.stdout.write('\n--- Test 10: Per-IP rate limit (429 on 6th connection) ---\n');
-  const connections = [];
-  let got429 = false;
-  for (let i = 1; i <= 6; i++) {
+  process.stdout.write('\n--- Test 6: Browser Origin (http://) rejected → 403 ---\n');
+  try {
+    const r = await wsRequest({ 'Origin': 'http://evil.example.com' });
+    r.status === 403
+      ? pass(`Origin: http://evil.example.com → 403`)
+      : fail(`Origin: http://evil.example.com → ${r.status} (expected 403)`);
+  } catch (e) { fail(`request error: ${e.message}`); }
+}
+
+// Test 7: browser-style https:// Origin → 403
+{
+  try {
+    const r = await wsRequest({ 'Origin': 'https://evil.example.com' });
+    r.status === 403
+      ? pass(`Origin: https://evil.example.com → 403`)
+      : fail(`Origin: https://evil.example.com → ${r.status} (expected 403)`);
+  } catch (e) { fail(`request error: ${e.message}`); }
+}
+
+// Test 8: valid upgrade (no Origin) → 101 + valid Sec-WebSocket-Accept
+{
+  process.stdout.write('\n--- Test 8: Valid upgrade (no Origin) → 101 ---\n');
+  try {
+    const r = await wsRequest();
+    if (r.status === 101) {
+      pass('No Origin → 101 Switching Protocols');
+      const accept = r.headers['sec-websocket-accept'] || '';
+      (accept.length === 28 && /^[A-Za-z0-9+/]+=*$/.test(accept))
+        ? pass(`Sec-WebSocket-Accept valid base64 (${accept})`)
+        : fail(`Sec-WebSocket-Accept unexpected: "${accept}"`);
+    } else {
+      fail(`No Origin → ${r.status} (expected 101)`);
+      skip('Sec-WebSocket-Accept check (no 101)');
+    }
+  } catch (e) { fail(`request error: ${e.message}`); }
+}
+
+// Test 9: missing Sec-WebSocket-Protocol: xmpp → 501
+{
+  process.stdout.write('\n--- Test 9: Missing xmpp subprotocol → 501 ---\n');
+  try {
+    const wsKey = Buffer.from(
+      Array.from({ length: 16 }, () => Math.floor(Math.random() * 256))
+    ).toString('base64');
+
+    const r = await new Promise((resolve, reject) => {
+      const req = http.request({
+        hostname: url.hostname,
+        port: parseInt(url.port) || 80,
+        path: url.pathname,
+        method: 'GET',
+        headers: {
+          'Upgrade': 'websocket',
+          'Connection': 'Upgrade',
+          'Sec-WebSocket-Key': wsKey,
+          'Sec-WebSocket-Version': '13',
+          // No Sec-WebSocket-Protocol
+        },
+      }, (res) => {
+        let body = '';
+        res.on('data', d => body += d);
+        res.on('end', () => resolve({ status: res.statusCode }));
+      });
+      req.on('upgrade', (res, socket) => { socket.destroy(); resolve({ status: 101 }); });
+      req.setTimeout(8000, () => { req.destroy(); reject(new Error('timeout')); });
+      req.on('error', reject);
+      req.end();
+    });
+
+    r.status === 501
+      ? pass(`No Sec-WebSocket-Protocol → 501`)
+      : fail(`No Sec-WebSocket-Protocol → ${r.status} (expected 501)`);
+  } catch (e) { fail(`request error: ${e.message}`); }
+}
+
+// Test 10: per-IP rate limit — 6 connections, last should get 429
+{
+  process.stdout.write('\n--- Test 10: Per-IP rate limit (6th connection → 429) ---\n');
+  const statuses = [];
+  for (let i = 0; i < 6; i++) {
     try {
-      const res = await wsUpgradeRequest();
-      if (res.status === 429) { got429 = true; }
-      connections.push(res.status);
+      const r = await wsRequest();
+      statuses.push(r.status);
+      if (r.status === 429) break; // found 429, no need to open more
     } catch (e) {
-      connections.push(`err:${e.message}`);
+      statuses.push(`err:${e.message}`);
     }
   }
-  if (got429) {
-    pass(`Rate limit: 6th connection got 429 (statuses: ${connections.join(',')})`);
-  } else {
-    fail(`Rate limit: no 429 in 6 connections (statuses: ${connections.join(',')})`);
-  }
+  const got429 = statuses.includes(429);
+  got429
+    ? pass(`Rate limit: 429 received (statuses: ${statuses.join(',')})`)
+    : fail(`Rate limit: no 429 in ${statuses.length} connections (statuses: ${statuses.join(',')})`);
 }
 
 process.stdout.write(`\n=== Results: ${passed} passed, ${failed} failed, ${skipped} skipped ===\n`);
