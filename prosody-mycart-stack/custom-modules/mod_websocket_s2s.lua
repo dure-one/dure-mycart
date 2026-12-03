@@ -496,15 +496,20 @@ function module.add_host(module)
 
 		discover_s2s_ws(to_host, function(ws_url)
 			if not ws_url then
-				module:log("warn", "s2sout: no WebSocket S2S endpoint for %s", to_host);
-				session:close({ condition = "remote-connection-failed",
-				                text = "no WebSocket S2S endpoint" });
+				module:log("warn", "s2sout: no WS endpoint for %s, trying BOSH fallback", to_host);
+				if not module:fire_event("s2sout-pre-connect-bosh", event) then
+					session:close({ condition = "remote-connection-failed",
+					                text = "no S2S transport endpoint" });
+				end
 				return;
 			end
+			session._ws_tried = true;
 			module:log("debug", "s2sout-pre-connect: WS URL %s for %s", ws_url, to_host);
 			connect_s2s_ws_out(session, ws_url, function(err)
-				module:log("warn", "Outbound S2S WS to %s failed: %s", to_host, tostring(err));
-				session:close({ condition = "remote-connection-failed" });
+				module:log("warn", "Outbound S2S WS to %s failed: %s, trying BOSH", to_host, tostring(err));
+				if not module:fire_event("s2sout-pre-connect-bosh", event) then
+					session:close({ condition = "remote-connection-failed" });
+				end
 			end);
 		end);
 
