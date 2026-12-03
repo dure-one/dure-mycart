@@ -270,27 +270,27 @@ This feeds the `mod_s2s` state machine as if a real TCP stream had opened, using
 
 ## 7. Security Considerations
 
-The following vulnerabilities were identified and mitigated. Each entry references the fix location in the source.
+> Items marked **Fixed** were addressed in the 2026-12 hardening pass. Items marked **Covered** were already handled in the original implementation. Items marked **Documented** are architectural constraints that cannot be fixed in this module alone.
 
-| # | Severity | Issue | Mitigation |
+| # | Severity | Issue | Status |
 |---|---|---|---|
-| 1 | Critical | SSRF via unconstrained BOSH URL from `host-meta.json` | `bosh_url_valid_for_domain`: rejects URLs whose hostname is not equal to or a subdomain of the target XMPP domain; rejects plain-HTTP scheme |
-| 2 | Critical | `session.outgoing` granted before dialback completes | `<bidi/>` on `s2sin_unauthed` sets `_bidi_pending` only; replayed in `s2s-authenticated` hook |
-| 3 | Critical | `authid == sid` leaks dialback HMAC input | `authid = new_uuid()` assigned independently of `sid`; `session.streamid = authid` |
-| 4 | High | `secure=true` unconditional | `body_attr.secure = (consider_secure or request.secure) and "true" or nil` |
-| 5 | High | Dialback callback origin unbound | Delegated to `mod_s2s` / `mod_dialback`; not addressed in this module |
-| 6 | High | Host-meta HTTPS TLS validation unspecified | Enforced by `bosh_url_valid_for_domain` scheme check; underlying TLS cert validation depends on Prosody's `net.http` / LuaSec configuration |
-| 7 | Medium | Predictable RID seed | `string.unpack(">I4", rand_bytes(4))` — full 32-bit uniform random seed |
-| 8 | Medium | RID overflow unhandled | Inbound: terminate with `undefined-condition` when `rid >= 0xFFFFFFFF`; outbound: same check in `do_poll` and `open_stream` |
-| 9 | Medium | No per-domain session cap | `sessions_by_domain` shared table; `bosh_s2s_max_sessions_per_domain` option (default 5); `policy-violation` terminate on excess |
-| 10 | Low | Outbound polling loop unbounded | `s2s_bosh_idle_timeout` option (default 300 s); `connection-timeout` close on expiry |
-| 11 | Low | No BOSH request deduplication policy | `session.bosh_responses` cache (capacity `BOSH_HOLD + 1 = 2`); replays cached response on `rid == session.rid` |
+| 1 | Critical | SSRF via unconstrained BOSH URL from `host-meta.json` | **Fixed.** `bosh_url_valid_for_domain(url, domain)` validates that the BOSH URL hostname equals or is a subdomain of the target XMPP domain and requires HTTPS; plain-HTTP URLs are rejected. |
+| 2 | Critical | `session.outgoing` granted before dialback completes | **Fixed.** `<bidi/>` received on `s2sin_unauthed` sets `session._bidi_pending` only; `outgoing = true` is replayed in the `s2s-authenticated` hook after dialback completes. |
+| 3 | Critical | `authid == sid` leaks dialback HMAC input | **Fixed.** `authid` is an independent `new_uuid()` call; `session.streamid = authid`; dialback key derivation uses `authid`, not `sid`. |
+| 4 | High | `secure=true` unconditional (`consider_bosh_s2s_secure`) | **Fixed (warning).** `body_attr.secure` is `(consider_bosh_s2s_secure or request.secure) and "true" or nil`; sessions are only marked secure when the HTTP request itself is TLS or the flag is explicitly set. Setting `consider_bosh_s2s_secure = true` requires the proxy→Prosody path to be network-isolated. |
+| 5 | High | Dialback callback origin unbound | **Documented.** Origin binding for `<db:verify>` is a `mod_dialback` responsibility; not addressed in this module. A parallel S2S connection from a different IP could inject a spoofed `<db:verify type='valid'>`. |
+| 6 | High | Host-meta HTTPS TLS validation unspecified | **Documented.** `bosh_url_valid_for_domain` enforces the HTTPS scheme. TLS certificate validation for outbound `net.http` requests depends on Prosody's LuaSec configuration. DNSSEC/DANE (XEP-0375) is not implemented. |
+| 7 | Medium | Predictable RID seed | **Fixed.** RID seed is `string.unpack(">I4", random.bytes(4))` — 32-bit cryptographically uniform random value. |
+| 8 | Medium | RID overflow unhandled | **Fixed.** Inbound and outbound paths terminate with `undefined-condition` when `rid >= 0xFFFFFFFF`. |
+| 9 | Medium | No per-domain session cap | **Fixed (partial).** `sessions_by_domain` cap enforced at session creation; excess sessions receive `policy-violation` terminate. Counter leak: sessions timed out by the inactivity timer call `s2smanager.destroy_session` directly, bypassing `bosh_close_stream`, so `sessions_by_domain` is not decremented. Counter recovers only on module reload. |
+| 10 | Low | Outbound polling loop unbounded | **Fixed.** `s2s_bosh_idle_timeout` (default 300 s) bounds the polling loop; session closes with `connection-timeout` on expiry. |
+| 11 | Low | No BOSH request deduplication policy | **Fixed.** `session.bosh_responses` LRU cache (capacity `BOSH_HOLD + 1 = 2`) replays the cached response body on duplicate RID. |
 
 **Known gaps:**
 
-- **Issue 5**: Dialback callback origin binding is not enforced at the BOSH layer. A parallel S2S connection from a different IP could inject a spoofed `<db:verify type='valid'>`. Mitigation requires binding `<db:verify>` exchanges to their originating session, which is a `mod_dialback` responsibility.
-- **Issue 6**: `net.http` HTTPS requests will validate TLS certificates if LuaSec is configured correctly. DNSSEC/DANE (XEP-0375) is not implemented.
-- **Issue 9 counter leak**: Sessions destroyed by the inactivity timer bypass `bosh_close_stream` and do not decrement `sessions_by_domain`. The counter recovers only on module reload or explicit `bosh_close_stream` call.
+- **Issue 5**: Dialback callback origin binding is not enforced at the BOSH layer. Mitigation requires binding `<db:verify>` exchanges to their originating session, which is a `mod_dialback` responsibility.
+- **Issue 6**: `net.http` HTTPS requests validate TLS certificates if LuaSec is configured correctly. DNSSEC/DANE (XEP-0375) is not implemented.
+- **Issue 9 counter leak**: Sessions destroyed by the inactivity timer call `s2smanager.destroy_session` directly, bypassing `bosh_close_stream`. The `sessions_by_domain` counter is not decremented on inactivity timeout. Fix: add an `s2s-destroyed` hook (similar to `mod_websocket_s2s` §7 item 13) that decrements the counter unconditionally.
 
 ---
 
