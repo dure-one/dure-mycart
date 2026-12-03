@@ -182,6 +182,63 @@ function wsRequest(extraHeaders = {}, keepSocket = false) {
   } catch (e) { fail(`request error: ${e.message}`); }
 }
 
+// Test 11: stream open exchange — after 101, send XEP-0468 <open> and expect server
+// to respond with its own <open>. Catches session_open_stream being nil (the outbound
+// forward-declaration bug) manifesting on the inbound side: a nil open_stream would
+// cause an error when streamopened fires, so the server would close instead of replying.
+{
+  process.stdout.write('\n--- Test 11: Stream open exchange (send <open>, receive <open>) ---\n');
+  try {
+    const r = await wsRequest({}, true);
+    if (r.status !== 101) {
+      fail(`Stream exchange: upgrade failed (${r.status}), skipping`);
+      skip('Stream exchange: no socket');
+    } else {
+      const sock = r.socket;
+      const openStanza =
+        "<open xmlns='urn:ietf:params:xml:ns:xmpp-framing' " +
+        "to='localhost' from='test.example.com' version='1.0'/>";
+      // Build a masked WebSocket text frame (RFC 6455 §5.1: clients MUST mask)
+      const payload = Buffer.from(openStanza, 'utf8');
+      const mask    = Buffer.from([0x9f, 0x3c, 0x1a, 0x77]);
+      const masked  = Buffer.allocUnsafe(payload.length);
+      for (let i = 0; i < payload.length; i++) masked[i] = payload[i] ^ mask[i % 4];
+      const hdr = payload.length < 126
+        ? Buffer.from([0x81, 0x80 | payload.length, ...mask])
+        : Buffer.from([0x81, 0xFE, payload.length >> 8, payload.length & 0xFF, ...mask]);
+      sock.write(Buffer.concat([hdr, masked]));
+
+      // Read up to 4s for server's <open> frame
+      const reply = await new Promise(res => {
+        let buf = Buffer.alloc(0);
+        const tid = setTimeout(() => { sock.destroy(); res(null); }, 4000);
+        sock.on('data', chunk => {
+          buf = Buffer.concat([buf, chunk]);
+          // Try to decode first text frame
+          if (buf.length < 2) return;
+          const len = buf[1] & 0x7F;
+          const off = len < 126 ? 2 : (len === 126 ? 4 : 10);
+          if (buf.length >= off + len) {
+            clearTimeout(tid);
+            sock.destroy();
+            res(buf.slice(off, off + len).toString('utf8'));
+          }
+        });
+        sock.on('error', () => { clearTimeout(tid); res(null); });
+        sock.on('close', () => { clearTimeout(tid); res(null); });
+      });
+
+      if (reply && reply.includes('<open') && reply.includes('xmpp-framing')) {
+        pass(`Stream exchange: received <open> from server`);
+      } else if (reply) {
+        fail(`Stream exchange: unexpected response: ${reply.slice(0, 120)}`);
+      } else {
+        fail('Stream exchange: timeout — server did not respond to <open>');
+      }
+    }
+  } catch (e) { fail(`Stream exchange: request error: ${e.message}`); }
+}
+
 // Test 10: per-IP rate limit — open max+1 connections with keepSocket=true so no
 // socket.destroy() fires until all 6 have resolved. This ensures the counter reaches
 // max before any RST-triggered decrements arrive.
