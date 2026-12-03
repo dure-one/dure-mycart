@@ -287,7 +287,7 @@ end
 
 -- ── End outbound helpers ────────────────────────────────────────────────────
 
-session_open_stream = function(session, from, to)
+local function session_open_stream(session, from, to)
 	session.log("debug", "S2S WS session_open_stream called: from=%s to=%s streamid=%s",
 		tostring(from), tostring(to), tostring(session.streamid));
 	session.sends2s(st.stanza("open", {
