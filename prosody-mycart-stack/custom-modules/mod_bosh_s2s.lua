@@ -500,6 +500,184 @@ function stream_callbacks.error(context, error)
 	end
 end
 
+-- ── Outbound BOSH S2S ───────────────────────────────────────────────────────
+
+local http          = require "prosody.net.http";
+local json          = require "prosody.util.json";
+local os_time       = os.time;
+local math_random   = math.random;
+local math_floor    = math.floor;
+
+local rel_s2s_bosh        = "urn:xmpp:alt-connections:s2s-xbosh";
+local bosh_endpoint_cache = {};
+local bosh_cache_ttl          = module:get_option_integer("s2s_bosh_cache_ttl",          3600, 60);
+local bosh_cache_negative_ttl = module:get_option_integer("s2s_bosh_cache_negative_ttl",  600, 10);
+
+local s2s_listener_ref;
+local function get_s2s_listener()
+	if not s2s_listener_ref then
+		local ok, net_server = pcall(require, "prosody.net.server");
+		if ok and net_server.get then
+			local svc = net_server.get("s2s");
+			if svc then s2s_listener_ref = svc.listener; end
+		end
+	end
+	return s2s_listener_ref;
+end
+
+local function discover_s2s_bosh(domain, callback)
+	local cached = bosh_endpoint_cache[domain];
+	if cached and cached.expires > os_time() then callback(cached.url); return; end
+	http.request("https://" .. domain .. "/.well-known/host-meta.json", {}, function(body, code)
+		if code == 200 and body then
+			local ok, data = pcall(json.decode, body);
+			if ok and data and type(data.links) == "table" then
+				for _, link in ipairs(data.links) do
+					if link.rel == rel_s2s_bosh and type(link.href) == "string"
+					   and link.href:match("^https?://") then
+						bosh_endpoint_cache[domain] = { url = link.href, expires = os_time() + bosh_cache_ttl };
+						callback(link.href); return;
+					end
+				end
+			end
+		end
+		bosh_endpoint_cache[domain] = { url = nil, expires = os_time() + bosh_cache_negative_ttl };
+		callback(nil);
+	end);
+end
+
+local function connect_s2s_bosh_out(session, bosh_url, on_error)
+	local rid        = math_floor(math_random() * 1000000) + 100000;
+	local sid        = nil;
+	local out_buffer = {};
+	local polling    = false;
+	local destroyed  = false;
+	local listener   = get_s2s_listener();
+
+	if not listener or not listener.register_outgoing then
+		on_error("no-s2s-listener"); return;
+	end
+
+	-- Fake conn wires up the s2s stream parser; actual writes go via BOSH below.
+	local fake_conn = setmetatable({}, { __index = function() return function() end; end });
+	function fake_conn:write()   return true; end
+	function fake_conn:ip()      return bosh_url:match("^https?://([^/:]+)") or ""; end
+	function fake_conn:ssl()     return nil; end
+	function fake_conn:close()
+		destroyed = true;
+		if sid then
+			rid = rid + 1;
+			http.request(bosh_url, {
+				method  = "POST",
+				headers = { ["Content-Type"] = "text/xml; charset=utf-8" },
+				body    = "<body xmlns='" .. xmlns_bosh .. "' sid='" .. sid ..
+				          "' rid='" .. tostring(rid) .. "' type='terminate'/>",
+			}, function() end);
+		end
+	end;
+
+	-- Wire up s2s stream parser (session.data, session.stream, session.thread).
+	listener.register_outgoing(fake_conn, session);
+
+	local do_poll;
+	local schedule_poll;
+
+	-- Override sends2s AFTER register_outgoing sets it up.
+	session.sends2s = function(s)
+		if destroyed then return false; end
+		if type(s) == "table" and s.name and not s.attr.xmlns then
+			s = st.clone(s);
+			s.attr.xmlns = xmlns_server;
+		end
+		t_insert(out_buffer, tostring(s));
+		if sid and not polling then do_poll(); end
+		return true;
+	end;
+	session.send = session.sends2s;
+
+	schedule_poll = function()
+		if destroyed or not sid then return; end
+		module:add_timer(0.5, function()
+			if not polling and not destroyed and sid then do_poll(); end
+		end);
+	end;
+
+	do_poll = function()
+		if destroyed or not sid then return; end
+		polling = true;
+		rid = rid + 1;
+		local stanzas = t_concat(out_buffer);
+		out_buffer = {};
+		http.request(bosh_url, {
+			method  = "POST",
+			headers = { ["Content-Type"] = "text/xml; charset=utf-8" },
+			body    = "<body xmlns='" .. xmlns_bosh .. "' sid='" .. sid ..
+			          "' rid='" .. tostring(rid) .. "'>" .. stanzas .. "</body>",
+		}, function(resp_body, code)
+			polling = false;
+			if destroyed then return; end
+			if code ~= 200 then
+				module:log("warn", "BOSH S2S out poll to %s: HTTP %d", session.to_host, code);
+				on_error("http-" .. tostring(code)); return;
+			end
+			if resp_body:match("type='terminate'") or resp_body:match('type="terminate"') then
+				session:close(); return;
+			end
+			local body_content = resp_body:match("<body[^>]*>(.*)</body>") or "";
+			if body_content ~= "" then
+				listener.onincoming(fake_conn, body_content);
+			end
+			schedule_poll();
+		end);
+	end;
+
+	-- Override open_stream: the initial BOSH POST opens the XMPP stream.
+	session.open_stream = function(session_self, from, to)
+		from = from or session_self.from_host;
+		to   = to   or session_self.to_host;
+		rid  = rid + 1;
+		out_buffer = {};
+		http.request(bosh_url, {
+			method  = "POST",
+			headers = { ["Content-Type"] = "text/xml; charset=utf-8" },
+			body    = "<body xmlns='" .. xmlns_bosh .. "'"
+			         .. " xmlns:xmpp='" .. xmlns_xbosh .. "'"
+			         .. " to='" .. to .. "' from='" .. from .. "'"
+			         .. " rid='" .. tostring(rid) .. "'"
+			         .. " wait='5' hold='1' xmpp:version='1.0'/>",
+		}, function(resp_body, code)
+			if destroyed then return; end
+			if code ~= 200 then
+				module:log("warn", "BOSH S2S out init to %s: HTTP %d", to, code);
+				on_error("http-" .. tostring(code)); return;
+			end
+			local resp_sid = resp_body:match("sid='([^']+)'") or resp_body:match('sid="([^"]+)"');
+			if not resp_sid then
+				module:log("warn", "BOSH S2S out: no sid from %s", to);
+				on_error("no-sid"); return;
+			end
+			sid = resp_sid;
+			local resp_from = resp_body:match(" from='([^']+)'") or resp_body:match(' from="([^"]+)"');
+			local body_content = resp_body:match("<body[^>]*>(.*)</body>") or "";
+			-- Feed synthetic <stream:stream> + features to the s2s state machine.
+			local stream_xml = "<stream:stream"
+				.. " from='" .. (resp_from or to) .. "'"
+				.. " to='" .. from .. "'"
+				.. " xmlns='jabber:server'"
+				.. " xmlns:stream='http://etherx.jabber.org/streams'"
+				.. " id='" .. sid .. "'"
+				.. " version='1.0'>"
+				.. body_content;
+			if listener.onincoming then
+				listener.onincoming(fake_conn, stream_xml);
+			end
+			schedule_poll();
+		end);
+	end;
+
+	session:open_stream(session.from_host, session.to_host);
+end
+
 local function GET_response(event)
 	return module:fire_event("http-message", {
 		response = event.response;
@@ -513,6 +691,29 @@ end
 function module.add_host(module)
 	module:depends("s2s");
 	module:depends("http");
+
+	-- Outbound: hook fired by mod_websocket_s2s when WS fails; BOSH is the fallback.
+	module:hook("s2sout-pre-connect-bosh", function(event)
+		local session = event.session;
+		if session._bosh_tried then return; end
+		local to_host = session.to_host;
+		module:log("debug", "s2sout-pre-connect-bosh: BOSH discovery for %s", to_host);
+		discover_s2s_bosh(to_host, function(bosh_url)
+			if not bosh_url then
+				module:log("warn", "s2sout-bosh: no BOSH S2S endpoint for %s", to_host);
+				session:close({ condition = "remote-connection-failed",
+				                text = "no BOSH S2S endpoint" });
+				return;
+			end
+			session._bosh_tried = true;
+			connect_s2s_bosh_out(session, bosh_url, function(err)
+				module:log("warn", "BOSH S2S to %s failed: %s", to_host, tostring(err));
+				session:close({ condition = "remote-connection-failed" });
+			end);
+		end);
+		return true;
+	end, 90);
+
 	module:provides("http", {
 		default_path = "/s2s-bosh";
 		cors = { enabled = true };
