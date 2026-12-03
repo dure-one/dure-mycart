@@ -21,6 +21,7 @@ local traceback          = debug.traceback;
 local runner             = require "prosody.util.async".runner;
 local nameprep           = require "prosody.util.encodings".stringprep.nameprep;
 local cache              = require "prosody.util.cache";
+local MAX_RID            = 0xFFFFFFFF;
 
 local xmlns_streams      = "http://etherx.jabber.org/streams";
 local xmlns_xmpp_streams = "urn:ietf:params:xml:ns:xmpp-streams";
@@ -49,6 +50,9 @@ local t_insert, t_remove, t_concat = table.insert, table.remove, table.concat;
 
 -- Shared session table (keyed by sid)
 local sessions = module:shared("sessions");
+-- Per-domain session count for rate limiting (#9)
+local sessions_by_domain = module:shared("sessions_by_domain");
+local max_sessions_per_domain = module:get_option_integer("bosh_s2s_max_sessions_per_domain", 5, 1);
 
 local measure_active   = module:measure("active_sessions",   "amount");
 local measure_inactive = module:measure("inactive_sessions", "amount");
@@ -211,6 +215,9 @@ local function bosh_close_stream(session, reason)
 		held_request:send(response_body);
 	end
 	sessions[session.sid] = nil;
+	if session.from_host and sessions_by_domain[session.from_host] then
+		sessions_by_domain[session.from_host] = math.max(0, sessions_by_domain[session.from_host] - 1);
+	end
 	s2smanager.destroy_session(session);
 end
 
@@ -262,7 +269,22 @@ function stream_callbacks.streamopened(context, attr)
 		end
 		wait = math_min(wait, bosh_max_wait);
 
+		-- Per-domain session cap (#9)
+		if from_host ~= "" then
+			local domain_count = sessions_by_domain[from_host] or 0;
+			if domain_count >= max_sessions_per_domain then
+				module:log("warn", "BOSH S2S: session cap (%d) reached for %s", max_sessions_per_domain, from_host);
+				local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+					["xmlns:stream"] = xmlns_streams, condition = "policy-violation" });
+				response:send(tostring(close_reply));
+				return;
+			end
+		end
+
 		sid = new_uuid();
+		-- authid is the XMPP stream ID used in XEP-0220 dialback key HMAC; kept
+		-- separate from sid so the session identifier is not the dialback secret input (#3)
+		local authid = new_uuid();
 
 		-- Create incoming s2s session over the HTTP conn
 		local session = s2smanager.new_incoming(request.conn);
@@ -271,7 +293,7 @@ function stream_callbacks.streamopened(context, attr)
 		session.from_host   = from_host;
 		session.type        = "s2sin_unauthed";
 		session.rid         = rid - 1;
-		session.streamid    = sid;
+		session.streamid    = authid;
 		session.bosh_wait   = wait;
 		session.bosh_max_inactive = bosh_max_inactivity;
 		session.bosh_responses = cache.new(BOSH_HOLD + 1):table();
@@ -285,6 +307,9 @@ function stream_callbacks.streamopened(context, attr)
 		session.secure        = consider_secure or request.secure;
 		session.filter        = function(type, data) return data; end;
 		sessions[sid]         = session;
+		if from_host ~= "" then
+			sessions_by_domain[from_host] = (sessions_by_domain[from_host] or 0) + 1;
+		end
 
 		session.thread = runner(function(stanza)
 			session:dispatch_stanza(stanza);
@@ -328,8 +353,8 @@ function stream_callbacks.streamopened(context, attr)
 					body_attr.inactivity = tostring(bosh_max_inactivity);
 					body_attr.polling  = tostring(bosh_max_polling);
 					body_attr.wait     = tostring(session.bosh_wait);
-					body_attr.authid   = sid;
-					body_attr.secure   = "true";
+					body_attr.authid   = session.streamid;
+					body_attr.secure   = (consider_secure or request.secure) and "true" or nil;
 					body_attr.ver      = "1.6";
 					body_attr.from     = session.to_host;
 					body_attr["xmlns:xmpp"] = xmlns_xbosh;
@@ -401,6 +426,14 @@ function stream_callbacks.streamopened(context, attr)
 			return;
 		end
 		session.rid = rid;
+		if rid >= MAX_RID then
+			session.log("warn", "BOSH S2S: RID overflow for %s, closing", session.from_host);
+			response:send(tostring(st.stanza("body", {
+				xmlns = xmlns_bosh, type = "terminate", condition = "undefined-condition"
+			})));
+			s2smanager.destroy_session(session, "RID overflow");
+			return;
+		end
 	end
 
 	if attr.type == "terminate" then session.bosh_terminate = true; end
@@ -440,6 +473,13 @@ function stream_callbacks.handlestanza(context, stanza)
 		if stanza.attr.xmlns == xmlns_bosh then stanza.attr.xmlns = nil; end
 		local ns = stanza.attr.xmlns;
 		if ns and ns ~= xmlns_server then
+			-- <bidi/> must not grant outgoing routing before dialback completes (#2)
+			if ns == "urn:xmpp:bidi" and stanza.name == "bidi"
+			   and session.type == "s2sin_unauthed" then
+				session._bidi_pending = true;
+				session.log("debug", "BOSH S2S: <bidi/> deferred until authentication");
+				return;
+			end
 			-- Stream-level element (e.g. <bidi/>, <stream:features/> sub-elements):
 			-- fire as a stanza/ event so hook_tag handlers (mod_s2s_bidi, etc.) pick it up.
 			if prosody.hosts[session.to_host] then
@@ -505,9 +545,21 @@ end
 local http          = require "prosody.net.http";
 local json          = require "prosody.util.json";
 local xml_parse     = require "prosody.util.xml".parse;
+local rand_bytes    = require "prosody.util.random".bytes;
 local os_time       = os.time;
-local math_random   = math.random;
 local math_floor    = math.floor;
+
+local s2s_bosh_idle_timeout = module:get_option_period("s2s_bosh_idle_timeout", 300);
+
+-- Validate that a BOSH URL's hostname is the target domain or a subdomain of it,
+-- and that the scheme is HTTPS. Rejects SSRF via poisoned host-meta responses (#1 #6).
+local function bosh_url_valid_for_domain(url, domain)
+	local host = url:match("^https://([^/:]+)");
+	if not host then return false; end  -- reject plain HTTP
+	host   = host:lower();
+	domain = domain:lower();
+	return host == domain or host:sub(-(#domain + 1)) == ("." .. domain);
+end
 
 local rel_s2s_bosh        = "urn:xmpp:alt-connections:s2s-xbosh";
 local bosh_endpoint_cache = {};
@@ -534,10 +586,13 @@ local function discover_s2s_bosh(domain, callback)
 			local ok, data = pcall(json.decode, body);
 			if ok and data and type(data.links) == "table" then
 				for _, link in ipairs(data.links) do
-					if link.rel == rel_s2s_bosh and type(link.href) == "string"
-					   and link.href:match("^https?://") then
+					if link.rel == rel_s2s_bosh and type(link.href) == "string" then
+					if not bosh_url_valid_for_domain(link.href, domain) then
+						module:log("warn", "BOSH S2S: SSRF rejected: href %q is not HTTPS or does not match domain %q", link.href, domain);
+					else
 						bosh_endpoint_cache[domain] = { url = link.href, expires = os_time() + bosh_cache_ttl };
 						callback(link.href); return;
+					end
 					end
 				end
 			end
@@ -548,11 +603,12 @@ local function discover_s2s_bosh(domain, callback)
 end
 
 local function connect_s2s_bosh_out(session, bosh_url, on_error)
-	local rid        = math_floor(math_random() * 1000000) + 100000;
+	local rid        = string.unpack(">I4", rand_bytes(4)); -- cryptographically random 32-bit seed (#7)
 	local sid        = nil;
 	local out_buffer = {};
 	local polling    = false;
 	local destroyed  = false;
+	local idle_timer = nil;
 	local listener   = get_s2s_listener();
 
 	if not listener or not listener.register_outgoing then
@@ -580,6 +636,18 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 	-- Wire up s2s stream parser (session.data, session.stream, session.thread).
 	listener.register_outgoing(fake_conn, session);
 
+	-- Idle timeout: close session if no successful poll within s2s_bosh_idle_timeout (#10)
+	local function reset_idle_timer()
+		if idle_timer then idle_timer:stop(); end
+		idle_timer = module:add_timer(s2s_bosh_idle_timeout, function()
+			if not destroyed then
+				module:log("warn", "BOSH S2S out: idle timeout for %s", session.to_host);
+				destroyed = true;
+				session:close({ condition = "connection-timeout" });
+			end
+		end);
+	end
+
 	local do_poll;
 	local schedule_poll;
 
@@ -605,6 +673,11 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 
 	do_poll = function()
 		if destroyed or not sid then return; end
+		if rid >= MAX_RID then -- RID overflow: close cleanly (#8)
+			destroyed = true;
+			session:close({ condition = "undefined-condition", text = "RID overflow" });
+			return;
+		end
 		polling = true;
 		rid = rid + 1;
 		local stanzas = t_concat(out_buffer);
@@ -633,6 +706,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 			if body_content ~= "" then
 				listener.onincoming(fake_conn, body_content);
 			end
+			reset_idle_timer();
 			schedule_poll();
 		end);
 	end;
@@ -641,6 +715,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 	session.open_stream = function(session_self, from, to)
 		from = from or session_self.from_host;
 		to   = to   or session_self.to_host;
+		if rid >= MAX_RID then destroyed = true; session:close({ condition = "undefined-condition", text = "RID overflow" }); return; end
 		rid  = rid + 1;
 		out_buffer = {};
 		http.request(bosh_url, {
@@ -679,6 +754,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 			if listener.onincoming then
 				listener.onincoming(fake_conn, stream_xml);
 			end
+			reset_idle_timer();
 			schedule_poll();
 		end);
 	end;
@@ -721,6 +797,22 @@ function module.add_host(module)
 		end);
 		return true;
 	end, 90);
+
+	-- Replay deferred <bidi/> once dialback auth completes (#2)
+	module:hook("s2s-authenticated", function(event)
+		local session = event.session;
+		if session._bidi_pending then
+			session._bidi_pending = nil;
+			session.log("debug", "BOSH S2S: replaying deferred <bidi/> post-auth");
+			local bidi_st = st.stanza("bidi", { xmlns = "urn:xmpp:bidi" });
+			local target = prosody.hosts[session.to_host];
+			if target then
+				target.events.fire_event("stanza/urn:xmpp:bidi:bidi", { origin = session, stanza = bidi_st });
+			else
+				prosody.events.fire_event("stanza/urn:xmpp:bidi:bidi", { origin = session, stanza = bidi_st });
+			end
+		end
+	end);
 
 	module:provides("http", {
 		default_path = "/s2s-bosh";
