@@ -283,6 +283,7 @@ function stream_callbacks.streamopened(context, attr)
 		session.dispatch_stanza = core_process_stanza;
 		session.notopen       = true;
 		session.secure        = consider_secure or request.secure;
+		session.filter        = function(type, data) return data; end;
 		sessions[sid]         = session;
 
 		session.thread = runner(function(stanza)
@@ -344,6 +345,7 @@ function stream_callbacks.streamopened(context, attr)
 		end
 
 		-- sends2s: alias so the s2s router can push outbound stanzas into this session
+		session.send = session.rawsend;
 		session.sends2s = session.send;
 
 		request.sid = sid;
@@ -436,6 +438,19 @@ function stream_callbacks.handlestanza(context, stanza)
 	local session = sessions[context.sid];
 	if session then
 		if stanza.attr.xmlns == xmlns_bosh then stanza.attr.xmlns = nil; end
+		local ns = stanza.attr.xmlns;
+		if ns and ns ~= xmlns_server then
+			-- Stream-level element (e.g. <bidi/>, <stream:features/> sub-elements):
+			-- fire as a stanza/ event so hook_tag handlers (mod_s2s_bidi, etc.) pick it up.
+			if prosody.hosts[session.to_host] then
+				prosody.hosts[session.to_host].events.fire_event(
+					"stanza/"..ns..":"..stanza.name, { origin = session, stanza = stanza });
+			else
+				prosody.events.fire_event(
+					"stanza/"..ns..":"..stanza.name, { origin = session, stanza = stanza });
+			end
+			return;
+		end
 		if context.defer and session.bosh_deferred then
 			log("debug", "Deferring S2S BOSH stanza");
 			t_insert(session.bosh_deferred, stanza);
