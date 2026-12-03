@@ -17,19 +17,26 @@ services:
       sh -c '
         echo "=== Prosody Modules Initialization ===" &&
         if [ -f prosody-modules/mod_admin_web2/admin_web2/mod_admin_web2.lua ] && [ -f prosody-modules/mod_admin_web2/admin_web2/www_files/js/strophe.min.js ]; then
-          echo "✓ prosody-modules already initialized" &&
-          exit 0
+          echo "✓ prosody-modules already initialized"
+        else
+          echo "Installing mercurial..." &&
+          apk add --no-cache mercurial &&
+          echo "Cloning prosody-modules repository..." &&
+          rm -rf prosody-modules &&
+          hg clone https://hg.prosody.im/prosody-modules prosody-modules &&
+          echo "✓ Modules cloned successfully" &&
+          echo "Fetching admin_web2 vendored JS/CSS dependencies..." &&
+          (cd prosody-modules/mod_admin_web2/admin_web2 && sh get_deps.sh) &&
+          echo "✓ admin_web2 dependencies fetched" &&
+          ls -la prosody-modules/ | head -20
         fi &&
-        echo "Installing mercurial..." &&
-        apk add --no-cache mercurial &&
-        echo "Cloning prosody-modules repository..." &&
-        rm -rf prosody-modules &&
-        hg clone https://hg.prosody.im/prosody-modules prosody-modules &&
-        echo "✓ Modules cloned successfully" &&
-        echo "Fetching admin_web2 vendored JS/CSS dependencies..." &&
-        (cd prosody-modules/mod_admin_web2/admin_web2 && sh get_deps.sh) &&
-        echo "✓ admin_web2 dependencies fetched" &&
-        ls -la prosody-modules/ | head -20
+        if [ ! -f prosody-mycart-stack/custom-modules/mod_net_proxy.lua ]; then
+          echo "Downloading mod_net_proxy.lua..." &&
+          wget -q -O prosody-mycart-stack/custom-modules/mod_net_proxy.lua https://raw.githubusercontent.com/nikescar/xmpp-proxy/master/contrib/prosody-modules/mod_net_proxy.lua &&
+          echo "✓ mod_net_proxy.lua downloaded"
+        else
+          echo "✓ mod_net_proxy.lua already present"
+        fi
       '
 
   # Renders prosody config template with XMPP_DOMAIN substitution
