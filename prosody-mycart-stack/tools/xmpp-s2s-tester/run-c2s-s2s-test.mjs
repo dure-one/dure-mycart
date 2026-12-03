@@ -101,11 +101,19 @@ ws.on('message', (raw) => {
           `<message xmlns='jabber:client' from='${jid}' to='${TO_JID}' type='chat' id='msg${msgId++}'>` +
           `<body>S2S WebSocket test from dure.co</body></message>`
         );
-        // Give server 8s to process S2S establishment, then close
+        // Give server 8s to process S2S establishment, then force-close
         setTimeout(() => {
           log('DONE', 'Message sent. Check server logs for S2S activity. Closing.');
-          ws.close();
+          ws.terminate();
         }, 8000);
+      }
+      break;
+
+    case 'msg_sent':
+      // Catch error bounces or any reply after message was sent
+      if (xml.includes('type=\'error\'') || xml.includes('type="error"')) {
+        log('S2S-ERR', `S2S delivery failed: ${xml.slice(0, 200)}`);
+        ws.terminate(); process.exit(1);
       }
       break;
   }
@@ -114,4 +122,4 @@ ws.on('message', (raw) => {
 ws.on('error', (err) => { log('ERROR', err.message); process.exit(1); });
 ws.on('close',  (code) => { log('CLOSE', `code=${code}`); process.exit(0); });
 
-setTimeout(() => { log('TIMEOUT', '30s exceeded'); ws.close(); process.exit(1); }, 30000);
+setTimeout(() => { log('TIMEOUT', '30s exceeded'); ws.terminate(); process.exit(1); }, 30000);
