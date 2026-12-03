@@ -52,8 +52,11 @@ if (LOCAL_ONLY) {
 
 process.stdout.write('\n=== Live server tests ===\n');
 
-// Use http.request to handle both 101 and non-101 responses
-function wsRequest(extraHeaders = {}) {
+// Use http.request to handle both 101 and non-101 responses.
+// keepSocket=true: return the socket in the result without destroying it
+// (caller must destroy it). Used by Test 10 to hold all connections open
+// until all 6 are established before any socket.destroy() fires.
+function wsRequest(extraHeaders = {}, keepSocket = false) {
   return new Promise((resolve, reject) => {
     const wsKey = Buffer.from(
       Array.from({ length: 16 }, () => Math.floor(Math.random() * 256))
@@ -83,13 +86,14 @@ function wsRequest(extraHeaders = {}) {
         headers: res.headers,
         wsKey,
         body,
+        socket: null,
       }));
     });
 
     req.on('upgrade', (res, socket) => {
       // 101 Switching Protocols
-      socket.destroy();
-      resolve({ status: 101, headers: res.headers, wsKey });
+      if (!keepSocket) socket.destroy();
+      resolve({ status: 101, headers: res.headers, wsKey, socket: keepSocket ? socket : null });
     });
 
     req.setTimeout(8000, () => {
@@ -178,23 +182,23 @@ function wsRequest(extraHeaders = {}) {
   } catch (e) { fail(`request error: ${e.message}`); }
 }
 
-// Test 10: per-IP rate limit — 6 connections, last should get 429
+// Test 10: per-IP rate limit — open max+1 connections with keepSocket=true so no
+// socket.destroy() fires until all 6 have resolved. This ensures the counter reaches
+// max before any RST-triggered decrements arrive.
 {
-  process.stdout.write('\n--- Test 10: Per-IP rate limit (6th connection → 429) ---\n');
-  const statuses = [];
-  for (let i = 0; i < 6; i++) {
-    try {
-      const r = await wsRequest();
-      statuses.push(r.status);
-      if (r.status === 429) break; // found 429, no need to open more
-    } catch (e) {
-      statuses.push(`err:${e.message}`);
-    }
-  }
+  process.stdout.write('\n--- Test 10: Per-IP rate limit (concurrent connections → 429) ---\n');
+  const results = await Promise.all(
+    Array.from({ length: 6 }, () =>
+      wsRequest({}, true).catch(e => ({ status: 0, err: e.message, socket: null }))
+    )
+  );
+  // Destroy all held sockets now
+  for (const r of results) { if (r.socket) r.socket.destroy(); }
+  const statuses = results.map(r => r.status);
   const got429 = statuses.includes(429);
   got429
     ? pass(`Rate limit: 429 received (statuses: ${statuses.join(',')})`)
-    : fail(`Rate limit: no 429 in ${statuses.length} connections (statuses: ${statuses.join(',')})`);
+    : fail(`Rate limit: no 429 in ${statuses.length} concurrent connections (statuses: ${statuses.join(',')})`);
 }
 
 process.stdout.write(`\n=== Results: ${passed} passed, ${failed} failed, ${skipped} skipped ===\n`);
