@@ -96,11 +96,10 @@ function on_destroy_request(request)
 	end
 end
 
-function session_timeout(now, session, context, reason) -- luacheck: ignore 212/now
+function session_timeout(now, session, context, reason) -- luacheck: ignore 212/now 212/context
 	if not session.destroyed then
 		report_timeout();
-		sessions[context.sid] = nil;
-		s2smanager.destroy_session(session, reason);
+		session:close("connection-timeout");  -- bosh_close_stream decrements sessions_by_domain
 	end
 end
 
@@ -614,11 +613,22 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 	end
 
 	-- Fake conn wires up the s2s stream parser; actual writes go via BOSH below.
+	-- write() must do the BOSH buffering: mod_s2s.lua streamopened sets session.sends2s
+	-- to use conn.write, overwriting our override below — so writes must land here.
 	local fake_conn = setmetatable({}, { __index = function() return function() end; end });
-	function fake_conn:write()   return true; end
+	function fake_conn:write(data)
+		if not destroyed and type(data) == "string" and data ~= "" then
+			module:log("debug", "BOSH S2S fake_conn:write %s bytes to %s: %q", #data, tostring(session and session.to_host), data:sub(1,120));
+			t_insert(out_buffer, data);
+			if sid and not polling then do_poll(); end
+		end
+		return true;
+	end
 	function fake_conn:ip()      return bosh_url:match("^https?://([^/:]+)") or ""; end
 	function fake_conn:ssl()     return nil; end
 	function fake_conn:close()
+		if destroyed then return; end  -- already closed, prevent double-terminate
+		module:log("debug", "BOSH S2S fake_conn:close called for %s", tostring(session and session.to_host));
 		destroyed = true;
 		if sid then
 			rid = rid + 1;
@@ -681,11 +691,17 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 		rid = rid + 1;
 		local stanzas = t_concat(out_buffer);
 		out_buffer = {};
+		-- Include xmlns:db and xmlns:stream so stanzas using those prefixes are namespace-valid.
+		local poll_body = "<body xmlns='" .. xmlns_bosh
+		          .. "' xmlns:db='jabber:server:dialback'"
+		          .. " xmlns:stream='http://etherx.jabber.org/streams'"
+		          .. " sid='" .. sid
+		          .. "' rid='" .. tostring(rid) .. "'>" .. stanzas .. "</body>";
+		module:log("debug", "BOSH S2S poll send to %s: %s", session.to_host, poll_body:sub(1,400));
 		http.request(bosh_url, {
 			method  = "POST",
 			headers = { ["Content-Type"] = "text/xml; charset=utf-8" },
-			body    = "<body xmlns='" .. xmlns_bosh .. "' sid='" .. sid ..
-			          "' rid='" .. tostring(rid) .. "'>" .. stanzas .. "</body>",
+			body    = poll_body,
 		}, function(resp_body, code)
 			polling = false;
 			if destroyed then return; end
@@ -698,6 +714,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 				module:log("warn", "BOSH S2S out: bad XML in poll response from %s", session.to_host);
 				on_error("parse-error"); return;
 			end
+			module:log("debug", "BOSH S2S poll resp from %s: type=%s body=%q", session.to_host, tostring(parsed.attr.type), resp_body:sub(1,300));
 			if parsed.attr.type == "terminate" then session:close(); return; end
 			local children = {};
 			for _, child in ipairs(parsed.tags) do t_insert(children, tostring(child)); end
@@ -733,7 +750,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 			end
 			local parsed = xml_parse(resp_body);
 			if not parsed or not parsed.attr.sid then
-				module:log("warn", "BOSH S2S out: no sid from %s", to);
+				module:log("warn", "BOSH S2S out: no sid from %s — resp: %q", to, (resp_body or ""):sub(1,300));
 				on_error("no-sid"); return;
 			end
 			sid = parsed.attr.sid;
@@ -741,6 +758,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 			local body_children = {};
 			for _, child in ipairs(parsed.tags) do t_insert(body_children, tostring(child)); end
 			local body_content = t_concat(body_children);
+			module:log("debug", "BOSH S2S init resp: sid=%s body_content=%q", sid, body_content:sub(1,200));
 			-- Feed synthetic <stream:stream> + features to the s2s state machine.
 			local stream_xml = "<stream:stream"
 				.. " from='" .. (resp_from or to) .. "'"
@@ -807,6 +825,12 @@ function module.add_host(module)
 		if session._bosh_tried then return; end  -- prevent retry
 		local to_host = session.to_host;
 		module:log("debug", "s2sout-pre-connect(bosh-standalone): BOSH discovery for %s", to_host);
+		-- Replace resolver with an empty one so Prosody's TCP connect (always started after
+		-- this hook) fails immediately via listener.onfail (which only logs), instead of a
+		-- real TCP connection to 5269 racing with and potentially overwriting the BOSH setup.
+		event.resolver = { hostname = "bosh-intercept",
+			next = function(_, cb) cb(nil); end,
+			last_error = "s2s-bosh-standalone intercept" };
 		local function safe_close(reason)
 			if session.close then session:close(reason);
 			else s2smanager.destroy_session(session, reason and reason.condition or "connection-failed"); end
