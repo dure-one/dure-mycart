@@ -18,11 +18,11 @@ services:
         if [ -f prosody-modules/mod_admin_web2/admin_web2/mod_admin_web2.lua ] && [ -f prosody-modules/mod_admin_web2/admin_web2/www_files/js/strophe.min.js ]; then
           echo "✓ prosody-modules already initialized"
         else
-          echo "Installing mercurial..." &&
-          apk add --no-cache mercurial &&
+          echo "Installing git..." &&
+          apk add --no-cache git &&
           echo "Cloning prosody-modules repository..." &&
           rm -rf prosody-modules &&
-          hg clone https://hg.prosody.im/prosody-modules prosody-modules &&
+          git clone --depth=1 https://github.com/nikescar/prosody-modules.git prosody-modules &&
           echo "✓ Modules cloned successfully" &&
           echo "Fetching admin_web2 vendored JS/CSS dependencies..." &&
           (cd prosody-modules/mod_admin_web2/admin_web2 && sh get_deps.sh) &&

@@ -53,6 +53,24 @@ else
   fail "unexpected first line (not Lua): $FIRST"
 fi
 
+# Check prosody-modules was cloned via git (not hg)
+MODULES_DIR="$(dirname "$0")/../../prosody-modules"
+if [ -d "$MODULES_DIR/.git" ]; then
+  pass "prosody-modules: git clone (.git dir present)"
+else
+  fail "prosody-modules: .git dir missing (hg clone or not cloned)"
+fi
+if [ -d "$MODULES_DIR/.hg" ]; then
+  fail "prosody-modules: .hg dir found (hg clone, not git)"
+else
+  pass "prosody-modules: no .hg dir"
+fi
+if [ -f "$MODULES_DIR/mod_admin_web2/admin_web2/mod_admin_web2.lua" ]; then
+  pass "prosody-modules: mod_admin_web2.lua present"
+else
+  fail "prosody-modules: mod_admin_web2.lua missing"
+fi
+
 # --- idempotency: second run should skip download ---
 echo ""
 echo "=== Test: idempotency (second run) ==="
