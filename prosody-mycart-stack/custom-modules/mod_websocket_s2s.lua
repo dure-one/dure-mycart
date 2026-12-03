@@ -212,27 +212,12 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 				upgraded = true;
 				session.conn    = conn;
 				session.secure  = true;
-				session.ws_s2s  = true; -- XEP-0468: SASL EXTERNAL only, no dialback
+				session.ws_s2s  = true; -- XEP-0468/XEP-0288: WS S2S session flag
 				-- Register conn→session mapping and initialize stream parser (session.data)
 				local listener = get_s2s_listener();
 				if listener and listener.register_outgoing then
 					listener.register_outgoing(conn, session);
 				end
-				-- XEP-0468: block dialback; SASL EXTERNAL only for WS S2S.
-				-- Override sends2s to intercept <db:result> regardless of which hook fires it.
-				local orig_sends2s = session.sends2s;
-				session.sends2s = function(t)
-					if st.is_stanza(t) and t.name == "db:result" then
-						module:log("warn", "WS S2S: remote %s did not offer SASL EXTERNAL; closing",
-							session.to_host);
-						add_task(0, function()
-							session:close({ condition = "remote-connection-failed",
-							                text = "SASL EXTERNAL required (XEP-0468)" });
-						end);
-						return false;
-					end
-					return orig_sends2s(t);
-				end;
 				-- RFC 6455 §5.1: client frames MUST be masked — add AFTER register_outgoing
 				add_filter(session, "stanzas/out", function(stanza)
 					stanza = st.clone(stanza);
