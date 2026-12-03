@@ -504,6 +504,7 @@ end
 
 local http          = require "prosody.net.http";
 local json          = require "prosody.util.json";
+local xml_parse     = require "prosody.util.xml".parse;
 local os_time       = os.time;
 local math_random   = math.random;
 local math_floor    = math.floor;
@@ -620,10 +621,15 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 				module:log("warn", "BOSH S2S out poll to %s: HTTP %d", session.to_host, code);
 				on_error("http-" .. tostring(code)); return;
 			end
-			if resp_body:match("type='terminate'") or resp_body:match('type="terminate"') then
-				session:close(); return;
+			local parsed = xml_parse(resp_body);
+			if not parsed then
+				module:log("warn", "BOSH S2S out: bad XML in poll response from %s", session.to_host);
+				on_error("parse-error"); return;
 			end
-			local body_content = resp_body:match("<body[^>]*>(.*)</body>") or "";
+			if parsed.attr.type == "terminate" then session:close(); return; end
+			local children = {};
+			for _, child in ipairs(parsed.tags) do t_insert(children, tostring(child)); end
+			local body_content = t_concat(children);
 			if body_content ~= "" then
 				listener.onincoming(fake_conn, body_content);
 			end
@@ -651,14 +657,16 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 				module:log("warn", "BOSH S2S out init to %s: HTTP %d", to, code);
 				on_error("http-" .. tostring(code)); return;
 			end
-			local resp_sid = resp_body:match("sid='([^']+)'") or resp_body:match('sid="([^"]+)"');
-			if not resp_sid then
+			local parsed = xml_parse(resp_body);
+			if not parsed or not parsed.attr.sid then
 				module:log("warn", "BOSH S2S out: no sid from %s", to);
 				on_error("no-sid"); return;
 			end
-			sid = resp_sid;
-			local resp_from = resp_body:match(" from='([^']+)'") or resp_body:match(' from="([^"]+)"');
-			local body_content = resp_body:match("<body[^>]*>(.*)</body>") or "";
+			sid = parsed.attr.sid;
+			local resp_from = parsed.attr.from;
+			local body_children = {};
+			for _, child in ipairs(parsed.tags) do t_insert(body_children, tostring(child)); end
+			local body_content = t_concat(body_children);
 			-- Feed synthetic <stream:stream> + features to the s2s state machine.
 			local stream_xml = "<stream:stream"
 				.. " from='" .. (resp_from or to) .. "'"
