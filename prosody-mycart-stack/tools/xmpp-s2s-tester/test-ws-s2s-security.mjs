@@ -198,4 +198,9 @@ function wsRequest(extraHeaders = {}) {
 }
 
 process.stdout.write(`\n=== Results: ${passed} passed, ${failed} failed, ${skipped} skipped ===\n`);
+
+// Let Prosody process all socket.destroy() RSTs so ws_sessions_by_ip drains
+// to 0 before this process exits. Without this, a rapid re-run sees leftover
+// counts and Test 8 (valid upgrade) gets 429 instead of 101.
+await new Promise(r => setTimeout(r, 3000));
 process.exit(failed > 0 ? 1 : 0);

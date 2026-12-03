@@ -577,10 +577,14 @@ function module.add_host(module)
 		return true; -- cancel TCP attempt; WS-only
 	end, 100);
 
-	-- Decrement per-IP session counter when a WS S2S session is destroyed
+	-- Decrement per-IP session counter when a WS S2S session is destroyed.
+	-- _ws_ip_decremented guards against double-decrement if both the per-host
+	-- and global hooks fire for the same session.
 	module:hook("s2s-destroyed", function(ev)
-		local ip = ev.session and ev.session._ws_remote_ip;
-		if ip then
+		local session = ev.session;
+		local ip = session and session._ws_remote_ip;
+		if ip and not session._ws_ip_decremented then
+			session._ws_ip_decremented = true;
 			local n = ws_sessions_by_ip[ip] or 0;
 			ws_sessions_by_ip[ip] = n > 1 and (n - 1) or nil;
 		end
@@ -597,3 +601,16 @@ function module.add_host(module)
 		};
 	});
 end
+
+-- Global-level s2s-destroyed hook: catches sessions fired in global (s2smanager)
+-- context, e.g. unauthenticated sessions destroyed before host negotiation completes.
+-- The _ws_ip_decremented flag prevents double-decrement if the per-host hook also fires.
+module:hook("s2s-destroyed", function(ev)
+	local session = ev.session;
+	local ip = session and session._ws_remote_ip;
+	if ip and not session._ws_ip_decremented then
+		session._ws_ip_decremented = true;
+		local n = ws_sessions_by_ip[ip] or 0;
+		ws_sessions_by_ip[ip] = n > 1 and (n - 1) or nil;
+	end
+end);
