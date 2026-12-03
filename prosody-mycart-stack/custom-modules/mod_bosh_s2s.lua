@@ -11,6 +11,7 @@ module:set_global();
 
 local new_xmpp_stream    = require "prosody.util.xmppstream".new;
 local s2smanager         = require "prosody.core.s2smanager";
+local portmanager        = require "prosody.core.portmanager";
 local new_uuid           = require "prosody.util.uuid".generate;
 local core_process_stanza = prosody.core_process_stanza;
 local st                 = require "prosody.util.stanza";
@@ -569,11 +570,8 @@ local bosh_cache_negative_ttl = module:get_option_integer("s2s_bosh_cache_negati
 local s2s_listener_ref;
 local function get_s2s_listener()
 	if not s2s_listener_ref then
-		local ok, net_server = pcall(require, "prosody.net.server");
-		if ok and net_server.get then
-			local svc = net_server.get("s2s");
-			if svc then s2s_listener_ref = svc.listener; end
-		end
+		local svc = portmanager.get_service("s2s");
+		s2s_listener_ref = svc and svc.listener;
 	end
 	return s2s_listener_ref;
 end
@@ -633,7 +631,8 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 		end
 	end;
 
-	-- Wire up s2s stream parser (session.data, session.stream, session.thread).
+	-- Wire up s2s stream parser; session.conn must be set before streamopened fires.
+	session.conn = fake_conn;
 	listener.register_outgoing(fake_conn, session);
 
 	-- Idle timeout: close session if no successful poll within s2s_bosh_idle_timeout (#10)
@@ -796,6 +795,35 @@ function module.add_host(module)
 			end);
 		end);
 		return true;
+	end, 90);
+
+	-- Standalone outbound: intercept s2sout-pre-connect directly when mod_websocket_s2s
+	-- is absent. Priority 90 (< WS module's 100) so WS takes precedence when both loaded
+	-- (WS hooks at 100 and returns true, stopping propagation before this fires).
+	-- db_verify sessions MUST use TCP 5269 — same invariant as mod_websocket_s2s:553.
+	module:hook("s2sout-pre-connect", function(event)
+		local session = event.session;
+		if session.db_verify then return; end    -- dialback verify: must use TCP 5269
+		if session._bosh_tried then return; end  -- prevent retry
+		local to_host = session.to_host;
+		module:log("debug", "s2sout-pre-connect(bosh-standalone): BOSH discovery for %s", to_host);
+		local function safe_close(reason)
+			if session.close then session:close(reason);
+			else s2smanager.destroy_session(session, reason and reason.condition or "connection-failed"); end
+		end
+		discover_s2s_bosh(to_host, function(bosh_url)
+			if not bosh_url then
+				module:log("warn", "s2sout(bosh-standalone): no BOSH endpoint for %s", to_host);
+				safe_close({ condition = "remote-connection-failed", text = "no BOSH S2S endpoint" });
+				return;
+			end
+			session._bosh_tried = true;
+			connect_s2s_bosh_out(session, bosh_url, function(err)
+				module:log("warn", "BOSH S2S to %s failed: %s", to_host, tostring(err));
+				safe_close({ condition = "remote-connection-failed" });
+			end);
+		end);
+		return true;  -- cancel TCP attempt; async BOSH connect in progress
 	end, 90);
 
 	-- Replay deferred <bidi/> once dialback auth completes (#2)
