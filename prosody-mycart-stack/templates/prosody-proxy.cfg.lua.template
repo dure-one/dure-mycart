@@ -140,12 +140,13 @@ modules_enabled:append{"net_proxy"}
 -- This module logs "Failed authentication attempt (<condition>) for user <user>@<host> from IP: <ip>"
 modules_enabled:append{"log_auth"}
 
--- S2S over WebSocket (XEP-0468) - controlled by PROSODY_ENABLE_WEBSOCKET (default: true)
--- C2S mod_websocket loaded separately via PROSODY_ENABLE_MODULES in docker-compose.yml
+-- S2S over WebSocket (XEP-0468): always enabled for incoming dialback verify.
+-- mod_websocket_s2s is S2S-only; independent of PROSODY_ENABLE_WEBSOCKET (C2S flag).
+-- Even in BOSH-only outbound mode, remote servers connect back via WS for dialback.
+modules_enabled:append{"websocket_s2s"}
+consider_websocket_s2s_secure = true  -- TLS handled by mycart reverse proxy
+-- XEP-0288 Bidirectional S2S: controlled by PROSODY_ENABLE_WEBSOCKET (default: true)
 if Lua.os.getenv("PROSODY_ENABLE_WEBSOCKET") ~= "false" then
-    modules_enabled:append{"websocket_s2s"}
-    consider_websocket_s2s_secure = true  -- TLS handled by mycart reverse proxy
-    -- XEP-0288 Bidirectional S2S: auth via Server Dialback (XEP-0220) + single stream
     modules_enabled:append{"s2s_bidi"}
 end
 
