@@ -152,6 +152,7 @@ services:
       PROSODY_ENABLE_ADMIN_SHELL: ${PROSODY_ENABLE_ADMIN_SHELL:-true}
       PROSODY_ENABLE_BOSH: ${PROSODY_ENABLE_BOSH:-true}
       PROSODY_ENABLE_WEBSOCKET: ${PROSODY_ENABLE_WEBSOCKET:-true}
+      PROSODY_ENABLE_WEBSOCKET_S2S: ${PROSODY_ENABLE_WEBSOCKET_S2S:-true}
     volumes:
       - ${DATA_DIR:-/srv/data}/prosody:/var/lib/prosody
       - ${DATA_DIR:-/srv/data}/certs:/certs:ro

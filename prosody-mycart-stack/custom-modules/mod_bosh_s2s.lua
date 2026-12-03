@@ -142,15 +142,15 @@ function handle_POST(event)
 		log("debug", "S2S BOSH session %s has %d/%d requests open", context.sid, #r, BOSH_HOLD);
 		if #r > BOSH_HOLD then
 			if #session.send_buffer > 0 then
-				session.send(t_concat(session.send_buffer));
+				session.rawsend(t_concat(session.send_buffer));
 				session.send_buffer = {};
 			else
-				session.send("");
+				session.rawsend("");
 			end
 		elseif #session.send_buffer > 0 then
 			local resp = t_concat(session.send_buffer);
 			session.send_buffer = {};
-			session.send(resp);
+			session.rawsend(resp);
 		end
 
 		if not response.finished then
@@ -179,7 +179,7 @@ function handle_POST(event)
 end
 
 function after_bosh_wait(now, request, session) -- luacheck: ignore 212
-	if request.conn then session.send(""); end
+	if request.conn then session.rawsend(""); end
 end
 
 local function bosh_reset_stream(session) session.notopen = true; end
@@ -328,7 +328,7 @@ function stream_callbacks.streamopened(context, attr)
 		-- rawsend: queues outgoing XML into send_buffer and flushes via held HTTP request.
 		-- Uses jabber:server namespace (not jabber:client).
 		function session.rawsend(s)
-			if s.attr and not s.attr.xmlns then
+			if st.is_stanza(s) and not s.attr.xmlns then
 				s = st.clone(s);
 				s.attr.xmlns = xmlns_server;
 			end
@@ -453,7 +453,7 @@ function stream_callbacks.streamopened(context, attr)
 			module:fire_event(
 				"s2s-stream-features", { origin = session, features = features });
 		end
-		session.send(features);
+		session.rawsend(features);
 		session.notopen = nil;
 	end
 end
@@ -519,7 +519,7 @@ function stream_callbacks.streamclosed(context)
 			if deferred.terminate then session.bosh_terminate = true; end
 		end
 		session.bosh_processing = false;
-		if #session.send_buffer > 0 then session.send(""); end
+		if #session.send_buffer > 0 then session.rawsend(""); end
 	end
 end
 
@@ -663,7 +663,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 	-- Override sends2s AFTER register_outgoing sets it up.
 	session.sends2s = function(s)
 		if destroyed then return false; end
-		if type(s) == "table" and s.name and not s.attr.xmlns then
+		if st.is_stanza(s) and not s.attr.xmlns then
 			s = st.clone(s);
 			s.attr.xmlns = xmlns_server;
 		end
@@ -759,6 +759,10 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 			end
 			sid = parsed.attr.sid;
 			local resp_from = parsed.attr.from;
+			-- Dialback (XEP-0220) keys are HMAC'd over the remote's stream id, which
+			-- BOSH S2S carries as 'authid' (deliberately != sid). Using sid here makes
+			-- every key the remote verifies come back type='invalid'.
+			local stream_id = parsed.attr.authid or sid;
 			local body_children = {};
 			for _, child in ipairs(parsed.tags) do t_insert(body_children, tostring(child)); end
 			local body_content = t_concat(body_children);
@@ -769,7 +773,7 @@ local function connect_s2s_bosh_out(session, bosh_url, on_error)
 				.. " to='" .. from .. "'"
 				.. " xmlns='jabber:server'"
 				.. " xmlns:stream='http://etherx.jabber.org/streams'"
-				.. " id='" .. sid .. "'"
+				.. " id='" .. stream_id .. "'"
 				.. " version='1.0'>"
 				.. body_content;
 			if listener.onincoming then
