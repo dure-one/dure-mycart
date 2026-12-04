@@ -3,6 +3,10 @@
 <h1 align="center">dure-mycart</h1>
 
 <p align="center">
+  <img src="docs/logo.svg" alt="dure-mycart" width="120" height="120">
+</p>
+
+<p align="center">
   E-commerce platform with integrated XMPP customer support — Go + SvelteKit single-binary application.
 </p>
 

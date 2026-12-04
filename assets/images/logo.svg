@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect width="1024" height="1024" fill="#a2a2a2"/>
+  <!-- frames -->
+  <rect x="38" y="38" width="470" height="470" fill="#29363e"/>
+  <rect x="516" y="38" width="470" height="470" fill="#29363e"/>
+  <rect x="38" y="516" width="470" height="470" fill="#29363e"/>
+  <rect x="516" y="516" width="470" height="470" fill="#29363e"/>
+  <!-- tiles -->
+  <rect x="65" y="65" width="416" height="416" fill="#4097c4"/>
+  <rect x="543" y="65" width="416" height="416" fill="#91bb35"/>
+  <rect x="65" y="543" width="416" height="416" fill="#eaa411"/>
+  <rect x="543" y="543" width="416" height="416" fill="#a11434"/>
+
+  <!-- CART (white) -->
+  <g transform="translate(123,123) scale(3)" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 14 H20 L32 66 H82"/>
+    <path d="M23 26 H92 L84 54 H29 Z" fill="#ffffff"/>
+    <circle cx="38" cy="82" r="7" fill="#ffffff" stroke="none"/>
+    <circle cx="76" cy="82" r="7" fill="#ffffff" stroke="none"/>
+  </g>
+
+  <!-- BIKE (dark) -->
+  <g transform="translate(601,123) scale(3)" fill="none" stroke="#243139" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22" cy="66" r="18"/>
+    <circle cx="78" cy="66" r="18"/>
+    <path d="M22 66 L38 34 H70 L78 66"/>
+    <path d="M38 34 L52 66 L70 34"/>
+    <path d="M22 66 H52"/>
+    <path d="M30 24 H46"/>
+    <path d="M38 34 L34 24"/>
+    <path d="M70 34 L66 20 H78"/>
+  </g>
+
+  <!-- TAXI (blue) -->
+  <g transform="translate(123,601) scale(3)">
+    <rect x="34" y="8" width="32" height="12" rx="3" fill="#344f92"/>
+    <path d="M24 26 H76 L86 46 H14 Z" fill="none" stroke="#344f92" stroke-width="7" stroke-linejoin="round"/>
+    <rect x="6" y="44" width="88" height="30" rx="8" fill="#344f92"/>
+    <circle cx="22" cy="58" r="6" fill="#eaa411"/>
+    <circle cx="78" cy="58" r="6" fill="#eaa411"/>
+    <rect x="12" y="72" width="16" height="16" rx="4" fill="#344f92"/>
+    <rect x="72" y="72" width="16" height="16" rx="4" fill="#344f92"/>
+    <rect x="40" y="55" width="20" height="6" rx="3" fill="#eaa411"/>
+  </g>
+
+  <!-- HOTEL (cream) -->
+  <g transform="translate(601,601) scale(3)">
+    <rect x="18" y="14" width="64" height="80" rx="3" fill="#f3eab3"/>
+    <rect x="10" y="88" width="80" height="6" rx="2" fill="#f3eab3"/>
+    <rect x="12" y="6" width="76" height="10" rx="2" fill="#f3eab3"/>
+    <g fill="#a11434">
+      <rect x="28" y="24" width="12" height="10"/><rect x="44" y="24" width="12" height="10"/><rect x="60" y="24" width="12" height="10"/>
+      <rect x="28" y="42" width="12" height="10"/><rect x="44" y="42" width="12" height="10"/><rect x="60" y="42" width="12" height="10"/>
+      <rect x="28" y="60" width="12" height="10"/><rect x="60" y="60" width="12" height="10"/>
+      <path d="M42 88 V72 a8 8 0 0 1 16 0 V88 Z"/>
+    </g>
+  </g>
+</svg>
