@@ -3,6 +3,10 @@
 <h1 align="center">dure-mycart</h1>
 
 <p align="center">
+  <img src="docs/logo.svg" alt="dure-mycart" width="120" height="120">
+</p>
+
+<p align="center">
   통합 XMPP 고객 지원 기능을 갖춘 전자상거래 플랫폼 — Go + SvelteKit 단일 바이너리 애플리케이션.
 </p>
 

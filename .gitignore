@@ -105,3 +105,8 @@ docker/prosody-modules/
 prosody-modules/
 generated/
 bun.lock
+
+# Jekyll
+_site/
+.bundle/
+Gemfile.lock
