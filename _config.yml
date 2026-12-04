@@ -1,0 +1,76 @@
+title: dure-mycart
+description: E-commerce platform with integrated XMPP customer support — Go + SvelteKit single-binary application.
+url: https://mycart.dure.app
+
+theme: jekyll-vitepress-theme
+plugins:
+  - jekyll-vitepress-theme
+
+exclude:
+  - node_modules
+  - vendor
+  - docs
+  - reference
+  - internal
+  - cmd
+  - pkg
+  - web
+  - prosody-mycart-stack
+  - migrations
+  - e2e
+  - fixtures
+  - tests
+  - scripts
+  - generated
+  - patches
+  - Makefile
+  - go.mod
+  - go.sum
+  - sqlc.yaml
+  - package.json
+  - package-lock.json
+  - Dockerfile
+  - "*.goreleaser.yml"
+  - coverage.out
+  - playwright.config.ts
+  - AGENTS.md
+  - worldpieces.core
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+
+jekyll_vitepress:
+  branding:
+    site_title: dure-mycart
+    logo:
+      default: /assets/images/logo.svg
+      alt: dure-mycart
+      width: 32
+      height: 32
+  tokens:
+    light:
+      --vp-c-brand-1: "#006687"
+      --vp-c-brand-2: "#0082a9"
+      --vp-c-brand-3: "#004f68"
+      --vp-c-brand-soft: "rgba(0, 102, 135, 0.14)"
+      --vp-home-hero-name-color: "transparent"
+      --vp-home-hero-name-background: "-webkit-linear-gradient(120deg, #004f68 30%, #0082a9)"
+      --vp-home-hero-image-background-image: "none"
+      --vp-home-hero-image-filter: "none"
+    dark:
+      --vp-c-brand-1: "#6dd3f5"
+      --vp-c-brand-2: "#95dff8"
+      --vp-c-brand-3: "#41bde6"
+      --vp-c-brand-soft: "rgba(109, 211, 245, 0.16)"
+      --vp-home-hero-name-color: "transparent"
+      --vp-home-hero-name-background: "-webkit-linear-gradient(120deg, #41bde6 30%, #95dff8)"
+      --vp-home-hero-image-background-image: "none"
+      --vp-home-hero-image-filter: "none"
+  syntax:
+    light_theme: github
+    dark_theme: github.dark
+  doc_footer:
+    enabled: false
