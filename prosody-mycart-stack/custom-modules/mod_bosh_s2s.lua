@@ -826,10 +826,11 @@ function module.add_host(module)
 	-- Standalone outbound: intercept s2sout-pre-connect directly when mod_websocket_s2s
 	-- is absent. Priority 90 (< WS module's 100) so WS takes precedence when both loaded
 	-- (WS hooks at 100 and returns true, stopping propagation before this fires).
-	-- db_verify sessions MUST use TCP 5269 — same invariant as mod_websocket_s2s:553.
+	-- db_verify sessions also route via BOSH: required when TCP 5269 and WS are both
+	-- unavailable (e.g. Cloudflare-proxied servers). XEP-0220 allows unauthenticated
+	-- verify sessions; dialback key exchange completes over the BOSH session.
 	module:hook("s2sout-pre-connect", function(event)
 		local session = event.session;
-		if session.db_verify then return; end    -- dialback verify: must use TCP 5269
 		if session._bosh_tried then return; end  -- prevent retry
 		local to_host = session.to_host;
 		module:log("debug", "s2sout-pre-connect(bosh-standalone): BOSH discovery for %s", to_host);
