@@ -24,6 +24,9 @@ jobs:
       - name: Build
         run: bundle exec jekyll build --strict_front_matter
 
+      - name: Install Wrangler
+        run: npm install -g wrangler@3.90.0
+
       - name: Deploy
         uses: cloudflare/wrangler-action@v3
         with:
