@@ -203,6 +203,28 @@ func getAllowedDomains() []string {
 	return domains
 }
 
+// wrapGetCertificate wraps autocert.Manager.GetCertificate to surface ACME
+// errors (rate limits, validation failures) to the health server. autocert
+// swallows these inside the TLS handshake; Fiber's error handler never sees them.
+func wrapGetCertificate(m *autocert.Manager) func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
+	return func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+		cert, err := m.GetCertificate(hello)
+		if err != nil {
+			var acmeErr *acme.Error
+			if errors.As(err, &acmeErr) || strings.Contains(err.Error(), "rateLimited") ||
+				strings.Contains(err.Error(), "too many certificates") {
+				SetACMEError(err)
+			}
+			if lg := logger(); lg != nil {
+				lg.Error().Err(err).Msg("[AUTOCERT] certificate error")
+			}
+			return nil, err
+		}
+		ClearACMEError()
+		return cert, nil
+	}
+}
+
 // startBothServers starts both HTTP and HTTPS servers concurrently.
 // HTTP server handles autocert HTTP-01 challenges, HTTPS serves the application.
 func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
@@ -253,6 +275,11 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 	// Export certificates to PEM format for xmpp-proxy
 	exportCertificatesToPEM(manager, domains)
 
+	// Start internal health server (not exposed externally) for Docker healthcheck.
+	go StartHealthServer(":9090", nil)
+
+	wrappedGetCert := wrapGetCertificate(manager)
+
 	errCh := make(chan error, 2)
 
 	// Start HTTP server for autocert HTTP-01 challenge
@@ -275,7 +302,7 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 			lg.Info().Msgf("Starting HTTPS server on %s", httpsAddr)
 		}
 		cfgTLS := &tls.Config{
-			GetCertificate: manager.GetCertificate,
+			GetCertificate: wrappedGetCert,
 			NextProtos: []string{
 				"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
 				"acme-tls/1", // ACME TLS-ALPN-01 challenge
@@ -344,8 +371,11 @@ func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
 	// Export certificates to PEM format for xmpp-proxy
 	exportCertificatesToPEM(manager, domains)
 
+	// Start internal health server (not exposed externally) for Docker healthcheck.
+	go StartHealthServer(":9090", nil)
+
 	cfgTLS := &tls.Config{
-		GetCertificate: manager.GetCertificate,
+		GetCertificate: wrapGetCertificate(manager),
 		NextProtos: []string{
 			"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
 			"acme-tls/1", // ACME TLS-ALPN-01 challenge

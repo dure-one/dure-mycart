@@ -213,6 +213,12 @@ services:
       - ./dure-mycart/fail2ban-rs-config.toml:/etc/fail2ban-rs/config.toml:ro
     networks:
       - xmpp-internal
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://localhost:9090/health | grep -q 'ok'"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
     depends_on:
       prosody:
         condition: service_healthy
