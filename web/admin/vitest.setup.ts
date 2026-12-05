@@ -34,8 +34,8 @@ const localStorageMock = (() => {
   }
 })()
 
-global.localStorage = localStorageMock as any
-global.sessionStorage = localStorageMock as any
+Object.defineProperty(global, 'localStorage', { value: localStorageMock, writable: true, configurable: true })
+Object.defineProperty(global, 'sessionStorage', { value: localStorageMock, writable: true, configurable: true })
 
 // Mock window.scrollTo
 global.scrollTo = vi.fn()

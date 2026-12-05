@@ -21,7 +21,7 @@
   "overrides": {
     "cookie": "^2.0.1",
     "cross-spawn": "^7.1.2",
-    "dompurify": "^3.4.16",
+    "dompurify": "^3.5.1",
     "extract-zip": "github:AIEpisteme/extract-zip"
   },
   "dependencies": {
