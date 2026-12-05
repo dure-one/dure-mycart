@@ -311,7 +311,7 @@ local function connect_s2s_ws_out(session, ws_url, on_error)
 
 	module:log("debug", "connect_s2s_ws_out: starting net.connect to %s:%d", ws_host, ws_port);
 	local resolver = basic_resolver.new(ws_host, ws_port, "tcp",
-	    { sslctx = ssl_ctx, servername = ws_host, allow_insecure = true });
+	    { sslctx = ssl_ctx, servername = ws_host, allow_insecure = false });
 	net_connect.connect(resolver, conn_listener, {});
 end
 

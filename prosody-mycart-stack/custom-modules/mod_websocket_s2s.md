@@ -268,7 +268,7 @@ The WebSocket module installs its own `bytes/in` filter **after** `onconnect`, s
 
 ### 6.4 TLS and Certificate Validation
 
-Outbound connections use `certmanager.create_context(from_host, "client", nil, nil, { mode="client", verify="peer", servername=ws_host })`. Certificate validation failure causes the connection to abort before the HTTP upgrade. If `certmanager` is unavailable (dynamic require failure), `fire_error("ssl-unavailable")` is called and BOSH fallback is triggered.
+Outbound connections use `certmanager.create_context(from_host, "client", nil, nil, { mode="client", verify="peer", servername=ws_host })`. Certificate validation failure causes the connection to abort before the HTTP upgrade; BOSH fallback is triggered. `allow_insecure = false` is set on the resolver, so a TLS error hard-aborts rather than downgrading to plaintext. If `certmanager` is unavailable (dynamic require failure), `fire_error("ssl-unavailable")` is called and BOSH fallback is triggered.
 
 `session.secure = true` is set on upgrade (§4.1), reflecting that the WebSocket transport is TLS. The `consider_websocket_s2s_secure` option overrides this, marking sessions as secure even on plain `ws://` (not recommended in production).
 
@@ -296,9 +296,10 @@ Outbound connections use `certmanager.create_context(from_host, "client", nil, n
 | 10 | Medium | Double-bidi race: simultaneous outbound from both sides | **Documented.** WS sessions register in `module:shared("s2s/sessions")` — the same table as TCP S2S sessions. Prosody's standard stream-clash resolution (RFC 6120 §4.9.3.14 / XEP-0220 §2.4) applies. |
 | 11 | Medium | No WS frame/stanza size limit | **Covered (original).** `validate_frame(frame, stanza_size_limit)` enforces the per-frame payload limit. `stanza_size_limit` defaults to 1 MB; configurable via `s2s_stanza_size_limit`. |
 | 12 | Medium | Reserved bits not checked on outbound frames | **Covered (original).** Both `validate_frame` (inbound) and `handle_outbound_frame` (outbound) check RSV1/RSV2/RSV3 and close with WS 1002. |
-| 13 | Low | No per-domain connection rate limit | **Fixed (IP-based).** Per-IP cap (`s2s_ws_max_sessions_per_host`, default 5) enforced at HTTP upgrade time. Returns HTTP 429. Note: cap is by remote IP, not XMPP domain — domain is not known until the `<open>` frame arrives post-upgrade. |
+| 13 | Low | No per-domain connection rate limit | **Fixed (IP-based).** Per-IP cap (`s2s_ws_max_sessions_per_host`, default 5) enforced at HTTP upgrade time. Returns HTTP 429. Note: cap is by remote IP, not XMPP domain — domain is not known until the `<open>` frame arrives post-upgrade. **Cloudflare caveat**: behind Cloudflare orange-cloud, `request.ip` is a Cloudflare edge IP, not the real client IP. The cap is shared across all real clients using the same edge. `mod_net_proxy` with PROXY protocol is required for the cap to be meaningful. |
 | 14 | Low | No DNSSEC / DANE (XEP-0375) | **Acknowledged, out of scope.** TLS peer cert verification is enforced. DNSSEC validation requires platform-level resolver support. |
 | 15 | Low | Non-standard `xmpp-framing-server` namespace | **Intentional.** XEP-0468 (Experimental) does not finalize the S2S framing namespace. `urn:ietf:params:xml:ns:xmpp-framing-server` distinguishes S2S framing from C2S framing (`urn:ietf:params:xml:ns:xmpp-framing`, XEP-0477). Third-party implementations following a different draft may need configuration. |
+| W1 | High | `allow_insecure = true` on outbound TLS — cert failure may allow plaintext fallback | **Fixed.** Changed to `allow_insecure = false`. Outbound `net_connect.connect` now aborts if TLS cert verification fails; BOSH fallback is triggered instead of proceeding on a potentially downgraded connection. |
 
 ---
 

@@ -234,7 +234,7 @@ function fetchHostMeta(domain, ws) {
             const data = JSON.parse(body);
             const links = data.links || [];
             const wsS2S   = links.find(l => l.rel === 'urn:xmpp:alt-connections:s2s-websocket')?.href;
-            const wsBosh  = links.find(l => l.rel === 'urn:xmpp:alt-connections:xbosh')?.href;
+            const wsBosh  = links.find(l => l.rel === 'urn:xmpp:alt-connections:s2s-xbosh')?.href;
             const wsC2S   = links.find(l => l.rel === 'urn:xmpp:alt-connections:websocket')?.href;
             const found = [
               wsS2S  && `S2S WebSocket (XEP-0468): ${wsS2S}`,
@@ -382,7 +382,7 @@ function testBoshS2S(boshUrl, targetDomain, fromDomain, ws) {
       res = await postBosh(boshUrl,
         `<body xmlns='${xmlns_bosh}' xmlns:xmpp='${xmlns_xbosh}'` +
         ` from='${esc(fromDomain)}' to='${esc(targetDomain)}'` +
-        ` rid='${rid0}' wait='30' hold='1'` +
+        ` rid='${rid0}' wait='5' hold='1'` +
         ` xmpp:version='1.0'/>`
       );
     } catch (err) {

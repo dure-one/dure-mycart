@@ -211,7 +211,7 @@ When all held HTTP requests for a session are destroyed without a new request ar
 
 At session creation, `sessions_by_domain[from_host]` is incremented. If the count reaches `bosh_s2s_max_sessions_per_domain` (default 5) before a new session is created, the new request is rejected with `policy-violation` terminate body. The counter is decremented in `bosh_close_stream`.
 
-**Caveat:** Sessions that expire via the inactivity timer call `s2smanager.destroy_session` directly, bypassing `bosh_close_stream`. The domain counter is not decremented in that path. After a module reload (`module:shared` state resets), the counter resets to zero.
+Counter decrement is guarded by `_bosh_domain_decremented` on the session. `bosh_close_stream` sets this flag before decrementing; the `s2s-destroyed` hook checks it, so both paths can fire without double-decrementing.
 
 ### 5.4 Hold and Buffering
 
@@ -282,15 +282,18 @@ This feeds the `mod_s2s` state machine as if a real TCP stream had opened, using
 | 6 | High | Host-meta HTTPS TLS validation unspecified | **Documented.** `bosh_url_valid_for_domain` enforces the HTTPS scheme. TLS certificate validation for outbound `net.http` requests depends on Prosody's LuaSec configuration. DNSSEC/DANE (XEP-0375) is not implemented. |
 | 7 | Medium | Predictable RID seed | **Fixed.** RID seed is `string.unpack(">I4", random.bytes(4))` — 32-bit cryptographically uniform random value. |
 | 8 | Medium | RID overflow unhandled | **Fixed.** Inbound and outbound paths terminate with `undefined-condition` when `rid >= 0xFFFFFFFF`. |
-| 9 | Medium | No per-domain session cap | **Fixed (partial).** `sessions_by_domain` cap enforced at session creation; excess sessions receive `policy-violation` terminate. Counter leak: sessions timed out by the inactivity timer call `s2smanager.destroy_session` directly, bypassing `bosh_close_stream`, so `sessions_by_domain` is not decremented. Counter recovers only on module reload. |
+| 9 | Medium | No per-domain session cap | **Fixed.** `sessions_by_domain` cap enforced unconditionally at session creation. Sessions without `from` are rejected with `improper-addressing` before the cap check (see #B1). Counter decrement is guarded by `_bosh_domain_decremented` in both `bosh_close_stream` and the `s2s-destroyed` hook to prevent double-decrement. |
 | 10 | Low | Outbound polling loop unbounded | **Fixed.** `s2s_bosh_idle_timeout` (default 300 s) bounds the polling loop; session closes with `connection-timeout` on expiry. |
 | 11 | Low | No BOSH request deduplication policy | **Fixed.** `session.bosh_responses` LRU cache (capacity `BOSH_HOLD + 1 = 2`) replays the cached response body on duplicate RID. |
+| B1 | High | Missing `from` bypasses per-domain session cap — unlimited sessions from one attacker | **Fixed.** Sessions without `from` are now rejected with `improper-addressing` before the domain cap check. The cap check is no longer guarded by `if from_host ~= ""`. |
+| B2 | High | SSRF via HTTP redirect in `discover_s2s_bosh` — `bosh_url_valid_for_domain` validates initial URL but not redirect targets | **Fixed.** `max_redirects = 0` passed to `http.request`; redirects in `host-meta.json` discovery are rejected. |
+| B3 | Medium | `sessions_by_domain` counter leaked on inactivity timeout — `session_timeout` calls `s2smanager.destroy_session` directly, bypassing `bosh_close_stream` | **Fixed.** `s2s-destroyed` hook decrements the counter unconditionally. `_bosh_domain_decremented` guard prevents double-decrement when `bosh_close_stream` fires first. |
 
 **Known gaps:**
 
 - **Issue 5**: Dialback callback origin binding is not enforced at the BOSH layer. Mitigation requires binding `<db:verify>` exchanges to their originating session, which is a `mod_dialback` responsibility.
 - **Issue 6**: `net.http` HTTPS requests validate TLS certificates if LuaSec is configured correctly. DNSSEC/DANE (XEP-0375) is not implemented.
-- **Issue 9 counter leak**: Sessions destroyed by the inactivity timer call `s2smanager.destroy_session` directly, bypassing `bosh_close_stream`. The `sessions_by_domain` counter is not decremented on inactivity timeout. Fix: add an `s2s-destroyed` hook (similar to `mod_websocket_s2s` §7 item 13) that decrements the counter unconditionally.
+- **Cache poisoning via transient DNS**: `bosh_endpoint_cache` TTL is 3600 s. A DNS hijack during discovery poisons outbound connections for up to 1 hour. Mitigation: DNSSEC on the target domain.
 
 ---
 

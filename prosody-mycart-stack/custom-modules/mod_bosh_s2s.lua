@@ -139,6 +139,7 @@ function handle_POST(event)
 		end
 
 		local r = session.requests;
+		while #r > 0 and r[1].finished do t_remove(r, 1) end
 		log("debug", "S2S BOSH session %s has %d/%d requests open", context.sid, #r, BOSH_HOLD);
 		if #r > BOSH_HOLD then
 			if #session.send_buffer > 0 then
@@ -215,8 +216,11 @@ local function bosh_close_stream(session, reason)
 		held_request:send(response_body);
 	end
 	sessions[session.sid] = nil;
-	if session.from_host and sessions_by_domain[session.from_host] then
-		sessions_by_domain[session.from_host] = math.max(0, sessions_by_domain[session.from_host] - 1);
+	if session.from_host and not session._bosh_domain_decremented then
+		session._bosh_domain_decremented = true;
+		if sessions_by_domain[session.from_host] then
+			sessions_by_domain[session.from_host] = math.max(0, sessions_by_domain[session.from_host] - 1);
+		end
 	end
 	s2smanager.destroy_session(session);
 end
@@ -269,16 +273,24 @@ function stream_callbacks.streamopened(context, attr)
 		end
 		wait = math_min(wait, bosh_max_wait);
 
+		-- S2S requires 'from'; reject sessions without it (#B1)
+		if from_host == "" then
+			log("debug", "BOSH S2S: rejected session without 'from' attribute");
+			report_bad_host();
+			local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+				["xmlns:stream"] = xmlns_streams, condition = "improper-addressing" });
+			response:send(tostring(close_reply));
+			return;
+		end
+
 		-- Per-domain session cap (#9)
-		if from_host ~= "" then
-			local domain_count = sessions_by_domain[from_host] or 0;
-			if domain_count >= max_sessions_per_domain then
-				module:log("warn", "BOSH S2S: session cap (%d) reached for %s", max_sessions_per_domain, from_host);
-				local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
-					["xmlns:stream"] = xmlns_streams, condition = "policy-violation" });
-				response:send(tostring(close_reply));
-				return;
-			end
+		local domain_count = sessions_by_domain[from_host] or 0;
+		if domain_count >= max_sessions_per_domain then
+			module:log("warn", "BOSH S2S: session cap (%d) reached for %s", max_sessions_per_domain, from_host);
+			local close_reply = st.stanza("body", { xmlns = xmlns_bosh, type = "terminate",
+				["xmlns:stream"] = xmlns_streams, condition = "policy-violation" });
+			response:send(tostring(close_reply));
+			return;
 		end
 
 		sid = new_uuid();
@@ -336,6 +348,8 @@ function stream_callbacks.streamopened(context, attr)
 			if not s then return true end
 			t_insert(session.send_buffer, tostring(s));
 
+			-- Skip requests already sent (async cleanup may not have run yet)
+			while r[1] and r[1].finished do t_remove(r, 1) end
 			local oldest_request = r[1];
 			if oldest_request and not session.bosh_processing then
 				log("debug", "BOSH S2S: flushing via held request");
@@ -442,6 +456,9 @@ function stream_callbacks.streamopened(context, attr)
 	t_insert(session.requests, response);
 	context.sid = sid;
 	session.bosh_processing = true;
+
+	-- xmpp:restart resets stream; treat same as new stream open
+	if attr[xmlns_xbosh .. "\1restart"] == "true" then session.notopen = true; end
 
 	-- Send s2s stream features on first (or restarted) stream
 	if session.notopen then
@@ -578,7 +595,8 @@ end
 local function discover_s2s_bosh(domain, callback)
 	local cached = bosh_endpoint_cache[domain];
 	if cached and cached.expires > os_time() then callback(cached.url); return; end
-	http.request("https://" .. domain .. "/.well-known/host-meta.json", {}, function(body, code)
+	http.request("https://" .. domain .. "/.well-known/host-meta.json",
+		{ max_redirects = 0 }, function(body, code)
 		if code == 200 and body then
 			local ok, data = pcall(json.decode, body);
 			if ok and data and type(data.links) == "table" then
@@ -808,16 +826,20 @@ function module.add_host(module)
 		local to_host = session.to_host;
 		module:log("debug", "s2sout-pre-connect-bosh: BOSH discovery for %s", to_host);
 		discover_s2s_bosh(to_host, function(bosh_url)
+			local function safe_close_bosh(reason)
+				if session.close then session:close(reason);
+				else s2smanager.destroy_session(session, reason and reason.condition or "connection-failed"); end
+			end
 			if not bosh_url then
 				module:log("warn", "s2sout-bosh: no BOSH S2S endpoint for %s", to_host);
-				session:close({ condition = "remote-connection-failed",
-				                text = "no BOSH S2S endpoint" });
+				safe_close_bosh({ condition = "remote-connection-failed",
+				                  text = "no BOSH S2S endpoint" });
 				return;
 			end
 			session._bosh_tried = true;
 			connect_s2s_bosh_out(session, bosh_url, function(err)
 				module:log("warn", "BOSH S2S to %s failed: %s", to_host, tostring(err));
-				session:close({ condition = "remote-connection-failed" });
+				safe_close_bosh({ condition = "remote-connection-failed" });
 			end);
 		end);
 		return true;
@@ -859,6 +881,20 @@ function module.add_host(module)
 		end);
 		return true;  -- cancel TCP attempt; async BOSH connect in progress
 	end, 90);
+
+	-- Decrement per-domain counter when any BOSH S2S session is destroyed (#B3).
+	-- Covers inactivity-timeout path where session_timeout calls s2smanager.destroy_session
+	-- directly, bypassing bosh_close_stream (which also decrements). Guard prevents double-decrement.
+	module:hook("s2s-destroyed", function(event)
+		local session = event.session;
+		local from = session and session.from_host;
+		if from and not session._bosh_domain_decremented then
+			session._bosh_domain_decremented = true;
+			if sessions_by_domain[from] then
+				sessions_by_domain[from] = math.max(0, sessions_by_domain[from] - 1);
+			end
+		end
+	end);
 
 	-- Replay deferred <bidi/> once dialback auth completes (#2)
 	module:hook("s2s-authenticated", function(event)
