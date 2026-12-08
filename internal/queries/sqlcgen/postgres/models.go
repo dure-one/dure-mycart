@@ -109,6 +109,7 @@ type MessageThread struct {
 	LastMessageAt      time.Time
 	LastMessagePreview sql.NullString
 	UnreadCount        sql.NullInt32
+	Status             string
 }
 
 type Page struct {
