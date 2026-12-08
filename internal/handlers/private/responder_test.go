@@ -44,6 +44,61 @@ func TestMessageThreads(t *testing.T) {
 	}
 }
 
+func TestMessageThreadsStatusFilter(t *testing.T) {
+	app, cookie, cleanup := testutil.SetupTestApp(t)
+	defer cleanup()
+
+	app.Get("/api/_/responder/messages", MessageThreads)
+
+	tests := []struct {
+		name       string
+		query      string
+		wantStatus int
+	}{
+		{"filter by status open", "?status=open", http.StatusOK},
+		{"filter by status processed", "?status=processed", http.StatusOK},
+		{"filter by status replied", "?status=replied", http.StatusOK},
+		{"filter by status done", "?status=done", http.StatusOK},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := testutil.DoRequest(t, app, http.MethodGet, "/api/_/responder/messages"+tt.query, "", cookie)
+			defer func() { _ = resp.Body.Close() }()
+			if resp.StatusCode != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", resp.StatusCode, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestPatchThreadStatus(t *testing.T) {
+	app, cookie, cleanup := testutil.SetupTestApp(t)
+	defer cleanup()
+
+	app.Patch("/api/_/responder/messages/:customer_id/status", PatchThreadStatus)
+
+	tests := []struct {
+		name        string
+		customerID  string
+		payload     string
+		wantStatuses []int
+	}{
+		{"valid status processed", "customer1234567", `{"status":"processed"}`, []int{http.StatusOK, http.StatusNotFound}},
+		{"valid status done", "customer1234567", `{"status":"done"}`, []int{http.StatusOK, http.StatusNotFound}},
+		{"invalid status", "customer1234567", `{"status":"invalid"}`, []int{http.StatusBadRequest}},
+		{"empty status", "customer1234567", `{"status":""}`, []int{http.StatusBadRequest}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			resp := testutil.DoRequest(t, app, http.MethodPatch, "/api/_/responder/messages/"+tt.customerID+"/status", tt.payload, cookie)
+			defer func() { _ = resp.Body.Close() }()
+			testutil.AssertStatus(t, resp, tt.wantStatuses...)
+		})
+	}
+}
+
 func TestMessagesByCustomer(t *testing.T) {
 	app, cookie, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()

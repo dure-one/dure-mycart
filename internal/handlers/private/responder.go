@@ -34,6 +34,9 @@ func MessageThreads(c fiber.Ctx) error {
 	if channel := c.Query("channel"); channel != "" {
 		filters["channel"] = channel
 	}
+	if status := c.Query("status"); status != "" {
+		filters["status"] = status
+	}
 
 	threads, total, err := db.ListMessageThreads(c.Context(), filters)
 	if err != nil {
@@ -159,6 +162,46 @@ func MarkMessageRead(c fiber.Ctx) error {
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Message marked as read", nil)
+}
+
+// PatchThreadStatus updates the status of a message thread.
+//
+// @Summary      Update thread status
+// @Description  Set the status of a message thread (open, processed, replied, done)
+// @Tags         Responder
+// @Security     BearerAuth
+// @Accept       json
+// @Produce      json
+// @Param        customer_id path string true "Customer ID"
+// @Param        request body models.ThreadStatusUpdate true "Status update"
+// @Success      200 {object} webutil.HTTPResponse "Thread status updated"
+// @Failure      400 {object} webutil.HTTPResponse "Validation error"
+// @Failure      500 {object} webutil.HTTPResponse "Internal server error"
+// @Router       /api/_/responder/messages/{customer_id}/status [patch]
+func PatchThreadStatus(c fiber.Ctx) error {
+	customerID := c.Params("customer_id")
+	db := queries.DB()
+	log := logging.New()
+	request := new(models.ThreadStatusUpdate)
+
+	if err := c.Bind().Body(request); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusBadRequest(c, err.Error())
+	}
+
+	if err := request.Validate(); err != nil {
+		return webutil.StatusBadRequest(c, err.Error())
+	}
+
+	if err := db.UpdateThreadStatus(c.Context(), customerID, request.Status); err != nil {
+		log.ErrorStack(err)
+		if strings.Contains(err.Error(), "not found") {
+			return webutil.StatusNotFound(c)
+		}
+		return webutil.StatusInternalServerError(c)
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "Thread status updated", nil)
 }
 
 // LinkContact reassigns a contact to a different customer.
