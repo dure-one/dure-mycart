@@ -125,6 +125,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	responder.Post("/messages", handlers.CreateMessage)
 	responder.Post("/messages/link-contact", handlers.LinkContact)
 	responder.Patch("/messages/:message_id<len(15)>/read", handlers.MarkMessageRead)
+	responder.Patch("/messages/:customer_id<len(15)>/status", handlers.PatchThreadStatus)
 
 	responder.Get("/workflows", handlers.Workflows)
 	responder.Get("/workflows/:workflow_id<len(15)>", handlers.GetWorkflow)

@@ -31,6 +31,10 @@ export async function markMessageRead(messageId: string) {
 	return await apiUpdate(`/api/_/responder/messages/${messageId}/read`, {})
 }
 
+export async function patchThreadStatus(customerId: string, status: string) {
+	return await apiUpdate(`/api/_/responder/messages/${customerId}/status`, { status })
+}
+
 export async function loadWorkflows(filters?: { enabled?: boolean; search?: string; page?: number; limit?: number }) {
 	const params = new URLSearchParams(filters as any)
 	return await apiGet(`/api/_/responder/workflows?${params}`)

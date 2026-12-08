@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -100,6 +101,15 @@ func (r *ResponderQueries) UpdateMessageThread(ctx context.Context, customerID s
 		return fmt.Errorf("fetch latest message: %w", err)
 	}
 
+	// Preserve existing status
+	var existingStatus string
+	_ = r.DB.QueryRowContext(ctx,
+		`SELECT status FROM message_thread WHERE customer_id = ?`, customerID,
+	).Scan(&existingStatus)
+	if existingStatus == "" {
+		existingStatus = "open"
+	}
+
 	// Delete existing thread
 	_, err = r.DB.ExecContext(ctx, `DELETE FROM message_thread WHERE customer_id = ?`, customerID)
 	if err != nil {
@@ -108,9 +118,9 @@ func (r *ResponderQueries) UpdateMessageThread(ctx context.Context, customerID s
 
 	// Insert new thread
 	_, err = r.DB.ExecContext(ctx, `
-		INSERT INTO message_thread (id, customer_id, last_message_at, last_message_preview, unread_count)
-		VALUES (?, ?, ?, ?, ?)
-	`, uuid.New().String()[:15], customerID, lastMessageAt.Int64, preview, unreadCount)
+		INSERT INTO message_thread (id, customer_id, last_message_at, last_message_preview, unread_count, status)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`, uuid.New().String()[:15], customerID, lastMessageAt.Int64, preview, unreadCount, existingStatus)
 
 	if err != nil {
 		return fmt.Errorf("insert message thread: %w", err)
@@ -121,18 +131,26 @@ func (r *ResponderQueries) UpdateMessageThread(ctx context.Context, customerID s
 
 // ListMessageThreads returns all message threads with optional filters
 func (r *ResponderQueries) ListMessageThreads(ctx context.Context, filters map[string]string) ([]models.ThreadListItem, int, error) {
-	whereClause := ""
+	var conditions []string
 	args := []any{}
 
 	if channel, ok := filters["channel"]; ok {
-		whereClause = `
-			WHERE EXISTS (
-				SELECT 1 FROM message m
-				INNER JOIN customer_contact cc ON m.contact_id = cc.id
-				WHERE cc.customer_id = mt.customer_id AND m.channel = ?
-			)
-		`
+		conditions = append(conditions, `EXISTS (
+			SELECT 1 FROM message m
+			INNER JOIN customer_contact cc ON m.contact_id = cc.id
+			WHERE cc.customer_id = mt.customer_id AND m.channel = ?
+		)`)
 		args = append(args, channel)
+	}
+
+	if status, ok := filters["status"]; ok {
+		conditions = append(conditions, "mt.status = ?")
+		args = append(args, status)
+	}
+
+	whereClause := ""
+	if len(conditions) > 0 {
+		whereClause = "WHERE " + strings.Join(conditions, " AND ")
 	}
 
 	// Count total
@@ -145,7 +163,7 @@ func (r *ResponderQueries) ListMessageThreads(ctx context.Context, filters map[s
 
 	// Fetch threads with customer info
 	query := fmt.Sprintf(`
-		SELECT mt.customer_id, c.name, c.email, %s, mt.last_message_preview, mt.unread_count
+		SELECT mt.customer_id, c.name, c.email, %s, mt.last_message_preview, mt.unread_count, mt.status
 		FROM message_thread mt
 		INNER JOIN customer c ON mt.customer_id = c.id
 		%s
@@ -165,7 +183,7 @@ func (r *ResponderQueries) ListMessageThreads(ctx context.Context, filters map[s
 
 		err := rows.Scan(
 			&t.CustomerID, &t.CustomerName, &t.CustomerEmail,
-			&lastMessageAt, &t.LastMessagePreview, &t.UnreadCount,
+			&lastMessageAt, &t.LastMessagePreview, &t.UnreadCount, &t.Status,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("scan thread: %w", err)
@@ -181,6 +199,28 @@ func (r *ResponderQueries) ListMessageThreads(ctx context.Context, filters map[s
 	}
 
 	return threads, total, nil
+}
+
+// UpdateThreadStatus sets the status of a message thread
+func (r *ResponderQueries) UpdateThreadStatus(ctx context.Context, customerID, status string) error {
+	result, err := r.DB.ExecContext(ctx,
+		`UPDATE message_thread SET status = ? WHERE customer_id = ?`,
+		status, customerID,
+	)
+	if err != nil {
+		return fmt.Errorf("update thread status: %w", err)
+	}
+
+	rows, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("get rows affected: %w", err)
+	}
+
+	if rows == 0 {
+		return fmt.Errorf("thread not found")
+	}
+
+	return nil
 }
 
 // MarkMessageRead updates the read_status of a message

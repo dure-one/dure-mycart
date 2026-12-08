@@ -143,5 +143,19 @@ type ThreadListItem struct {
 	LastMessageAt      int64             `json:"last_message_at"`
 	LastMessagePreview string            `json:"last_message_preview"`
 	UnreadCount        int               `json:"unread_count"`
+	Status             string            `json:"status"` // open, processed, replied, done
 	Contacts           []CustomerContact `json:"contacts"`
+}
+
+// ThreadStatusUpdate is the request payload for updating a thread's status
+type ThreadStatusUpdate struct {
+	Status string `json:"status"`
+}
+
+// Validate thread status update
+func (t ThreadStatusUpdate) Validate() error {
+	return validation.ValidateStruct(&t,
+		validation.Field(&t.Status, validation.Required,
+			validation.In("open", "processed", "replied", "done")),
+	)
 }

@@ -81,6 +81,55 @@ func TestUpdateMessageThread(t *testing.T) {
 	assert.Equal(t, "Test message", threads[0].LastMessagePreview)
 }
 
+func TestListMessageThreadsStatusFilter(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	contact1, customer1, _ := db.GetOrCreateContact(ctx, "sms", "+12125550001")
+	contact2, customer2, _ := db.GetOrCreateContact(ctx, "xmpp", "user@example.com")
+
+	msg1 := &models.Message{ContactID: contact1.ID, Content: "msg1", Direction: "inbound", Channel: "sms"}
+	db.CreateMessage(ctx, msg1)
+	db.UpdateMessageThread(ctx, customer1.ID)
+
+	msg2 := &models.Message{ContactID: contact2.ID, Content: "msg2", Direction: "inbound", Channel: "xmpp"}
+	db.CreateMessage(ctx, msg2)
+	db.UpdateMessageThread(ctx, customer2.ID)
+
+	err := db.UpdateThreadStatus(ctx, customer1.ID, "processed")
+	require.NoError(t, err)
+
+	threads, total, err := db.ListMessageThreads(ctx, map[string]string{"status": "processed"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, total)
+	assert.Len(t, threads, 1)
+	assert.Equal(t, customer1.ID, threads[0].CustomerID)
+	assert.Equal(t, "processed", threads[0].Status)
+
+	threads, total, err = db.ListMessageThreads(ctx, map[string]string{"status": "open"})
+	require.NoError(t, err)
+	assert.Equal(t, 1, total)
+	assert.Equal(t, customer2.ID, threads[0].CustomerID)
+}
+
+func TestUpdateThreadStatus(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	contact, customer, _ := db.GetOrCreateContact(ctx, "sms", "+12125550002")
+	msg := &models.Message{ContactID: contact.ID, Content: "hello", Direction: "inbound", Channel: "sms"}
+	db.CreateMessage(ctx, msg)
+	db.UpdateMessageThread(ctx, customer.ID)
+
+	for _, status := range []string{"processed", "replied", "done", "open"} {
+		err := db.UpdateThreadStatus(ctx, customer.ID, status)
+		require.NoError(t, err)
+
+		threads, _, err := db.ListMessageThreads(ctx, map[string]string{"status": status})
+		require.NoError(t, err)
+		require.Len(t, threads, 1)
+		assert.Equal(t, status, threads[0].Status)
+	}
+}
+
 func TestListMessageThreads(t *testing.T) {
 	db, ctx := bootstrap(t)
 
