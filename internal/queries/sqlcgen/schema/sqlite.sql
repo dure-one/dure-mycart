@@ -102,7 +102,7 @@ CREATE TABLE message_thread (
     customer_id          TEXT NOT NULL,
     last_message_at      TIMESTAMP NOT NULL,
     last_message_preview TEXT,
-    unread_count         INTEGER DEFAULT 0,
+    unread_count         INTEGER DEFAULT 0, status TEXT NOT NULL DEFAULT 'open',
     FOREIGN KEY (customer_id) REFERENCES customer(id) ON DELETE CASCADE
 );
 
