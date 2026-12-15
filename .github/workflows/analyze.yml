@@ -2,17 +2,10 @@ name: "analyze"
 
 on:
   push:
-    branches:
-      - main
-      - test
     tags:
       - 'v*'
   pull_request:
     branches: [ "main" ]
-    paths-ignore:
-      - '**.md'
-  schedule:
-    - cron: '34 10 * * 2'
   workflow_dispatch:
 
 jobs:
