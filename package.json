@@ -19,7 +19,7 @@
     "markdown-it": "^14.3.3"
   },
   "dependencies": {
-    "patchright": "^1.64.3"
+    "patchright": "^1.66.0"
   },
   "devDependencies": {
     "@nolebase/vitepress-plugin-enhanced-readabilities": "^2.21.1",
