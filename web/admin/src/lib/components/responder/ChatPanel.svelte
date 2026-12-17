@@ -85,7 +85,7 @@
 
 	button {
 		padding: 0.5rem 1rem;
-		background: #3b82f6;
+		background: #15803d;
 		color: white;
 		border: none;
 		border-radius: 0.25rem;
