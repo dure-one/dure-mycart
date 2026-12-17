@@ -224,9 +224,9 @@
       >
         {t('common.poweredBy')}
         {#if version.new && !version.current_version?.includes(version.new)}
-          <span>{version.current_version} ({version.gitCommit}) → {version.new}</span>
+          <span>{version.current_version} → {version.new}</span>
         {:else}
-          <span>{version.current_version || ''}{version.gitCommit ? ` (${version.gitCommit})` : ''}</span>
+          <span>{version.current_version || ''}</span>
         {/if}
       </button>
     </div>
