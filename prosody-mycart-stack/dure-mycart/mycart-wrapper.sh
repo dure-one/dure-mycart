@@ -15,4 +15,37 @@ export ACME_STAGING="${ACME_STAGING}"
 export GTS_EAB_KID="${GTS_EAB_KID}"
 export GTS_EAB_HMAC_KEY="${GTS_EAB_HMAC_KEY}"
 
+export MYCART_INITIAL_ADMIN_ID="${MYCART_INITIAL_ADMIN_ID}"
+export MYCART_INITIAL_ADMIN_PW="${MYCART_INITIAL_ADMIN_PW}"
+export MYCART_DB_DRIVER="${MYCART_DB_DRIVER}"
+export MYCART_DB_DSN="${MYCART_DB_DSN}"
+
+export MYCART_SELLER_ENABLED="${MYCART_SELLER_ENABLED}"
+export MYCART_SELLER_BUSINESS_NAME="${MYCART_SELLER_BUSINESS_NAME}"
+export MYCART_SELLER_REPRESENTATIVE="${MYCART_SELLER_REPRESENTATIVE}"
+export MYCART_SELLER_CUSTOMER_SERVICE="${MYCART_SELLER_CUSTOMER_SERVICE}"
+export MYCART_SELLER_BUSINESS_REG_NUMBER="${MYCART_SELLER_BUSINESS_REG_NUMBER}"
+export MYCART_SELLER_BUSINESS_ADDRESS="${MYCART_SELLER_BUSINESS_ADDRESS}"
+export MYCART_SELLER_ECOMMERCE_LICENSE="${MYCART_SELLER_ECOMMERCE_LICENSE}"
+export MYCART_SELLER_EMAIL="${MYCART_SELLER_EMAIL}"
+
+# Auto-install on first run when credentials are provided via environment.
+# The install command is idempotent: it exits non-zero if already installed, so
+# we suppress that specific failure with || true so the container keeps starting.
+if [ -n "${MYCART_INITIAL_ADMIN_ID}" ] && [ -n "${MYCART_INITIAL_ADMIN_PW}" ]; then
+    /app/dure-mycart install \
+        --email "${MYCART_INITIAL_ADMIN_ID}" \
+        --password "${MYCART_INITIAL_ADMIN_PW}" \
+        --domain "${MYCART_DOMAIN:-localhost}" \
+        --seller-enabled="${MYCART_SELLER_ENABLED:-false}" \
+        --seller-business-name="${MYCART_SELLER_BUSINESS_NAME:-}" \
+        --seller-representative="${MYCART_SELLER_REPRESENTATIVE:-}" \
+        --seller-customer-service="${MYCART_SELLER_CUSTOMER_SERVICE:-}" \
+        --seller-business-reg-number="${MYCART_SELLER_BUSINESS_REG_NUMBER:-}" \
+        --seller-business-address="${MYCART_SELLER_BUSINESS_ADDRESS:-}" \
+        --seller-ecommerce-license="${MYCART_SELLER_ECOMMERCE_LICENSE:-}" \
+        --seller-email="${MYCART_SELLER_EMAIL:-}" \
+        || true
+fi
+
 exec /app/dure-mycart serve --http 0.0.0.0:80 --https 0.0.0.0:443

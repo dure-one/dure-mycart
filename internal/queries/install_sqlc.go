@@ -102,5 +102,21 @@ func (q *InstallQueries) Install(ctx context.Context, i *models.Install) error {
 		}
 	}
 
+	if i.Sellerinfo != nil {
+		for key, value := range sellerinfoSeedMap(i.Sellerinfo) {
+			id := security.RandomString()
+			val := sql.NullString{String: value, Valid: true}
+			if err := run(q.DB, tx,
+				func(g *pggen.Queries) error {
+					return g.UpsertSetting(ctx, pggen.UpsertSettingParams{ID: id, Key: key, Value: val})
+				},
+				func(g *sqlitegen.Queries) error {
+					return g.UpsertSetting(ctx, sqlitegen.UpsertSettingParams{ID: id, Key: key, Value: val})
+				}); err != nil {
+				return err
+			}
+		}
+	}
+
 	return tx.Commit()
 }
