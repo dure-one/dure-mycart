@@ -1,9 +1,8 @@
-import { redirect, type Handle } from '@sveltejs/kit'
-
 const BASE_PATH = '/_'
 
-export const handle: Handle = async ({ event, resolve }) => {
-  const { url } = event
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const handle = async ({ event, resolve }: { event: any; resolve: (event: any) => Promise<Response> }) => {
+  const { url } = event as { url: URL }
 
   // Allow install and signin pages without authentication
   // pathname includes base path, so we check with base
@@ -13,8 +12,5 @@ export const handle: Handle = async ({ event, resolve }) => {
 
   // For other routes, authentication check will be done client-side
   // or via API calls in the page components
-  // This is a simplified version - in production you might want
-  // to check cookies/session here
-
   return resolve(event)
 }

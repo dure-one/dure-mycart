@@ -2,7 +2,7 @@
   import { goto } from '$app/navigation'
   import { resolve } from '$app/paths'
   import { onDestroy, onMount } from 'svelte'
-  import { browser } from '$app/environment'
+  import { browser } from '$app/env'
   import Blank from '$lib/layouts/Blank.svelte'
   import FormInput from '$lib/components/form/Input.svelte'
   import FormButton from '$lib/components/form/Button.svelte'

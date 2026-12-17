@@ -65,7 +65,7 @@
     }
 
     const defaultsRes = await apiGet('/api/_/seo/defaults')
-    const defaults = defaultsRes.result || defaultsRes.Result || defaultsRes
+    const defaults = defaultsRes.result || defaultsRes
 
     const seo = await loadSettings('seo', {})
     seoSettings = mergeSeoDefaults(seo, defaults)

@@ -13,14 +13,14 @@
 
   async function resetDefault() {
     const res = await apiGet('/api/_/seo/defaults')
-    const defaults = res.result || res.Result || res
+    const defaults = res.result || res
     settings.cdn_rules = defaults.cdn_rules || ''
   }
 </script>
 
 <DrawerHeader title={t('settings.cdnCache')} />
 <form onsubmit={(e) => { e.preventDefault(); onsubmit() }} class="space-y-4">
-  <FormToggle id="cdn-enabled" title={t('settings.enableCdn')} bind:value={settings.cdn_enabled} />
+  <FormToggle id="cdn-enabled" label={t('settings.enableCdn')} bind:value={settings.cdn_enabled} />
   <p class="text-xs text-gray-600 dark:text-gray-400 -mt-2">{t('settings.cdnRulesDesc')}</p>
   <FormTextarea id="cdn-rules" title={t('settings.cdnRules')} rows={8} bind:value={settings.cdn_rules} placeholder="/products/*|24h&#10;/sitemap.xml|10d" />
   <p class="text-xs text-gray-600 dark:text-gray-400">{t('settings.cdnRulesFormat')}</p>

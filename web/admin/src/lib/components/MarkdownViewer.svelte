@@ -25,11 +25,7 @@
 			lowlight,
 			defaultLanguage: 'javascript'
 		}),
-		Markdown.configure({
-			html: true,
-			transformCopiedText: true,
-			transformPastedText: true
-		})
+		Markdown.configure({})
 	]
 
 	onMount(() => {
