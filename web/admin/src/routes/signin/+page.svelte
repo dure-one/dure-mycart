@@ -53,10 +53,10 @@
         accessToken.set(res.result?.access_token ?? null)
         goto(resolve('/products'))
       } else {
-        showMessage(res?.result || res?.message || t('auth.loginFailed'), 'error')
+        showMessage(res?.result || res?.message || t('auth.loginFailed'), 'connextError')
       }
     } catch (error) {
-      showMessage(t('auth.networkError'), 'error')
+      showMessage(t('auth.networkError'), 'connextError')
     }
   }
 

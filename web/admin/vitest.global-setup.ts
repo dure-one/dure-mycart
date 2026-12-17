@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { expect, test } from 'vitest'
 import { page } from '@vitest/browser/context'
 

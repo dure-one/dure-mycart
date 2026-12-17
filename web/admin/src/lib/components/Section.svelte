@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte'
 
   interface Props {
-    title: string
+    title?: string
     children?: Snippet
   }
 
@@ -12,7 +12,7 @@
 <hr class="mt-5" />
 
 <div class="mt-5">
-  <h2 class="mb-5">{title}</h2>
+  {#if title}<h2 class="mb-5">{title}</h2>{/if}
   {#if children}
     {@render children()}
   {/if}

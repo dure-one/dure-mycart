@@ -138,7 +138,7 @@
 		<form onsubmit={(e) => { e.preventDefault(); handleSave() }} class="max-w-2xl space-y-4">
 			<FormToggle
 				id="xmpp-service-enabled"
-				title={t('responder.useXmppService')}
+				label={t('responder.useXmppService')}
 				bind:value={settings.enabled}
 			/>
 
@@ -146,7 +146,7 @@
 				id="xmpp_jid"
 				title={t('responder.xmppJid')}
 				bind:value={settings.xmpp_jid}
-				onblur={handleJidBlur}
+				onfocusout={handleJidBlur}
 				placeholder="admin@dure.co"
 				ico="at-symbol"
 			/>

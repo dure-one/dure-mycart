@@ -45,16 +45,16 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
 
     const response = await fetch(url, options)
 
-    if (response.status === 401 && !isRetry) {
-      const refreshed = await attemptRefresh()
-      if (refreshed) {
-        done()
-        return handleRequest<T>(url, { ...options, headers: {} }, true)
+    if (response.status === 401) {
+      if (!isRetry) {
+        const refreshed = await attemptRefresh()
+        if (refreshed) {
+          done()
+          return handleRequest<T>(url, { ...options, headers: {} }, true)
+        }
       }
-      // Refresh failed - show login dialog only if not on excluded routes
+      // Refresh failed or retry also 401 - show login dialog
       accessToken.set(null)
-
-      // Don't show login dialog on install or signin pages
       if (typeof window !== 'undefined') {
         const pathname = window.location.pathname
         const isExcludedRoute = pathname.includes('/install') || pathname.includes('/signin')
@@ -62,9 +62,7 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
           tokenExpired.set(true)
         }
       }
-
       done()
-
       return { success: false, message: 'Session expired - please sign in again' } as ApiResponse<T>
     }
 
@@ -103,7 +101,15 @@ async function handleRequest<T = any>(url: string, options: RequestOptions, isRe
   }
 }
 
+let refreshPromise: Promise<boolean> | null = null
+
 async function attemptRefresh(): Promise<boolean> {
+  if (refreshPromise) return refreshPromise
+  refreshPromise = doRefresh().finally(() => { refreshPromise = null })
+  return refreshPromise
+}
+
+async function doRefresh(): Promise<boolean> {
   try {
     const res = await fetch('/api/sign/refresh', {
       method: 'POST',

@@ -263,8 +263,8 @@
 	}
 
 	.tab-btn.active {
-		color: #3b82f6;
-		border-bottom-color: #3b82f6;
+		color: #15803d;
+		border-bottom-color: #15803d;
 	}
 
 	.thread-list {

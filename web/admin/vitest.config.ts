@@ -25,10 +25,12 @@ export default defineConfig({
         '**/+page.server.ts',
         '**/+layout.server.ts'
       ],
-      lines: 80,
-      functions: 80,
-      branches: 75,
-      statements: 80
+      thresholds: {
+        lines: 80,
+        functions: 80,
+        branches: 75,
+        statements: 80
+      }
     }
   },
   resolve: {
