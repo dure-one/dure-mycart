@@ -117,7 +117,7 @@
 		<div class="mb-6 p-4 border rounded-lg bg-gray-50">
 			<FormToggle
 				id="crontab-service"
-				title={t('crontab.useService')}
+				label={t('crontab.useService')}
 				value={serviceInstalled}
 				onchange={handleServiceToggle}
 				disabled={serviceLoading}

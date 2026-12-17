@@ -23,14 +23,14 @@
 
   async function resetDefault() {
     const res = await apiGet('/api/_/seo/defaults')
-    const defaults = res.result || res.Result || res
+    const defaults = res.result || res
     settings[f.template] = defaults[file]
   }
 </script>
 
 <DrawerHeader title={t(f.titleKey)} />
 <form onsubmit={(e) => { e.preventDefault(); onsubmit() }} class="space-y-4">
-  <FormToggle id="{file}-enabled" title={t('settings.enableFile')} bind:value={settings[f.enabled]} />
+  <FormToggle id="{file}-enabled" label={t('settings.enableFile')} bind:value={settings[f.enabled]} />
   <p class="text-xs text-gray-600 dark:text-gray-400 -mt-2">{t('settings.viewFile')}: <a href={fileUrl} target="_blank" class="text-blue-600 dark:text-blue-400 hover:underline">{fileUrl}</a></p>
   <FormTextarea id="{file}-template" title={t('settings.template')} rows={16} bind:value={settings[f.template]} class="font-mono text-sm" />
   <p class="text-xs text-gray-600 dark:text-gray-400">{t('settings.templateVariables')}</p>

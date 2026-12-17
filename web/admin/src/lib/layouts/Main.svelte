@@ -109,12 +109,6 @@
         { name: 'settingsCrontab', path: resolve('/settings/crontab'), meta: { ico: 'clock', title: () => t('menu.crontab') } }
       ]
     }
-    if (currentRoute?.includes('/responder')) {
-      return [
-        { name: 'responderMessages', path: resolve('/responder/messages'), meta: { ico: 'chat', title: () => t('menu.responderMessages') } },
-        { name: 'responderWorkflows', path: resolve('/responder/workflows'), meta: { ico: 'docs', title: () => t('menu.responderWorkflows') } }
-      ]
-    }
     return []
   })
 </script>
@@ -203,6 +197,22 @@
   {/if}
 
   <div class="flex flex-grow flex-col overflow-x-hidden overflow-y-auto">
+    {#if currentRoute?.includes(resolve('/responder'))}
+      <div class="flex gap-1 border-b border-gray-200 px-5 pt-4">
+        {#each [
+          { path: resolve('/responder/messages'), label: t('menu.responderMessages') },
+          { path: resolve('/responder/workflows'), label: t('menu.responderWorkflows') }
+        ] as tab (tab.path)}
+          <a
+            href={tab.path}
+            data-sveltekit-preload-data="hover"
+            class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {currentRoute === tab.path
+              ? 'border-green-600 text-green-700'
+              : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'}"
+          >{tab.label}</a>
+        {/each}
+      </div>
+    {/if}
     <div class="relative block w-full grow px-5 pt-5 pb-5">
       {#if children}
         {@render children()}
@@ -224,9 +234,9 @@
       >
         {t('common.poweredBy')}
         {#if version.new && !version.current_version?.includes(version.new)}
-          <span>{version.current_version} ({version.gitCommit}) → {version.new}</span>
+          <span>{version.current_version} → {version.new}</span>
         {:else}
-          <span>{version.current_version || ''}{version.gitCommit ? ` (${version.gitCommit})` : ''}</span>
+          <span>{version.current_version || ''}</span>
         {/if}
       </button>
     </div>

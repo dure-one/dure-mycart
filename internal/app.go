@@ -263,18 +263,10 @@ func printStartupInfo(w io.Writer, schema, mainAddr string, noSite bool, dbCfg d
 	// Show version info (always)
 	ver := update.VersionInfo()
 	version := "v0.0.0"
-	commit := "00000000"
 	if ver != nil && ver.CurrentVersion != "" {
 		version = ver.CurrentVersion
 	}
-	if ver != nil && ver.GitCommit != "" {
-		if len(ver.GitCommit) > 8 {
-			commit = ver.GitCommit[:8]
-		} else {
-			commit = ver.GitCommit
-		}
-	}
-	fmt.Fprintf(w, "├─ Version: %s (%s)\n", version, commit)
+	fmt.Fprintf(w, "├─ Version: %s\n", version)
 	fmt.Fprintf(w, "├─ Backend: %s\n", backendDisplay(backend))
 
 	if !noSite {

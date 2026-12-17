@@ -8,7 +8,7 @@
     label?: string
     ico?: string
     error?: string
-    value?: string
+    value?: string | number
     placeholder?: string
     disabled?: boolean
     required?: boolean
@@ -26,7 +26,7 @@
     label,
     ico = undefined,
     error = undefined,
-    value = $bindable(''),
+    value = $bindable<string | number>(''),
     placeholder = '',
     disabled = false,
     required = false,

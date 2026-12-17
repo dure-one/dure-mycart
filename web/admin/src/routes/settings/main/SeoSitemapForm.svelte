@@ -13,7 +13,7 @@
 
   async function resetDefault() {
     const res = await apiGet('/api/_/seo/defaults')
-    const defaults = res.result || res.Result || res
+    const defaults = res.result || res
     settings.sitemap_include = defaults.sitemap_include || ''
     settings.sitemap_exclude = defaults.sitemap_exclude || ''
   }
@@ -21,7 +21,7 @@
 
 <DrawerHeader title={t('settings.sitemap')} />
 <form onsubmit={(e) => { e.preventDefault(); onsubmit() }} class="space-y-4">
-  <FormToggle id="sitemap-enabled" title={t('settings.enableSitemap')} bind:value={settings.sitemap_enabled} />
+  <FormToggle id="sitemap-enabled" label={t('settings.enableSitemap')} bind:value={settings.sitemap_enabled} />
   <p class="text-xs text-gray-600 dark:text-gray-400 -mt-2">{t('settings.viewFile')}: <a href="/sitemap.xml" target="_blank" class="text-blue-600 dark:text-blue-400 hover:underline">/sitemap.xml</a></p>
   <FormTextarea id="sitemap-include" title={t('settings.sitemapInclude')} rows={8} bind:value={settings.sitemap_include} placeholder="/&#10;/products/*" />
   <FormTextarea id="sitemap-exclude" title={t('settings.sitemapExclude')} rows={4} bind:value={settings.sitemap_exclude} />

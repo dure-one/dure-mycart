@@ -36,6 +36,7 @@
   const rotateConfig = {
     width: 300,
     height: 300,
+    size: 300,
     showTheme: false,
     title: '회전하여 이미지를 맞춰주세요'
   }

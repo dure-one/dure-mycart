@@ -13,7 +13,7 @@
 
   async function resetDefault() {
     const res = await apiGet('/api/_/seo/defaults')
-    const defaults = res.result || res.Result || res
+    const defaults = res.result || res
     settings.openapi_include = ''
     settings.openapi_exclude = defaults.openapi_exclude || ''
   }
@@ -21,7 +21,7 @@
 
 <DrawerHeader title="OpenAPI / Swagger" />
 <form onsubmit={(e) => { e.preventDefault(); onsubmit() }} class="space-y-4">
-  <FormToggle id="openapi-enabled" title={t('settings.enableOpenAPI')} bind:value={settings.openapi_enabled} />
+  <FormToggle id="openapi-enabled" label={t('settings.enableOpenAPI')} bind:value={settings.openapi_enabled} />
   <p class="text-xs text-gray-600 dark:text-gray-400 -mt-2">
     {t('settings.viewSwaggerUI')}: <a href="/_/swagger/" target="_blank" class="text-blue-600 dark:text-blue-400 hover:underline">/_/swagger/</a><br/>
     OpenAPI spec: <a href="/swagger.json" target="_blank" class="text-blue-600 dark:text-blue-400 hover:underline">/swagger.json</a>

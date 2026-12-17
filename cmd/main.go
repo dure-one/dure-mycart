@@ -53,11 +53,18 @@ func resolveDB() database.Config {
 	return cfg
 }
 
+func shortCommit(c string) string {
+	if len(c) > 7 {
+		return c[:7]
+	}
+	return c
+}
+
 var rootCmd = &cobra.Command{
 	Use:                "mycart",
 	Short:              "myCart CLI",
 	Long:               "🛒 myCart - shopping-cart in 1 file",
-	Version:            fmt.Sprintf("Version: %s (%s)", update.StripGDescribe(version), gitCommit),
+	Version:            fmt.Sprintf("Version: %s", update.StripGDescribe(version)),
 	FParseErrWhitelist: cobra.FParseErrWhitelist{UnknownFlags: true},
 	CompletionOptions:  cobra.CompletionOptions{DisableDefaultCmd: true},
 }
@@ -65,7 +72,7 @@ var rootCmd = &cobra.Command{
 func main() {
 	update.SetVersion(&update.Version{
 		CurrentVersion: update.StripGDescribe(version),
-		GitCommit:      gitCommit,
+		GitCommit:      shortCommit(gitCommit),
 		BuildDate:      buildDate,
 	})
 
