@@ -5,6 +5,7 @@
   import { page } from '$app/state'
   import { translate } from '$lib/i18n'
   import SellerInfoModal from './SellerInfoModal.svelte'
+  import { sanitizeHTML } from '$lib/utils/sanitize'
 
   // Reactive translation function
   let t = $derived($translate)
@@ -20,6 +21,7 @@
   let pages = $derived(settings?.pages || [])
   let socials = $derived(settings?.socials || {})
   let footerPages = $derived(pages.filter((p) => p.position === 'footer'))
+  let footerHtml = $derived(sanitizeHTML(settings?.main?.footer_html))
   
   // Reactive current pathname
   let currentPathname = $derived(page.url.pathname)
@@ -77,9 +79,13 @@
 
     <div class="border-t-4 border-yellow-300 pt-6">
       <div class="flex flex-col items-center justify-between gap-4 sm:flex-row">
-        <p class="text-xs font-black tracking-widest text-yellow-300 uppercase">
-          © {new Date().getFullYear()} {siteName || t('footer.allRightsReserved')}
-        </p>
+        {#if footerHtml}
+          <div class="text-xs text-yellow-300">{@html footerHtml}</div>
+        {:else}
+          <p class="text-xs font-black tracking-widest text-yellow-300 uppercase">
+            © {new Date().getFullYear()} {siteName || t('footer.allRightsReserved')}
+          </p>
+        {/if}
         <div class="flex gap-4">
           {#if settings?.sellerinfo?.enabled}
             <button
