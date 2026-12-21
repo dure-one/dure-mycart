@@ -148,7 +148,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: web-build
-          path: .
+          # upload-artifact@v4 strips the common ancestor (web/) from the
+          # archive; downloading to web/ restores web/admin/build so
+          # //go:embed in web/embed.go resolves correctly.
+          path: web
 
       - name: Vet
         run: go vet ./...
@@ -256,7 +259,10 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: web-build
-          path: .
+          # upload-artifact@v4 strips the common ancestor (web/) from the
+          # archive; downloading to web/ restores web/admin/build so
+          # //go:embed in web/embed.go resolves correctly.
+          path: web
 
       - name: Vet (sqlc backend)
         run: go vet -tags sqlc ./...
