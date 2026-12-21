@@ -4,8 +4,6 @@ on:
   push:
     tags:
       - 'v*'
-    branches:
-      - test
   workflow_dispatch:
     inputs:
       no-cache:
