@@ -49,7 +49,7 @@ jobs:
         with:
           bun-version: latest
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles('**/bun.lockb') }}
@@ -71,7 +71,7 @@ jobs:
             git push || echo "Push failed (race condition), ignoring"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-build
           path: |
@@ -128,7 +128,7 @@ jobs:
           go-version: stable
           cache: true
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/go/bin/swag
           key: swag-v1.16.6
@@ -145,7 +145,7 @@ jobs:
             --parseInternal
 
       - name: Download frontend build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: web-build
           # upload-artifact@v4 strips the common ancestor (web/) from the
@@ -204,7 +204,7 @@ jobs:
           go-version: stable
           cache: true
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/go/bin/swag
@@ -256,7 +256,7 @@ jobs:
             --parseInternal
 
       - name: Download frontend build
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: web-build
           # upload-artifact@v4 strips the common ancestor (web/) from the
@@ -291,7 +291,7 @@ jobs:
         with:
           bun-version: latest
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ hashFiles(format('web/{0}/bun.lockb', matrix.app)) }}
