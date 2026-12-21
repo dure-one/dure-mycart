@@ -79,7 +79,7 @@
     "thisSectionRequired": "Questa sezione è obbligatoria!",
     "validUrlRequired": "È richiesto un URL valido",
     "validUrlExample": "È richiesto un URL valido (ad es. https://example.com/webhook)",
-    "siteNameMinLength": "Il nome del sito deve contenere almeno 6 caratteri",
+    "siteNameMinLength": "Il nome del sito deve contenere almeno 2 caratteri",
     "domainRequired": "Il dominio è obbligatorio",
     "validEmailRequired": "È richiesto un indirizzo email valido",
     "oldPasswordRequired": "La vecchia password è obbligatoria",

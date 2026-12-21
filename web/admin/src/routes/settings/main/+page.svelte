@@ -79,7 +79,7 @@
 
   async function handleSubmit() {
     formErrors = validateFields(formData, [
-      { field: 'site_name', ...validators.minLength(6, t('settings.siteNameMinLength')) },
+      { field: 'site_name', ...validators.minLength(2, t('settings.siteNameMinLength')) },
       { field: 'domain', ...validators.required(t('settings.domainRequired')) },
       { field: 'email', ...validators.email(t('settings.validEmailRequired')) }
     ])

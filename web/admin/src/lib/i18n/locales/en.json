@@ -100,7 +100,7 @@
     "thisSectionRequired": "This section is required!",
     "validUrlRequired": "Valid URL is required",
     "validUrlExample": "Valid URL is required (e.g., https://example.com/webhook)",
-    "siteNameMinLength": "Site name must be at least 6 characters",
+    "siteNameMinLength": "Site name must be at least 2 characters",
     "domainRequired": "Domain is required",
     "validEmailRequired": "Valid email is required",
     "oldPasswordRequired": "Old password is required",
