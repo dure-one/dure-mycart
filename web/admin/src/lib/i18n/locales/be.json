@@ -79,7 +79,7 @@
     "thisSectionRequired": "Гэты раздзел абавязковы!",
     "validUrlRequired": "Патрабуецца слушны URL",
     "validUrlExample": "Патрабуецца слушны URL (напрыклад, https://example.com/webhook)",
-    "siteNameMinLength": "Назва сайта павінна ўтрымліваць хаця б 6 сімвалаў",
+    "siteNameMinLength": "Назва сайта павінна ўтрымліваць хаця б 2 сімвалаў",
     "domainRequired": "Домен абавязковы",
     "validEmailRequired": "Патрабуецца слушны адрас электроннай пошты",
     "oldPasswordRequired": "Стары пароль абавязковы",

@@ -20,7 +20,7 @@ type Main struct {
 func (v Main) Validate() error {
 	validFormats := []any{"", "iso", "us", "uk", "eu", "jp", "kr", "cn", "full-us", "full-eu"}
 	return validation.ValidateStruct(&v,
-		validation.Field(&v.SiteName, validation.Required, validation.Length(1, 100)),
+		validation.Field(&v.SiteName, validation.Required, validation.Length(2, 100)),
 		validation.Field(&v.Domain, validation.By(validateDomainOrLocalhost)),
 		validation.Field(&v.Email, is.Email),
 		validation.Field(&v.DateTimeFormat, validation.In(validFormats...)),
