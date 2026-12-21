@@ -57,6 +57,7 @@ func mainFields(s *models.Main) map[string]any {
 		"domain":           &s.Domain,
 		"email":            &s.Email,
 		"date_time_format": &s.DateTimeFormat,
+		"footer_html":      &s.FooterHTML,
 	}
 }
 

@@ -247,7 +247,7 @@
   </div>
 
   {#if list.loading}
-    <div class="py-8 text-center">{t('common.loading')} [PAGE {list.currentPage}] [FIX v2.0]</div>
+    <div class="py-8 text-center">{t('common.loading')} [PAGE {list.currentPage}]</div>
   {:else if list.products.length === 0}
     <div class="py-8 text-center text-gray-500">{t('products.noProducts')}</div>
   {:else}
