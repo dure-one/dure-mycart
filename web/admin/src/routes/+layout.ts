@@ -1,5 +1,5 @@
 import { redirect } from '@sveltejs/kit'
-import { browser } from '$app/environment'
+import { browser } from '$app/env'
 import { resolve } from '$app/paths'
 import { get } from 'svelte/store'
 import { accessToken } from '$lib/stores/auth'

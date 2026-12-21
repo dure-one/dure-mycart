@@ -94,5 +94,13 @@ func (q *InstallQueries) Install(ctx context.Context, i *models.Install) error {
 		}
 	}
 
+	if i.Sellerinfo != nil {
+		for key, value := range sellerinfoSeedMap(i.Sellerinfo) {
+			if _, err := upsert.ExecContext(ctx, security.RandomString(), key, value); err != nil {
+				return err
+			}
+		}
+	}
+
 	return tx.Commit()
 }

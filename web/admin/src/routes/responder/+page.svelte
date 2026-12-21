@@ -23,10 +23,7 @@
 	async function loadThreads() {
 		loading = true
 		try {
-			const params = new URLSearchParams()
-			if (channelFilter) params.set('channel', channelFilter)
-
-			const response = await loadMessageThreads(params.toString())
+			const response = await loadMessageThreads(channelFilter ? { channel: channelFilter } : undefined)
 			if (response.success && response.result) {
 				threads = response.result.threads || []
 			}
@@ -144,7 +141,7 @@
 				<div><strong>Customer:</strong> {selectedThread.customer_email}</div>
 				{#if selectedThread.contacts && selectedThread.contacts.length > 0}
 					<div>
-						<strong>Contacts:</strong> {selectedThread.contacts.map(c => c.address).join(', ')}
+						<strong>Contacts:</strong> {selectedThread.contacts.map((c: { address: string }) => c.address).join(', ')}
 					</div>
 				{/if}
 			</div>

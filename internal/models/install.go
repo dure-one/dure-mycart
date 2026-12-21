@@ -16,6 +16,9 @@ type Install struct {
 	// Absent means "keep the database the process is already configured for",
 	// which is what every installation did before PostgreSQL support existed.
 	Database *DatabaseChoice `json:"database"`
+	// Sellerinfo seeds Korean e-commerce seller disclosure fields on install.
+	// Absent means no seeding; fields can be configured later via the admin UI.
+	Sellerinfo *Sellerinfo `json:"sellerinfo"`
 }
 
 // Validate is ...

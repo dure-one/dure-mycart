@@ -13,16 +13,18 @@ type Main struct {
 	Domain         string `json:"domain"`
 	Email          string `json:"email"`
 	DateTimeFormat string `json:"date_time_format,omitempty"`
+	FooterHTML     string `json:"footer_html,omitempty"`
 }
 
 // Validate is ...
 func (v Main) Validate() error {
 	validFormats := []any{"", "iso", "us", "uk", "eu", "jp", "kr", "cn", "full-us", "full-eu"}
 	return validation.ValidateStruct(&v,
-		validation.Field(&v.SiteName, validation.Required, validation.Length(1, 100)),
+		validation.Field(&v.SiteName, validation.Required, validation.Length(2, 100)),
 		validation.Field(&v.Domain, validation.By(validateDomainOrLocalhost)),
 		validation.Field(&v.Email, is.Email),
 		validation.Field(&v.DateTimeFormat, validation.In(validFormats...)),
+		validation.Field(&v.FooterHTML, validation.Length(0, 10000)),
 	)
 }
 

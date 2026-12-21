@@ -11,6 +11,7 @@
   import { createDelayedReset } from '$lib/utils/delayedReset'
   import type { Product } from '$lib/types/models'
   import { translate } from '$lib/i18n'
+  import { reloadTrigger } from '$lib/stores/auth'
   import ProductForm from './ProductForm.svelte'
   import { ProductsList } from './productsList.svelte'
   import ProductsTable from './ProductsTable.svelte'
@@ -45,6 +46,10 @@
 
   onMount(async () => {
     await list.load()
+  })
+
+  $effect(() => {
+    if ($reloadTrigger > 0) list.load()
   })
 
   function handlePageChange(page: number) {
@@ -242,7 +247,7 @@
   </div>
 
   {#if list.loading}
-    <div class="py-8 text-center">{t('common.loading')} [PAGE {list.currentPage}] [FIX v2.0]</div>
+    <div class="py-8 text-center">{t('common.loading')} [PAGE {list.currentPage}]</div>
   {:else if list.products.length === 0}
     <div class="py-8 text-center text-gray-500">{t('products.noProducts')}</div>
   {:else}

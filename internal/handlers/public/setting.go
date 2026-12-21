@@ -78,9 +78,10 @@ func Settings(c fiber.Ctx) error {
 
 	return webutil.Response(c, fiber.StatusOK, "Settings", map[string]any{
 		"main": map[string]string{
-			"site_name": settingMain.SiteName,
-			"domain":    settingMain.Domain,
-			"currency":  settingPayment.Currency,
+			"site_name":   settingMain.SiteName,
+			"domain":      settingMain.Domain,
+			"currency":    settingPayment.Currency,
+			"footer_html": settingMain.FooterHTML,
 		},
 		"socials": settingSocial,
 		"pages":   pages,

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import Main from '$lib/layouts/Main.svelte'
-  import { Chip, ChipGroup, Drawer, FormButton, FormInput, PageHeader, PageState, Section } from '$lib/components'
+  import { Chip, ChipGroup, Drawer, DrawerHeader, DrawerFooter, MarkdownEditor, FormButton, FormInput, PageHeader, PageState, Section } from '$lib/components'
   import { loadSettings, saveSettings } from '$lib/utils/settingsHelpers'
   import { validators, validateFields } from '$lib/utils/validation'
   import { translate, locale, availableLocales, type Locale } from '$lib/i18n'
@@ -21,6 +21,8 @@
   type SeoDrawerMode = 'sitemap' | 'llms' | 'ai' | 'robots' | 'openapi' | 'cdn'
   let seoDrawerOpen = $state(false)
   let seoDrawerMode = $state<SeoDrawerMode | null>(null)
+
+  let footerDrawerOpen = $state(false)
   let seoSettings = $state<any>({})
 
   interface MainSettings {
@@ -28,13 +30,15 @@
     domain: string
     email: string
     date_time_format?: string
+    footer_html?: string
   }
 
   let formData = $state<MainSettings>({
     site_name: '',
     domain: '',
     email: '',
-    date_time_format: 'eu'
+    date_time_format: 'eu',
+    footer_html: ''
   })
   let formErrors = $state<Record<string, string>>({})
   let loading = $state(true)
@@ -61,11 +65,11 @@
   onMount(async () => {
     const loaded = await loadSettings<MainSettings>('main', formData)
     if (loaded) {
-      formData = loaded
+      formData = { ...loaded, footer_html: loaded.footer_html ?? '' }
     }
 
     const defaultsRes = await apiGet('/api/_/seo/defaults')
-    const defaults = defaultsRes.result || defaultsRes.Result || defaultsRes
+    const defaults = defaultsRes.result || defaultsRes
 
     const seo = await loadSettings('seo', {})
     seoSettings = mergeSeoDefaults(seo, defaults)
@@ -75,7 +79,7 @@
 
   async function handleSubmit() {
     formErrors = validateFields(formData, [
-      { field: 'site_name', ...validators.minLength(6, t('settings.siteNameMinLength')) },
+      { field: 'site_name', ...validators.minLength(2, t('settings.siteNameMinLength')) },
       { field: 'domain', ...validators.required(t('settings.domainRequired')) },
       { field: 'email', ...validators.email(t('settings.validEmailRequired')) }
     ])
@@ -85,6 +89,16 @@
     }
 
     await saveSettings('main', formData)
+    bustSiteSettingsCache()
+  }
+
+  // Increment the version key the site's settingsStore checks on load.
+  // Same origin in production: admin and site share localStorage.
+  function bustSiteSettingsCache() {
+    try {
+      const v = parseInt(localStorage.getItem('settings_version') || '1', 10)
+      localStorage.setItem('settings_version', (v + 1).toString())
+    } catch {}
   }
 
   function switchLocale(newLocale: Locale) {
@@ -94,6 +108,7 @@
   async function switchDateFormat(formatCode: string) {
     formData = { ...formData, date_time_format: formatCode }
     await saveSettings('main', formData)
+    bustSiteSettingsCache()
   }
 
   // Preview current date/time in selected format
@@ -169,6 +184,12 @@
       </div>
     </Section>
 
+    <Section title="Footer">
+      <ChipGroup>
+        <Chip active={!!formData.footer_html} onclick={() => { footerDrawerOpen = true }}>Footer HTML</Chip>
+      </ChipGroup>
+    </Section>
+
     <Section title="SEO">
       <ChipGroup>
         <Chip active={seoSettings?.sitemap_enabled} onclick={() => openSeoDrawer('sitemap')}>Sitemap</Chip>
@@ -192,6 +213,18 @@
     {:else if seoDrawerMode === 'cdn'}
       <SeoCdnForm bind:settings={seoSettings} onsubmit={saveSeoSettings} onclose={() => seoDrawerOpen = false} />
     {/if}
+  </Drawer>
+  {/if}
+
+  {#if footerDrawerOpen}
+  <Drawer isOpen={footerDrawerOpen} onclose={() => { footerDrawerOpen = false }} maxWidth="710px">
+    <form onsubmit={async (e) => { e.preventDefault(); await saveSettings('main', formData); bustSiteSettingsCache(); footerDrawerOpen = false }}>
+      <DrawerHeader title="Footer HTML" />
+      <div class="mt-4">
+        <MarkdownEditor value={formData.footer_html ?? ''} onchange={(v) => { formData.footer_html = v }} placeholder="Enter footer HTML..." />
+      </div>
+      <DrawerFooter onclose={() => { footerDrawerOpen = false }} submitLabel={t('common.save')} />
+    </form>
   </Drawer>
   {/if}
 </Main>

@@ -79,7 +79,7 @@
     "thisSectionRequired": "此部分是必需的！",
     "validUrlRequired": "需要有效的 URL",
     "validUrlExample": "需要有效的 URL（例如：https://example.com/webhook）",
-    "siteNameMinLength": "网站名称至少需要 6 个字符",
+    "siteNameMinLength": "网站名称至少需要 2 个字符",
     "domainRequired": "需要域名",
     "validEmailRequired": "需要有效的邮箱",
     "oldPasswordRequired": "需要旧密码",

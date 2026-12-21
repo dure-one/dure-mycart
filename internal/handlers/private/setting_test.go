@@ -3,6 +3,7 @@ package handlers
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,6 +59,8 @@ func TestUpdateSetting(t *testing.T) {
 		wantStatus int
 	}{
 		{"update main", "main", `{"site_name":"Updated","domain":"u.com"}`, http.StatusOK},
+		{"update main with footer_html", "main", `{"site_name":"Updated","domain":"u.com","footer_html":"<p>© 2026</p>"}`, http.StatusOK},
+		{"update main footer_html too long", "main", `{"site_name":"Updated","domain":"u.com","footer_html":"` + strings.Repeat("x", 10001) + `"}`, http.StatusBadRequest},
 		{"update social", "social", `{"facebook":"fbuser","github":"ghuser"}`, http.StatusOK},
 		{"update webhook", "webhook", `{"url":"https://example.com/wh"}`, http.StatusOK},
 		{"update payment currency", "payment", `{"currency":"EUR"}`, http.StatusOK},

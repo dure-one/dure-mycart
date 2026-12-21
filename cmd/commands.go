@@ -39,16 +39,32 @@ func cmdServe() *cobra.Command {
 // cmdInstall creates and returns the install command.
 func cmdInstall() *cobra.Command {
 	var email, password, domain string
+	var sellerEnabled bool
+	var sellerBizName, sellerRep, sellerCS, sellerRegNum, sellerAddr, sellerLicense, sellerEmail string
 
 	cmd := &cobra.Command{
 		Use:   "install",
 		Short: "Create the admin account (first-time setup)",
 		Run: func(_ *cobra.Command, _ []string) {
-			handleCommandError(app.InstallAdmin(context.Background(), resolveDB(), &models.Install{
+			install := &models.Install{
 				Email:    email,
 				Password: password,
 				Domain:   domain,
-			}))
+			}
+			if sellerEnabled || sellerBizName != "" || sellerRep != "" || sellerCS != "" ||
+				sellerRegNum != "" || sellerAddr != "" || sellerLicense != "" || sellerEmail != "" {
+				install.Sellerinfo = &models.Sellerinfo{
+					Enabled:           sellerEnabled,
+					BusinessName:      sellerBizName,
+					Representative:    sellerRep,
+					CustomerService:   sellerCS,
+					BusinessRegNumber: sellerRegNum,
+					BusinessAddress:   sellerAddr,
+					EcommerceLicense:  sellerLicense,
+					Email:             sellerEmail,
+				}
+			}
+			handleCommandError(app.InstallAdmin(context.Background(), resolveDB(), install))
 			fmt.Println("Cart installed successfully")
 		},
 	}
@@ -58,6 +74,15 @@ func cmdInstall() *cobra.Command {
 	cmd.Flags().StringVar(&domain, "domain", "localhost", "public store domain")
 	_ = cmd.MarkFlagRequired("email")
 	_ = cmd.MarkFlagRequired("password")
+
+	cmd.Flags().BoolVar(&sellerEnabled, "seller-enabled", false, "enable seller info display (Korean e-commerce disclosure)")
+	cmd.Flags().StringVar(&sellerBizName, "seller-business-name", "", "business name")
+	cmd.Flags().StringVar(&sellerRep, "seller-representative", "", "representative name")
+	cmd.Flags().StringVar(&sellerCS, "seller-customer-service", "", "customer service contact")
+	cmd.Flags().StringVar(&sellerRegNum, "seller-business-reg-number", "", "business registration number")
+	cmd.Flags().StringVar(&sellerAddr, "seller-business-address", "", "business address")
+	cmd.Flags().StringVar(&sellerLicense, "seller-ecommerce-license", "", "e-commerce license number")
+	cmd.Flags().StringVar(&sellerEmail, "seller-email", "", "seller contact email")
 
 	return cmd
 }

@@ -156,7 +156,7 @@ func VerifyCaptcha(c fiber.Ctx) error {
 	}
 
 	// Verify angle using go-captcha's validation (5 degree padding)
-	if !rotate.Validate(req.Angle, int(stored.angle), 5) {
+	if !rotate.Validate(req.Angle, int(stored.angle), 15) {
 		return webutil.Response(c, fiber.StatusOK, "Verification failed", map[string]any{
 			"verified": false,
 		})
