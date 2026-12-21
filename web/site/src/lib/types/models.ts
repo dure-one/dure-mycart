@@ -77,6 +77,7 @@ export interface Settings {
     site_name: string
     domain: string
     currency: string
+    footer_html?: string
   }
   socials: Record<string, string>
   pages: Page[]
