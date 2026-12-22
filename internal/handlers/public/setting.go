@@ -100,11 +100,7 @@ func Settings(c fiber.Ctx) error {
 			"favicon": uploadURL(settingBranding.Favicon),
 			"tagline": settingBranding.Tagline,
 		},
-		// Seller info toggle - only the enabled flag is public.
-		// The actual seller details are protected behind captcha verification.
-		"sellerinfo": map[string]any{
-			"enabled": settingSellerinfo.Enabled,
-		},
+		"sellerinfo": settingSellerinfo,
 	})
 }
 
