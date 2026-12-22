@@ -5,6 +5,7 @@
   import Pagination from '$lib/components/Pagination.svelte'
   import { Badge, Chip, ChipGroup, CustomerView, FormInput, PageHeader, PageState } from '$lib/components'
   import { accountState, formatDate } from '$lib/utils'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { loadData } from '$lib/utils/apiHelpers'
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import { createDelayedReset } from '$lib/utils/delayedReset'
@@ -188,7 +189,7 @@
               </td>
               <td>
                 {#if customer.last_order}
-                  {formatDate(customer.last_order)}
+                  {formatDate(customer.last_order, $mainSettingsStore.date_time_format)}
                 {:else}
                   <span class="text-gray-400">-</span>
                 {/if}

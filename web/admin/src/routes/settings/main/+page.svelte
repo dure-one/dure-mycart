@@ -70,7 +70,7 @@
   onMount(async () => {
     const loaded = await loadSettings<MainSettings>('main', formData)
     if (loaded) {
-      formData = { ...loaded, footer_html: loaded.footer_html ?? '' }
+      formData = { ...loaded, footer_html: loaded.footer_html ?? '', date_time_format: loaded.date_time_format || 'eu' }
     }
 
     const defaultsRes = await apiGet('/api/_/seo/defaults')
@@ -116,7 +116,7 @@
   }
 
   // Preview current date/time in selected format
-  let datePreview = $derived(formatDate(Date.now() / 1000, formData.date_time_format))
+  let datePreview = $derived(formatDate(Date.now() / 1000, formData.date_time_format || 'eu'))
 
   function openSeoDrawer(mode: SeoDrawerMode) {
     seoDrawerMode = mode
