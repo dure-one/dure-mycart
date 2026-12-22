@@ -78,6 +78,7 @@ export interface Settings {
     domain: string
     currency: string
     footer_html?: string
+    date_time_format?: string
   }
   socials: Record<string, string>
   pages: Page[]
@@ -94,6 +95,7 @@ export interface Settings {
   // a payload cached before this feature existed carries no such key, and the
   // storefront treats a missing one as disabled.
   dureone?: DureoneSettings
+  sellerinfo?: SellerinfoSettings
 }
 
 export interface AccountSettings {
@@ -110,6 +112,17 @@ export interface BrandingSettings {
 
 export interface DureoneSettings {
   enabled: boolean
+}
+
+export interface SellerinfoSettings {
+  enabled: boolean
+  business_name?: string
+  representative?: string
+  customer_service?: string
+  business_reg_number?: string
+  business_address?: string
+  ecommerce_license?: string
+  email?: string
 }
 
 export interface Customer {

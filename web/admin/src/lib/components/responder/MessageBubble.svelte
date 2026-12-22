@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDate } from '$lib/utils/formatDate'
+	import { mainSettingsStore } from '$lib/stores/main'
 
 	export let message: {
 		content: string
@@ -16,7 +17,7 @@
 <div class="message-bubble {isInbound ? 'inbound' : 'outbound'}">
 	<div class="message-header">
 		<span class="channel-icon">{channelIcon}</span>
-		<span class="timestamp">{formatDate(message.created)}</span>
+		<span class="timestamp">{formatDate(message.created, $mainSettingsStore.date_time_format)}</span>
 	</div>
 	<div class="message-content">{message.content}</div>
 	{#if message.delivery_status}

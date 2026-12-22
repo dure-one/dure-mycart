@@ -78,10 +78,11 @@ func Settings(c fiber.Ctx) error {
 
 	return webutil.Response(c, fiber.StatusOK, "Settings", map[string]any{
 		"main": map[string]string{
-			"site_name":   settingMain.SiteName,
-			"domain":      settingMain.Domain,
-			"currency":    settingPayment.Currency,
-			"footer_html": settingMain.FooterHTML,
+			"site_name":        settingMain.SiteName,
+			"domain":           settingMain.Domain,
+			"currency":         settingPayment.Currency,
+			"footer_html":      settingMain.FooterHTML,
+			"date_time_format": settingMain.DateTimeFormat,
 		},
 		"socials": settingSocial,
 		"pages":   pages,
@@ -100,11 +101,7 @@ func Settings(c fiber.Ctx) error {
 			"favicon": uploadURL(settingBranding.Favicon),
 			"tagline": settingBranding.Tagline,
 		},
-		// Seller info toggle - only the enabled flag is public.
-		// The actual seller details are protected behind captcha verification.
-		"sellerinfo": map[string]any{
-			"enabled": settingSellerinfo.Enabled,
-		},
+		"sellerinfo": settingSellerinfo,
 	})
 }
 

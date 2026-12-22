@@ -12,6 +12,7 @@
     ico?: string
     error?: string
     value?: string
+    onchange?: (event: Event) => void
   }
 
   let {
@@ -20,7 +21,8 @@
     options = [],
     ico = undefined,
     error = undefined,
-    value = $bindable('')
+    value = $bindable(''),
+    onchange = undefined
   }: Props = $props()
 
   let optionList = $derived(
@@ -32,7 +34,7 @@
 
 <div>
   <label for={id} class="input-shell {error ? 'border-red-500' : ''}">
-    <select {id} bind:value class="form-select field peer">
+    <select {id} bind:value {onchange} class="form-select field peer">
       <option value="" disabled>{t('form.pleaseSelect')}</option>
       {#each optionList as option (option.key)}
         <option value={option.key}>{option.value}</option>
