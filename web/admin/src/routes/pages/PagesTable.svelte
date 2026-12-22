@@ -1,6 +1,7 @@
 <script lang="ts">
   import { IconButton } from '$lib/components'
   import { formatDate } from '$lib/utils'
+  import { mainSettingsStore } from '$lib/stores/main'
   import type { Page } from '$lib/types/models'
   import { translate } from '$lib/i18n'
 
@@ -38,11 +39,11 @@
             <a href="/{page.slug}" target="_blank" class="a-link">{page.slug}</a>
           </td>
           <td>
-            {formatDate(page.created)}
+            {formatDate(page.created, $mainSettingsStore.date_time_format)}
           </td>
           <td>
             {#if page.updated}
-              {formatDate(page.updated)}
+              {formatDate(page.updated, $mainSettingsStore.date_time_format)}
             {/if}
           </td>
           <td>

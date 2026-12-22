@@ -5,6 +5,7 @@
 	import { translate } from '$lib/i18n'
 	import { loadWorkflows as loadWorkflowsApi, saveWorkflow, deleteWorkflow } from '$lib/utils/responder'
 	import { formatDate, confirmDelete, showMessage } from '$lib/utils'
+	import { mainSettingsStore } from '$lib/stores/main'
 	import { DRAWER_CLOSE_DELAY_MS } from '$lib/constants/ui'
 	import { createDelayedReset } from '$lib/utils/delayedReset'
 
@@ -237,9 +238,9 @@
 							</td>
 							<td>
 								{#if workflow.updated}
-									{formatDate(workflow.updated)}
+									{formatDate(workflow.updated, $mainSettingsStore.date_time_format)}
 								{:else if workflow.created}
-									{formatDate(workflow.created)}
+									{formatDate(workflow.created, $mainSettingsStore.date_time_format)}
 								{:else}
 									-
 								{/if}

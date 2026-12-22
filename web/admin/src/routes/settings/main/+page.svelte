@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import { get } from 'svelte/store'
   import Main from '$lib/layouts/Main.svelte'
-  import { Chip, ChipGroup, Drawer, DrawerHeader, DrawerFooter, MarkdownEditor, FormButton, FormInput, PageHeader, PageState, Section } from '$lib/components'
+  import { Chip, ChipGroup, Drawer, DrawerHeader, DrawerFooter, FormButton, FormInput, FormSelect, MarkdownEditor, PageHeader, PageState, Section } from '$lib/components'
   import { loadSettings, saveSettings } from '$lib/utils/settingsHelpers'
   import { validators, validateFields } from '$lib/utils/validation'
   import { translate, locale, availableLocales, type Locale } from '$lib/i18n'
@@ -17,6 +18,10 @@
   let t = $derived($translate)
   let currentLocale = $derived($locale)
   let locales = $derived($availableLocales)
+
+  let selectedLocale = $state<string>(get(locale))
+  let localesRecord = $derived(Object.fromEntries(locales.map(l => [l.code, l.name])) as Record<string, string>)
+  let dateFormatsRecord = $derived(Object.fromEntries(DATE_FORMATS.map(f => [f.code, `${f.name} — ${f.example}`])))
 
   type SeoDrawerMode = 'sitemap' | 'llms' | 'ai' | 'robots' | 'openapi' | 'cdn'
   let seoDrawerOpen = $state(false)
@@ -65,7 +70,7 @@
   onMount(async () => {
     const loaded = await loadSettings<MainSettings>('main', formData)
     if (loaded) {
-      formData = { ...loaded, footer_html: loaded.footer_html ?? '' }
+      formData = { ...loaded, footer_html: loaded.footer_html ?? '', date_time_format: loaded.date_time_format || 'eu' }
     }
 
     const defaultsRes = await apiGet('/api/_/seo/defaults')
@@ -101,18 +106,17 @@
     } catch {}
   }
 
-  function switchLocale(newLocale: Locale) {
-    locale.set(newLocale)
+  function handleLocaleChange() {
+    locale.set(selectedLocale as Locale)
   }
 
-  async function switchDateFormat(formatCode: string) {
-    formData = { ...formData, date_time_format: formatCode }
+  async function handleDateFormatChange() {
     await saveSettings('main', formData)
     bustSiteSettingsCache()
   }
 
   // Preview current date/time in selected format
-  let datePreview = $derived(formatDate(Date.now() / 1000, formData.date_time_format))
+  let datePreview = $derived(formatDate(Date.now() / 1000, formData.date_time_format || 'eu'))
 
   function openSeoDrawer(mode: SeoDrawerMode) {
     seoDrawerMode = mode
@@ -154,35 +158,27 @@
         error={formErrors.email}
         ico="at-symbol"
       />
+      <FormSelect
+        id="language"
+        title={t('settings.language')}
+        options={localesRecord}
+        bind:value={selectedLocale}
+        onchange={handleLocaleChange}
+      />
+      <div>
+        <FormSelect
+          id="date_time_format"
+          title="Date & Time Format"
+          options={dateFormatsRecord}
+          bind:value={formData.date_time_format}
+          onchange={handleDateFormatChange}
+        />
+        <p class="mt-1 text-xs text-gray-500">Preview: <span class="font-medium">{datePreview}</span></p>
+      </div>
       <div class="pt-4">
         <FormButton type="submit" name={t('common.save')} variant="primary" />
       </div>
     </form>
-
-    <Section title={t('settings.language')}>
-      <ChipGroup>
-        {#each locales as loc}
-          <Chip active={currentLocale === loc.code} onclick={() => switchLocale(loc.code)}>{loc.name}</Chip>
-        {/each}
-      </ChipGroup>
-    </Section>
-
-    <Section title="Date & Time Format">
-      <ChipGroup>
-        {#each DATE_FORMATS as format}
-          <Chip
-            active={formData.date_time_format === format.code}
-            onclick={() => switchDateFormat(format.code)}
-          >
-            {format.name}
-            <span class="mt-1 block text-xs text-gray-500">{format.example}</span>
-          </Chip>
-        {/each}
-      </ChipGroup>
-      <div class="mt-3 text-sm text-gray-600">
-        Preview: <span class="font-medium">{datePreview}</span>
-      </div>
-    </Section>
 
     <Section title="Footer">
       <ChipGroup>

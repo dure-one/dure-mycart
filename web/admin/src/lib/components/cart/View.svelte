@@ -6,6 +6,7 @@
   import { loadData } from '$lib/utils/apiHelpers'
   import type { Cart, CartDetail } from '$lib/types/models'
   import { paymentSettingsStore } from '$lib/stores/payment'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { translate, locale } from '$lib/i18n'
 
   // Reactive translation function
@@ -145,10 +146,10 @@
           </DetailList>
         {/if}
 
-        <DetailList name={t('common.created')}>{formatDate(cart.created)}</DetailList>
+        <DetailList name={t('common.created')}>{formatDate(cart.created, $mainSettingsStore.date_time_format)}</DetailList>
 
         {#if cart.updated}
-          <DetailList name={t('common.updated')}>{formatDate(cart.updated)}</DetailList>
+          <DetailList name={t('common.updated')}>{formatDate(cart.updated, $mainSettingsStore.date_time_format)}</DetailList>
         {/if}
 
         {#if cart.items && cart.items.length > 0}

@@ -6,6 +6,7 @@
 	import { translate } from '$lib/i18n'
 	import { loadMessageThreads, loadCustomerMessages, markMessageRead } from '$lib/utils/responder'
 	import { formatDate } from '$lib/utils'
+	import { mainSettingsStore } from '$lib/stores/main'
 
 	let t = $derived($translate)
 
@@ -114,7 +115,7 @@
 							</td>
 							<td>
 								{#if thread.last_message_at}
-									{formatDate(thread.last_message_at)}
+									{formatDate(thread.last_message_at, $mainSettingsStore.date_time_format)}
 								{:else}
 									-
 								{/if}

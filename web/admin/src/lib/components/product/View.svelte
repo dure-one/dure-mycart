@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { DetailList, DrawerFooter, DrawerHeader, IconButton, PageState } from '$lib/components'
   import { formatDate } from '$lib/utils'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import { loadData } from '$lib/utils/apiHelpers'
   import type { Product } from '$lib/types/models'
@@ -112,9 +113,9 @@
             <div>{item}</div>
           {/each}
         </DetailList>
-        <DetailList name={t('common.created')}>{formatDate(product.created)}</DetailList>
+        <DetailList name={t('common.created')}>{formatDate(product.created, $mainSettingsStore.date_time_format)}</DetailList>
         {#if product.updated}
-          <DetailList name={t('common.updated')}>{formatDate(product.updated)}</DetailList>
+          <DetailList name={t('common.updated')}>{formatDate(product.updated, $mainSettingsStore.date_time_format)}</DetailList>
         {/if}
         {#if product.images}
           <DetailList name={t('products.images')} grid={true}>

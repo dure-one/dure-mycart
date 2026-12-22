@@ -6,6 +6,7 @@
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import type { Cart, CustomerSummary } from '$lib/types/models'
   import { paymentSettingsStore } from '$lib/stores/payment'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { translate, locale } from '$lib/i18n'
 
   interface Props {
@@ -162,7 +163,7 @@
       </DetailList>
 
       {#if customer.registered && customer.created}
-        <DetailList name={t('customers.accountCreated')}>{formatDate(customer.created)}</DetailList>
+        <DetailList name={t('customers.accountCreated')}>{formatDate(customer.created, $mainSettingsStore.date_time_format)}</DetailList>
       {/if}
 
       <DetailList name={t('customers.purchases')}>{customer.purchases}</DetailList>
@@ -172,7 +173,7 @@
       </DetailList>
 
       {#if customer.last_order}
-        <DetailList name={t('customers.lastOrder')}>{formatDate(customer.last_order)}</DetailList>
+        <DetailList name={t('customers.lastOrder')}>{formatDate(customer.last_order, $mainSettingsStore.date_time_format)}</DetailList>
       {/if}
 
       <DetailList name={t('customers.ordersSection')} fullWidth={true}>
@@ -194,7 +195,7 @@
               <tbody>
                 {#each carts as cart (cart.id)}
                   <tr>
-                    <td>{formatDate(cart.created)}</td>
+                    <td>{formatDate(cart.created, $mainSettingsStore.date_time_format)}</td>
                     <td>{money(cart.amount_total, cart.currency)}</td>
                     <td>
                       <Badge variant={paymentVariant(cart.payment_status)}>
