@@ -6,7 +6,8 @@
   import { accessToken } from '$lib/stores/auth'
   import { formatCurrency } from '$lib/utils/currency'
   import { handleNavigation } from '$lib/utils/navigation'
-  import { translate, locale } from '$lib/i18n'
+  import { translate } from '$lib/i18n'
+  import { formatDate } from '$lib/utils/formatDate'
   import type { Customer, CustomerPurchase } from '$lib/types/models'
 
   // Reactive translation function
@@ -88,14 +89,6 @@
       // permission — leaves the key on screen to be selected by hand, which is
       // where it already is. Nothing is worth saying about it.
     }
-  }
-
-  function formatDate(unixSeconds: number): string {
-    return new Date(unixSeconds * 1000).toLocaleDateString($locale, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    })
   }
 
   // Leaving the page inside the two seconds would otherwise fire the reset
