@@ -8,7 +8,7 @@ require (
 	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.2
 	github.com/corazawaf/coraza-coreruleset/plugins v0.1.0
 	github.com/corazawaf/coraza/v3 v3.8.2
-	github.com/go-ozzo/ozzo-validation/v4 v4.6.0
+	github.com/go-ozzo/ozzo-validation/v4 v4.7.0
 	github.com/gofiber/contrib/v3/coraza v0.3.5
 	github.com/gofiber/contrib/v3/jwt v1.2.15
 	github.com/gofiber/contrib/v3/websocket v1.3.4
