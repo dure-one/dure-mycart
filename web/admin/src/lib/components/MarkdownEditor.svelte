@@ -125,9 +125,9 @@
 		onchange?.(sourceContent)
 	}
 
-	// Sync external value changes with sourceContent
+	// Sync external value changes with sourceContent only when not editing source directly
 	$effect(() => {
-		if (value && value !== sourceContent) {
+		if (viewMode !== 'source' && value && value !== sourceContent) {
 			sourceContent = value
 		}
 	})

@@ -35,7 +35,7 @@
     domain: string
     email: string
     date_time_format?: string
-    footer_html?: string
+    footer_md?: string
   }
 
   let formData = $state<MainSettings>({
@@ -43,7 +43,7 @@
     domain: '',
     email: '',
     date_time_format: 'eu',
-    footer_html: ''
+    footer_md: ''
   })
   let formErrors = $state<Record<string, string>>({})
   let loading = $state(true)
@@ -70,7 +70,7 @@
   onMount(async () => {
     const loaded = await loadSettings<MainSettings>('main', formData)
     if (loaded) {
-      formData = { ...loaded, footer_html: loaded.footer_html ?? '', date_time_format: loaded.date_time_format || 'eu' }
+      formData = { ...loaded, footer_md: loaded.footer_md ?? '', date_time_format: loaded.date_time_format || 'eu' }
     }
 
     const defaultsRes = await apiGet('/api/_/seo/defaults')
@@ -182,7 +182,7 @@
 
     <Section title="Footer">
       <ChipGroup>
-        <Chip active={!!formData.footer_html} onclick={() => { footerDrawerOpen = true }}>Footer HTML</Chip>
+        <Chip active={!!formData.footer_md} onclick={() => { footerDrawerOpen = true }}>Footer Markdown</Chip>
       </ChipGroup>
     </Section>
 
@@ -215,9 +215,9 @@
   {#if footerDrawerOpen}
   <Drawer isOpen={footerDrawerOpen} onclose={() => { footerDrawerOpen = false }} maxWidth="710px">
     <form onsubmit={async (e) => { e.preventDefault(); await saveSettings('main', formData); bustSiteSettingsCache(); footerDrawerOpen = false }}>
-      <DrawerHeader title="Footer HTML" />
+      <DrawerHeader title="Footer Markdown" />
       <div class="mt-4">
-        <MarkdownEditor value={formData.footer_html ?? ''} onchange={(v) => { formData.footer_html = v }} placeholder="Enter footer HTML..." />
+        <MarkdownEditor value={formData.footer_md ?? ''} onchange={(v) => { formData.footer_md = v }} placeholder="Enter footer markdown..." />
       </div>
       <DrawerFooter onclose={() => { footerDrawerOpen = false }} submitLabel={t('common.save')} />
     </form>

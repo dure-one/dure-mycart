@@ -13,7 +13,7 @@ type Main struct {
 	Domain         string `json:"domain"`
 	Email          string `json:"email"`
 	DateTimeFormat string `json:"date_time_format,omitempty"`
-	FooterHTML     string `json:"footer_html,omitempty"`
+	FooterMD       string `json:"footer_md,omitempty"`
 }
 
 // Validate is ...
@@ -24,7 +24,7 @@ func (v Main) Validate() error {
 		validation.Field(&v.Domain, validation.By(validateDomainOrLocalhost)),
 		validation.Field(&v.Email, is.Email),
 		validation.Field(&v.DateTimeFormat, validation.In(validFormats...)),
-		validation.Field(&v.FooterHTML, validation.Length(0, 10000)),
+		validation.Field(&v.FooterMD, validation.Length(0, 10000)),
 	)
 }
 

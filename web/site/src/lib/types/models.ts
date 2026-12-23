@@ -77,7 +77,7 @@ export interface Settings {
     site_name: string
     domain: string
     currency: string
-    footer_html?: string
+    footer_md?: string
     date_time_format?: string
   }
   socials: Record<string, string>

@@ -81,7 +81,7 @@ func Settings(c fiber.Ctx) error {
 			"site_name":        settingMain.SiteName,
 			"domain":           settingMain.Domain,
 			"currency":         settingPayment.Currency,
-			"footer_html":      settingMain.FooterHTML,
+			"footer_md":        settingMain.FooterMD,
 			"date_time_format": settingMain.DateTimeFormat,
 		},
 		"socials": settingSocial,
