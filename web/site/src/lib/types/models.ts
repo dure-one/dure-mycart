@@ -79,6 +79,7 @@ export interface Settings {
     currency: string
     footer_md?: string
     date_time_format?: string
+    cloud_service_provider?: string
   }
   socials: Record<string, string>
   pages: Page[]

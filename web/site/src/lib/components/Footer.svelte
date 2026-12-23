@@ -24,6 +24,7 @@
   let footerPages = $derived(pages.filter((p) => p.position === 'footer'))
   let footerMd = $derived(settings?.main?.footer_md || '')
   let footerHtml = $derived(footerMd ? sanitizeHTML(marked.parse(footerMd) as string) : '')
+  let cloudProvider = $derived(settings?.main?.cloud_service_provider || '')
   
   // Reactive current pathname
   let currentPathname = $derived(page.url.pathname)
@@ -89,7 +90,7 @@
           </p>
         {/if}
         {#if !footerMd}
-          <div class="flex gap-4">
+          <div class="flex flex-col items-end gap-2">
             {#if settings?.sellerinfo?.enabled}
               <button
                 onclick={() => showSellerModal = true}
@@ -97,6 +98,21 @@
               >
                 {t('footer.sellerInfo')}
               </button>
+            {:else if settings?.sellerinfo?.business_reg_number}
+              <div class="text-right text-xs leading-relaxed text-gray-400">
+                <span>사업자등록번호 : {settings.sellerinfo.business_reg_number}</span>
+                <span class="ml-2">통신판매업신고번호 : {settings.sellerinfo.ecommerce_license || ''}</span>
+                <span class="ml-2">대표이사 : {settings.sellerinfo.representative || ''}</span>
+                <br />
+                <span>사업자등록정보확인이메일 : {settings.sellerinfo.email || ''}</span>
+                <br />
+                <span>주소 : {settings.sellerinfo.business_address || ''}</span>
+                {#if cloudProvider}
+                  <span class="ml-2">호스팅 서비스 제공 : {cloudProvider}</span>
+                {/if}
+                <br />
+                <span>대표전화 {settings.sellerinfo.customer_service || ''}</span>
+              </div>
             {/if}
             <a
               target="_blank"

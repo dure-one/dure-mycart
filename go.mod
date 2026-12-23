@@ -8,7 +8,7 @@ require (
 	github.com/corazawaf/coraza-coreruleset/lts/v4 v4.25.2
 	github.com/corazawaf/coraza-coreruleset/plugins v0.1.0
 	github.com/corazawaf/coraza/v3 v3.8.2
-	github.com/go-ozzo/ozzo-validation/v4 v4.6.0
+	github.com/go-ozzo/ozzo-validation/v4 v4.7.0
 	github.com/gofiber/contrib/v3/coraza v0.3.5
 	github.com/gofiber/contrib/v3/jwt v1.2.15
 	github.com/gofiber/contrib/v3/websocket v1.3.4
@@ -21,6 +21,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/jcchavezs/mergefs v0.1.1
 	github.com/meszmate/xmpp-go v0.0.0-20260706123516-77fa5101eb64
+	github.com/nikescar/showprovider-fiber v0.1.0
 	github.com/osteele/liquid v1.9.2
 	github.com/peterldowns/pgtestdb v0.1.1
 	github.com/peterldowns/pgtestdb/migrators/goosemigrator v0.1.1
@@ -29,6 +30,8 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/swaggo/swag v1.16.6
+	github.com/wenlng/go-captcha-assets v1.0.7
+	github.com/wenlng/go-captcha/v2 v2.0.5
 	github.com/xhit/go-simple-mail/v2 v2.17.0
 	golang.org/x/crypto v0.62.0
 	golang.org/x/image v0.49.0
@@ -53,6 +56,7 @@ require (
 	github.com/goccy/go-yaml v1.19.2 // indirect
 	github.com/gofiber/schema v1.11.3 // indirect
 	github.com/gofiber/utils/v2 v2.6.6 // indirect
+	github.com/golang/freetype v0.0.0-20170609003504-e2365dfdc4a0 // indirect
 	github.com/gosimple/unidecode v1.0.1 // indirect
 	github.com/gotnospirit/makeplural v0.0.0-20180622080156-a5f48d94d976 // indirect
 	github.com/gotnospirit/messageformat v0.0.0-20221001023931-dfe49f1eb092 // indirect
