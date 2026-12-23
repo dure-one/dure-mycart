@@ -225,7 +225,7 @@ The `prosody-mycart-stack/` Docker Compose deployment provides a production-read
 |------------|--------|----------------|
 | `shurco/mycart` | `main` | • Product variants<br>• Product image ordering |
 | `nikescar/mycart` | `main_dure` | • sqlc query layer (default) with raw SQL opt-in<br>• sqlc-generated type-safe queries<br>• SEO (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
-| `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
+| `dure-one/dure-mycart` | `main` | • Responder (workflows, messages) admin/site pages and API<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
 
 **sqlc import note:** Generated packages exist only in `dure-one/dure-mycart`. Import paths reference `github.com/dure-one/dure-mycart/internal/queries/sqlcgen/*` while `github.com/shurco/mycart` is imported as a dependency for base types. See commit `199b29c0`.
 
