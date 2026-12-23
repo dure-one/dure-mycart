@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"github.com/gofiber/fiber/v3"
+	showprovider "github.com/nikescar/showprovider-fiber"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
@@ -76,13 +77,19 @@ func Settings(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	cloudProvider := ""
+	if info, pErr := showprovider.DetectProvider(); pErr == nil {
+		cloudProvider = info.CompanyName
+	}
+
 	return webutil.Response(c, fiber.StatusOK, "Settings", map[string]any{
 		"main": map[string]string{
-			"site_name":        settingMain.SiteName,
-			"domain":           settingMain.Domain,
-			"currency":         settingPayment.Currency,
-			"footer_md":        settingMain.FooterMD,
-			"date_time_format": settingMain.DateTimeFormat,
+			"site_name":              settingMain.SiteName,
+			"domain":                 settingMain.Domain,
+			"currency":               settingPayment.Currency,
+			"footer_md":              settingMain.FooterMD,
+			"date_time_format":       settingMain.DateTimeFormat,
+			"cloud_service_provider": cloudProvider,
 		},
 		"socials": settingSocial,
 		"pages":   pages,
