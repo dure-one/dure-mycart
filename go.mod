@@ -21,7 +21,7 @@ require (
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/jcchavezs/mergefs v0.1.1
 	github.com/meszmate/xmpp-go v0.0.0-20260706123516-77fa5101eb64
-	github.com/nikescar/showprovider-fiber v0.0.0-00010101000000-000000000000
+	github.com/nikescar/showprovider-fiber v0.1.0
 	github.com/osteele/liquid v1.9.2
 	github.com/peterldowns/pgtestdb v0.1.1
 	github.com/peterldowns/pgtestdb/migrators/goosemigrator v0.1.1
@@ -105,5 +105,3 @@ require (
 	modernc.org/memory v1.13.0 // indirect
 	rsc.io/binaryregexp v0.2.0 // indirect
 )
-
-replace github.com/nikescar/showprovider-fiber => /tmp/showprovider_fiber
