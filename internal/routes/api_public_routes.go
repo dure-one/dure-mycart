@@ -25,6 +25,7 @@ func ApiPublicRoutes(c *fiber.App) {
 	c.Get("/api/sellerinfo", handlers.GetSellerInfo)
 
 	c.Get("/api/categories", handlers.ProductCategories)
+	c.Get("/api/category-systems", handlers.CustomCategoryGroups)
 
 	product := c.Group("/api/products")
 	product.Get("/", handlers.Products)
