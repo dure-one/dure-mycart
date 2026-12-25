@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"strings"
+
 	"github.com/gofiber/fiber/v3"
 	showprovider "github.com/nikescar/showprovider-fiber"
 
@@ -78,15 +80,18 @@ func Settings(c fiber.Ctx) error {
 	}
 
 	type repProduct struct {
-		ID          string `json:"id"`
-		Name        string `json:"name"`
-		Slug        string `json:"slug"`
-		Amount      int    `json:"amount"`
-		Image       string `json:"image"`
-		Quantity    int    `json:"quantity"`
-		HasVariants bool   `json:"has_variants"`
-		Active      bool   `json:"active"`
+		ID                 string `json:"id"`
+		Name               string `json:"name"`
+		URL                string `json:"url"`
+		Amount             int    `json:"amount"`
+		Image              string `json:"image"`
+		Quantity           int    `json:"quantity"`
+		HasVariants        bool   `json:"has_variants"`
+		Active             bool   `json:"active"`
+		ShopifyCategoryGID string `json:"shopify_category_gid,omitempty"`
 	}
+	baseURL := c.Scheme() + "://" + settingMain.Domain
+	stubImage := baseURL + "/assets/img/noimage.png"
 	repImage := func(p *models.Product) string {
 		for _, f := range p.Images {
 			if f.IsRepresentative {
@@ -119,15 +124,28 @@ func Settings(c fiber.Ctx) error {
 			repProducts = append(repProducts, repProduct{ID: id})
 			continue
 		}
+		img := repImage(p)
+		if img == "" {
+			img = stubImage
+		}
+		gid := ""
+		if p.CategoryID != "" {
+			if strings.HasPrefix(p.CategoryID, "gid://") {
+				gid = p.CategoryID
+			} else {
+				gid = "gid://shopify/TaxonomyCategory/" + p.CategoryID
+			}
+		}
 		repProducts = append(repProducts, repProduct{
-			ID:          p.ID,
-			Name:        p.Name,
-			Slug:        p.Slug,
-			Amount:      p.Amount,
-			Image:       repImage(p),
-			Quantity:    p.Quantity,
-			HasVariants: p.HasVariants,
-			Active:      p.Active,
+			ID:                 p.ID,
+			Name:               p.Name,
+			URL:                baseURL + "/product/" + p.Slug,
+			Amount:             p.Amount,
+			Image:              img,
+			Quantity:           p.Quantity,
+			HasVariants:        p.HasVariants,
+			Active:             p.Active,
+			ShopifyCategoryGID: gid,
 		})
 	}
 

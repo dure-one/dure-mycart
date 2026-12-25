@@ -8,6 +8,7 @@ before:
     - go install github.com/swaggo/swag/cmd/swag@v1.16.6
     - sh -c '"$(go env GOPATH)/bin/swag" init -g cmd/main.go --output docs/swagger --parseDependency --parseInternal'
     - go mod tidy
+    - go mod vendor
     - go mod download
     - sh -c "cd web/admin && bun install --force"
     - sh -c "cd web/admin && bun run build"
