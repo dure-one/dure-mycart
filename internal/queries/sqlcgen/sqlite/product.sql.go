@@ -567,7 +567,7 @@ SELECT
     CAST(COALESCE((SELECT json_group_array(json_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS image,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS image,
     CAST(COALESCE((SELECT json_group_array(json_object(
         'id', product_variant.id, 'sku', product_variant.sku, 'quantity', product_variant.quantity,
         'price_surcharge', product_variant.price_surcharge,
@@ -882,7 +882,7 @@ SELECT
     CAST(COALESCE((SELECT json_group_array(json_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS images,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS images,
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     CAST(COALESCE(strftime('%s', product.updated), 0) AS INTEGER) AS updated,
     CAST((EXISTS(SELECT 1 FROM digital_data WHERE digital_data.product_id = product.id AND digital_data.cart_id IS NULL) OR
@@ -949,7 +949,7 @@ SELECT
     CAST(COALESCE((SELECT json_group_array(json_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS images,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS images,
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     CAST(COALESCE(strftime('%s', product.updated), 0) AS INTEGER) AS updated,
     CAST(FALSE AS BOOLEAN) AS digital_filled
