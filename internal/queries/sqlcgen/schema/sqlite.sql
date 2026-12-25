@@ -150,7 +150,7 @@ CREATE TABLE product_image (
 	product_id  TEXT NOT NULL,
 	name        TEXT NOT NULL,
 	ext         TEXT NOT NULL,
-	orig_name   TEXT NOT NULL, position INTEGER DEFAULT 0, is_representative BOOLEAN DEFAULT FALSE,
+	orig_name   TEXT NOT NULL, position INTEGER DEFAULT 0, is_representative BOOLEAN DEFAULT FALSE, url TEXT NOT NULL DEFAULT '',
 	FOREIGN KEY (product_id) REFERENCES product(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 

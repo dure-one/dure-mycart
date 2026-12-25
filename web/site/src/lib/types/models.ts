@@ -67,7 +67,7 @@ export interface Product {
   description?: string
   has_variants?: boolean
   quantity?: number
-  images?: Array<{ id?: string; name: string; ext: string }>
+  images?: Array<{ id?: string; name: string; ext: string; url?: string }>
   attributes?: ProductAttribute[]
   category_id?: string
   category_path?: string
@@ -87,7 +87,7 @@ export interface CartItem {
   slug: string
   amount: number
   quantity: number       // Number of this item in cart (min: 1)
-  image?: { name: string; ext: string } | null
+  image?: { name: string; ext: string; url?: string } | null
   variant_id?: string
   variant_name?: string
   // Set by applyCartCorrections when the server reports the line is no longer sold

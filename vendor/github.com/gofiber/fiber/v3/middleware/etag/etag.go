@@ -1,0 +1,249 @@
+package etag
+
+import (
+	"math"
+	"slices"
+
+	"github.com/gofiber/fiber/v3"
+	internaletag "github.com/gofiber/fiber/v3/internal/etag"
+	"github.com/gofiber/fiber/v3/internal/fieldname"
+	"github.com/gofiber/fiber/v3/internal/freshness"
+	"github.com/gofiber/fiber/v3/internal/headerlist"
+	"github.com/gofiber/fiber/v3/internal/headerlookup"
+	"github.com/gofiber/fiber/v3/internal/mediatype"
+	"github.com/gofiber/fiber/v3/internal/precondition"
+	"github.com/gofiber/fiber/v3/internal/sizedstream"
+	"github.com/gofiber/utils/v2"
+	"github.com/valyala/bytebufferpool"
+)
+
+var (
+	weakPrefix = []byte("W/")
+	crc32q     = newCRCTable(0xD5828281)
+)
+
+// Generate returns a strong ETag for body.
+func Generate(body []byte) []byte {
+	if uint64(len(body)) > uint64(math.MaxUint32) {
+		return nil
+	}
+	bb := bytebufferpool.Get()
+	defer bytebufferpool.Put(bb)
+	b := bb.B[:0]
+	b = append(b, '"')
+	b = appendUint(b, uint32(len(body))) // #nosec G115 -- length checked above
+	b = append(b, '-')
+	b = appendUint(b, crc32q.checksum(body))
+	b = append(b, '"')
+	return slices.Clone(b)
+}
+
+// GenerateWeak returns a weak ETag for body.
+func GenerateWeak(body []byte) []byte {
+	tag := Generate(body)
+	if tag == nil {
+		return nil
+	}
+	return append(weakPrefix, tag...)
+}
+
+// New creates a new middleware handler
+func New(config ...Config) fiber.Handler {
+	// Set default config
+	cfg := configDefault(config...)
+
+	normalizedHeaderETag := []byte("Etag")
+
+	// Return new handler
+	return func(c fiber.Ctx) error {
+		// Don't execute middleware if Next returns true
+		if cfg.Next != nil && cfg.Next(c) {
+			return c.Next()
+		}
+
+		// An If-Match that names entity tags is judged below, against the tag made of the response. A file server
+		// among the handlers has no tag to compare and would refuse the request, so it is told to send the whole
+		// file, which the tag is made of, to read it for a HEAD as well, and to leave the condition to this middleware.
+		ifMatch := isConditional(c.Method()) && sendsIfMatch(c)
+		if ifMatch {
+			precondition.Defer(c.RequestCtx())
+		}
+
+		// Return err if next handler returns one
+		if err := c.Next(); err != nil {
+			return err
+		}
+
+		// Don't generate ETags for invalid responses
+		if c.Res().StatusCode() != fiber.StatusOK {
+			return nil
+		}
+		// Skip ETag if any field line is already present, whatever case the
+		// handler spelled the name in — a second line would be a conflicting
+		// validator (RFC 9110 Section 8.8.3). Checked before a stream is read,
+		// which it then need not be.
+		//
+		// Both halves of the guard are needed: fasthttp canonicalizes ETag to
+		// "Etag", so a store of canonical names still holds a spelling the
+		// byte-exact PeekAll(fiber.HeaderETag) misses while normalizing is off.
+		respHeader := &c.Response().Header
+		if len(fieldname.Lines(respHeader, fiber.HeaderETag, headerlookup.Canonical(c) && fieldname.Canonical(respHeader))) > 0 {
+			return nil
+		}
+		body := tagSource(c)
+		if len(body) == 0 {
+			// A file server among the handlers sent a file and left its If-Match here, and the response holds no tag
+			// the request names now: the request is refused, as the file server refuses it without this middleware,
+			// also when a handler between them gave the file another body after the file server returned.
+			if ifMatch && precondition.Left(c.RequestCtx()) {
+				refuse(c)
+			}
+			return nil
+		}
+
+		bodyLength := len(body)
+		if uint64(bodyLength) > uint64(math.MaxUint32) {
+			return c.SendStatus(fiber.StatusRequestEntityTooLarge)
+		}
+
+		var etag []byte
+		if cfg.Weak {
+			etag = GenerateWeak(body)
+		} else {
+			etag = Generate(body)
+		}
+
+		// The ETag header is sent on both 200 and 304 responses (RFC 9110 §15.4.5).
+		c.Response().Header.SetCanonical(normalizedHeaderETag, etag)
+
+		// 304 is defined for GET and HEAD only (RFC 9110 §13.1.2); other methods pass through.
+		if !isConditional(c.Method()) {
+			return nil
+		}
+
+		// If-Match comes before If-None-Match (RFC 9110 §13.2.2) and has to match strongly (§13.1.1): "*" holds
+		// for the representation there is, a weak tag for none.
+		if ifMatch && !matches(c, etag) {
+			refuse(c)
+			return nil
+		}
+
+		// Get ETag header from request. If-None-Match is a list field: repeated
+		// lines are one combined list (RFC 9110 Section 5.2) and the name
+		// matches case-insensitively, agreeing with the core Fresh path.
+		clientEtag := headerlist.Join(fieldname.Lines(&c.Request().Header, fiber.HeaderIfNoneMatch, headerlookup.Canonical(c)))
+
+		// Both slices are only read for the duration of the comparison and
+		// neither is retained, so the unsafe views cannot outlive them.
+		if internaletag.AnyMatch(utils.UnsafeString(clientEtag), utils.UnsafeString(etag)) {
+			c.Res().ResetBody()
+
+			return c.SendStatus(fiber.StatusNotModified)
+		}
+
+		// After an If-Match that holds comes If-Modified-Since, when the request carries no If-None-Match (RFC 9110
+		// §13.2.2). The file server and the cache behind this middleware sent the whole representation to have the
+		// If-Match judged here, so they answered neither, and the date is judged here as well.
+		if ifMatch && len(clientEtag) == 0 && notModifiedSince(c) {
+			c.Res().ResetBody()
+
+			return c.SendStatus(fiber.StatusNotModified)
+		}
+
+		return nil
+	}
+}
+
+// tagSource returns the content of the response the entity tag is made of, or nil for a response the middleware makes
+// no tag of: one without content, Server-Sent Events or a stream of unknown length, which hashing would materialize and
+// so break real-time delivery, and a stream that fails or delivers other than it declares, since Body keeps a read
+// error as the body.
+func tagSource(c fiber.Ctx) []byte {
+	resp := c.Response()
+	if mediatype.IsEventStream(resp.Header.ContentType()) {
+		return nil
+	}
+	if resp.IsBodyStream() {
+		if length := resp.Header.ContentLength(); length < 0 || !sizedstream.Read(resp, length) {
+			return nil
+		}
+	}
+	return resp.Body()
+}
+
+// refuse answers 412 Precondition Failed in place of the response (RFC 9110 Section 13.1.1): without the
+// representation, and so without the fields that describe its content, since a coding left on an empty body fails
+// the client that undoes it. The freshness the response was given, by a handler or by the cache middleware on a
+// hit, is withheld as well if the response still refuses the request once the handlers returned: no cache keys on
+// If-Match, so a shared cache would keep the refusal for every client that asks for the response, see
+// freshness.Mark.
+func refuse(c fiber.Ctx) {
+	c.Res().ResetBody()
+	respHeader := &c.Response().Header
+	respHeader.Del(fiber.HeaderContentType)
+	fieldname.Del(respHeader, fiber.HeaderContentEncoding, headerlookup.Canonical(c) && fieldname.Canonical(respHeader))
+	freshness.Mark(c.RequestCtx())
+	c.Status(fiber.StatusPreconditionFailed)
+}
+
+// notModifiedSince reports whether the Last-Modified of the response is no later than the If-Modified-Since of the
+// request (RFC 9110 Section 13.1.3). A field that is none of the HTTP-date formats, and a response without a date of
+// its own, leave the condition unevaluated, and the response goes out as it is.
+func notModifiedSince(c fiber.Ctx) bool {
+	since, err := c.IfModifiedSince()
+	if err != nil {
+		return false
+	}
+	respHeader := &c.Response().Header
+	lastModified := fieldname.First(respHeader, fiber.HeaderLastModified, headerlookup.Canonical(c) && fieldname.Canonical(respHeader))
+	modified, err := utils.ParseHTTPDate(lastModified)
+	return err == nil && !modified.After(since)
+}
+
+// isConditional reports whether method is one whose request the middleware evaluates conditions for.
+func isConditional(method string) bool {
+	return method == fiber.MethodGet || method == fiber.MethodHead
+}
+
+// ifMatchKey is the name If-Match is read under, spelled as fasthttp files it; shared and never written.
+var ifMatchKey = []byte(fiber.HeaderIfMatch)
+
+// sendsIfMatch reports whether the request carries an If-Match. It runs for every GET and HEAD, so a header that
+// keeps its names in canonical form is read as it is stored: a keyed read that normalizes its key first costs
+// several times as much. A request this misses, whose first line of the field is empty, is judged as one without
+// the field, as every request was before.
+func sendsIfMatch(c fiber.Ctx) bool {
+	h := &c.Request().Header
+	if headerlookup.Canonical(c) {
+		return len(h.PeekCanonical(ifMatchKey)) > 0
+	}
+	return len(fieldname.First(h, fiber.HeaderIfMatch, false)) > 0
+}
+
+// matches reports whether the If-Match of the request holds for etag, the entity tag made of the response.
+// If-Match is a list field, so repeated lines are one combined list (RFC 9110 Section 5.2).
+func matches(c fiber.Ctx, etag []byte) bool {
+	wanted := headerlist.Join(fieldname.Lines(&c.Request().Header, fiber.HeaderIfMatch, headerlookup.Canonical(c)))
+	// Both slices are only read for the duration of the comparison.
+	return internaletag.Wildcard(utils.UnsafeString(wanted)) ||
+		internaletag.AnyStrongMatch(utils.UnsafeString(wanted), utils.UnsafeString(etag))
+}
+
+// appendUint appends n to dst and returns the extended dst.
+func appendUint(dst []byte, n uint32) []byte {
+	var b [20]byte
+	buf := b[:]
+	i := len(buf)
+	var q uint32
+	for n >= 10 {
+		i--
+		q = n / 10
+		buf[i] = '0' + byte(n-q*10) //nolint:gosec // G115: integer overflow conversion uint32 -> byte
+		n = q
+	}
+	i--
+	buf[i] = '0' + byte(n)
+
+	dst = append(dst, buf[i:]...)
+	return dst
+}

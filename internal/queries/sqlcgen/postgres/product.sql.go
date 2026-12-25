@@ -564,7 +564,7 @@ SELECT
     COALESCE((SELECT json_agg(json_build_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', pi.is_representative))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS image,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS image,
     COALESCE((SELECT json_agg(json_build_object(
         'id', product_variant.id, 'sku', product_variant.sku, 'quantity', product_variant.quantity,
         'price_surcharge', product_variant.price_surcharge,
@@ -879,7 +879,7 @@ SELECT
     COALESCE((SELECT json_agg(json_build_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', pi.is_representative))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS images,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS images,
     COALESCE(EXTRACT(EPOCH FROM product.created)::bigint, 0)::bigint AS created,
     COALESCE(EXTRACT(EPOCH FROM product.updated)::bigint, 0)::bigint AS updated,
     (EXISTS(SELECT 1 FROM digital_data WHERE digital_data.product_id = product.id AND digital_data.cart_id IS NULL) OR
@@ -946,7 +946,7 @@ SELECT
     COALESCE((SELECT json_agg(json_build_object(
         'id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position,
         'is_representative', pi.is_representative))
-        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS images,
+        FROM (SELECT id, product_id, name, ext, orig_name, position, is_representative, url FROM product_image WHERE product_id = product.id ORDER BY position, id) pi)::text, '')::text AS images,
     COALESCE(EXTRACT(EPOCH FROM product.created)::bigint, 0)::bigint AS created,
     COALESCE(EXTRACT(EPOCH FROM product.updated)::bigint, 0)::bigint AS updated,
     FALSE::boolean AS digital_filled
@@ -1053,13 +1053,14 @@ func (q *Queries) ProductDigitalRows(ctx context.Context, productID string) ([]P
 }
 
 const productImageRows = `-- name: ProductImageRows :many
-SELECT id, name, ext FROM product_image WHERE product_id = $1
+SELECT id, name, ext, url FROM product_image WHERE product_id = $1
 `
 
 type ProductImageRowsRow struct {
 	ID   string
 	Name string
 	Ext  string
+	Url  string
 }
 
 func (q *Queries) ProductImageRows(ctx context.Context, productID string) ([]ProductImageRowsRow, error) {
@@ -1071,7 +1072,12 @@ func (q *Queries) ProductImageRows(ctx context.Context, productID string) ([]Pro
 	var items []ProductImageRowsRow
 	for rows.Next() {
 		var i ProductImageRowsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Ext); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Ext,
+			&i.Url,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
