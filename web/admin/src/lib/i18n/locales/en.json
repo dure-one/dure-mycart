@@ -27,7 +27,8 @@
     "addRecord": "Add record",
     "home": "Home",
     "signOut": "Sign out",
-    "viewRelease": "View release information"
+    "viewRelease": "View release information",
+    "noResults": "No results"
   },
   "menu": {
     "products": "Products",
@@ -189,7 +190,11 @@
     "catRootTitle": "Root categories",
     "catCategoryAdd": "Add category",
     "catCategoryName": "Category name",
-    "catSubTitle": "Subcategories"  },
+    "catSubTitle": "Subcategories",
+    "representativeProducts": "Representative Products",
+    "representativeProductsHint": "Select up to 3 products to feature on dure.one",
+    "searchProductPlaceholder": "Search products…"
+  },
   "branding": {
     "title": "Branding",
     "logo": "Logo",

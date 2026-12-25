@@ -25,8 +25,15 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 		Currency: currency["currency"].Value.(string),
 	}
 
+	resolvedCatPath := customCatID
+	if customCatID != "" {
+		if p, err2 := categoryAncestorPath(ctx, q.DB, customCatID); err2 == nil && p != "" {
+			resolvedCatPath = p
+		}
+	}
+
 	query := q.productListSelect(private)
-	queryPublic, queryAddon, params, countParams := productListFilter(q.DB.Dialect(), private, cartID, categoryID, attrFilters, customCatID, idList)
+	queryPublic, queryAddon, params, countParams := productListFilter(q.DB.Dialect(), private, cartID, categoryID, attrFilters, resolvedCatPath, idList)
 
 	query += queryPublic
 	query += queryAddon
@@ -217,9 +224,10 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 	}
 
 	if customCatID != "" {
-		queryAddon += "AND product.custom_category_id = ? "
-		params = append(params, customCatID)
-		countParams = append(countParams, customCatID)
+		queryAddon += "AND (product.custom_category_path = ? OR product.custom_category_path LIKE ?) "
+		prefix := customCatID + " > %"
+		params = append(params, customCatID, prefix)
+		countParams = append(countParams, customCatID, prefix)
 	}
 
 	if len(idList) > 0 {

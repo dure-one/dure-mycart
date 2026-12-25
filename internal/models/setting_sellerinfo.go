@@ -11,4 +11,7 @@ type Sellerinfo struct {
 	BusinessAddress   string `json:"business_address"`
 	EcommerceLicense  string `json:"ecommerce_license"`
 	Email             string `json:"email"`
+	RepresentativeProduct1 string `json:"representative_product_1"`
+	RepresentativeProduct2 string `json:"representative_product_2"`
+	RepresentativeProduct3 string `json:"representative_product_3"`
 }

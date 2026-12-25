@@ -56,9 +56,9 @@ func TestGetSellerInfo_DirectAccess(t *testing.T) {
 	}
 
 	var res struct {
-		Success bool              `json:"success"`
-		Message string            `json:"message"`
-		Result  map[string]string `json:"result"`
+		Success bool           `json:"success"`
+		Message string         `json:"message"`
+		Result  map[string]any `json:"result"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -72,6 +72,9 @@ func TestGetSellerInfo_DirectAccess(t *testing.T) {
 	}
 	if res.Result["email"] != "contact@test.com" {
 		t.Errorf("email = %q, want contact@test.com", res.Result["email"])
+	}
+	if _, ok := res.Result["representative_products"]; !ok {
+		t.Error("expected representative_products key in response")
 	}
 }
 

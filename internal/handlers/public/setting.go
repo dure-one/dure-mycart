@@ -77,6 +77,60 @@ func Settings(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	type repProduct struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Slug        string `json:"slug"`
+		Amount      int    `json:"amount"`
+		Image       string `json:"image"`
+		Quantity    int    `json:"quantity"`
+		HasVariants bool   `json:"has_variants"`
+		Active      bool   `json:"active"`
+	}
+	repImage := func(p *models.Product) string {
+		for _, f := range p.Images {
+			if f.IsRepresentative {
+				if f.URL != "" {
+					return f.URL
+				}
+				if f.Name != "" {
+					return "/uploads/" + f.Name + "." + f.Ext
+				}
+			}
+		}
+		if len(p.Images) > 0 {
+			f := p.Images[0]
+			if f.URL != "" {
+				return f.URL
+			}
+			if f.Name != "" {
+				return "/uploads/" + f.Name + "." + f.Ext
+			}
+		}
+		return ""
+	}
+	repProducts := []repProduct{}
+	for _, id := range []string{settingSellerinfo.RepresentativeProduct1, settingSellerinfo.RepresentativeProduct2, settingSellerinfo.RepresentativeProduct3} {
+		if id == "" {
+			continue
+		}
+		p, err := db.Product(c.Context(), true, id)
+		if err != nil || p == nil {
+			repProducts = append(repProducts, repProduct{ID: id})
+			continue
+		}
+		repProducts = append(repProducts, repProduct{
+			ID:          p.ID,
+			Name:        p.Name,
+			Slug:        p.Slug,
+			Amount:      p.Amount,
+			Image:       repImage(p),
+			Quantity:    p.Quantity,
+			HasVariants: p.HasVariants,
+			Active:      p.Active,
+		})
+	}
+
 	cloudProvider := ""
 	if info, pErr := showprovider.DetectProvider(); pErr == nil {
 		cloudProvider = info.CompanyName
@@ -108,7 +162,17 @@ func Settings(c fiber.Ctx) error {
 			"favicon": uploadURL(settingBranding.Favicon),
 			"tagline": settingBranding.Tagline,
 		},
-		"sellerinfo": settingSellerinfo,
+		"sellerinfo": map[string]any{
+				"enabled":                 settingSellerinfo.Enabled,
+				"business_name":           settingSellerinfo.BusinessName,
+				"representative":          settingSellerinfo.Representative,
+				"customer_service":        settingSellerinfo.CustomerService,
+				"business_reg_number":     settingSellerinfo.BusinessRegNumber,
+				"business_address":        settingSellerinfo.BusinessAddress,
+				"ecommerce_license":       settingSellerinfo.EcommerceLicense,
+				"email":                   settingSellerinfo.Email,
+				"representative_products": repProducts,
+			},
 	})
 }
 

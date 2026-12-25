@@ -220,6 +220,9 @@ func sellerinfoFields(s *models.Sellerinfo) map[string]any {
 		"dureone_business_address":    &s.BusinessAddress,
 		"dureone_ecommerce_license":   &s.EcommerceLicense,
 		"dureone_email":               &s.Email,
+		"dureone_rep_product_1":       &s.RepresentativeProduct1,
+		"dureone_rep_product_2":       &s.RepresentativeProduct2,
+		"dureone_rep_product_3":       &s.RepresentativeProduct3,
 	}
 }
 
