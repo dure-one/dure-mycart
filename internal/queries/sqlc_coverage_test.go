@@ -38,13 +38,13 @@ var ported = map[string]string{
 
 	"products.go":                "e6fd6b759aa534e82a7c609012309e678ec0325e",
 	"products_digital.go":        "85d0f20d04eb7c8822077c597c7934ee601b4d01",
-	"products_get.go":            "2da20186b9128f4fb34870443f63983b5a55c3ec",
+	"products_get.go":            "3c88773407df94085d5971ed255279577e2b4c33",
 	"products_get_variants.go":   "b008b86a60fffa595474c2503ddac8b747a5a6bc",
 	"products_images.go":         "79a3ab2b1c56a9a5c5f54f5da2529ab26d33de21",
-	"products_list.go":           "68af101af3a846cbc45dcb0ec77c0c9447d5e397",
+	"products_list.go":           "77cd7e73e23aad39f6c9aa4278c580fac443e008",
 	"products_variants_read.go":  "ff33eb4f0d54ed2a030bb5e8c5a96227fa2b88e0",
-	"products_variants_write.go": "9ae068ee0cbdd387832e6ae7887cdaa3a58a0ad5",
-	"products_write.go":          "68e474dcbf2765c4ac8424695f27cfb36e6a07ba",
+	"products_variants_write.go": "4eb78fe1b98590114552df974ceb0ed16be1956a",
+	"products_write.go":          "ea918e4418d981c316e81f0ace0a29453c594ce7",
 	"product_image.go":           "a230ae02935eee307f672a24fe3cf54ebff9fbdf",
 }
 
@@ -103,6 +103,7 @@ func TestSQLCPortedFilesUnchanged(t *testing.T) {
 // put `//go:build !sqlc` on the plain file, record it in ported and delete its
 // name here.
 var unported = map[string]bool{
+	"category.go":            true,
 	"responder_archive.go":   true,
 	"responder_contacts.go":  true,
 	"responder_crontab.go":   true,

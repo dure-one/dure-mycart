@@ -145,8 +145,16 @@
     "openAPIInclude": "Уключыць маршруты",
     "openAPIExclude": "Выключыць маршруты",
     "viewSwaggerUI": "Паказаць Swagger UI",
-    "waf": "Брандмаўэр (WAF)"
-  },
+    "waf": "Брандмаўэр (WAF)",
+    "categories": "Категорії",
+    "catSystemsTitle": "Системи категорій",
+    "catSystemAdd": "Додати систему",
+    "catSystemDelete": "Видалити",
+    "catSystemNameLabel": "Назва системи",
+    "catRootTitle": "Кореневі категорії",
+    "catCategoryAdd": "Додати категорію",
+    "catCategoryName": "Назва категорії",
+    "catSubTitle": "Підкатегорії"  },
   "branding": {
     "title": "Брэнд",
     "logo": "Лагатып",
@@ -321,7 +329,16 @@
     "optionValueNumbered": "Значэнне {{value}} параметра {{index}}",
     "selectDigitalType": "Выбраць лічбавы тып",
     "toggleActive": "Пераключыць актыўнасць",
-    "optionNameExists": "Назва параметра «{{name}}» ужо існуе. Выкарыстайце унікальную назву."
+    "optionNameExists": "Назва параметра «{{name}}» ужо існуе. Выкарыстайце унікальную назву.",
+    "categoryHeading": "Категорія",
+    "categoryLabel": "Shopify taxonomy category",
+    "categoryPlaceholder": "Search categories…",
+    "categoryNoResults": "No categories found",
+    "categoryLoadError": "Failed to load categories",
+    "categoryClear": "очистить",
+    "categoryNoSubcategories": "Нет подкатегорий",
+    "categorySystemShopify": "Категорія таксономії Shopify",
+    "categorySelectPlaceholder": "Виберіть категорію..."
   },
   "carts": {
     "title": "Кошыкі",

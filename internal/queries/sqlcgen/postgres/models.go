@@ -46,6 +46,19 @@ type Cart struct {
 	PaymentSystem string
 }
 
+type Category struct {
+	ID       string
+	SystemID string
+	ParentID sql.NullString
+	Name     string
+}
+
+type CategorySystem struct {
+	ID        string
+	Name      string
+	IsShopify bool
+}
+
 type CrontabJob struct {
 	ID       string
 	JobType  string
@@ -125,23 +138,27 @@ type Page struct {
 }
 
 type Product struct {
-	ID          string
-	Name        string
-	Desc        string
-	Slug        string
-	Amount      string
-	Metadata    string
-	Attribute   string
-	Digital     sql.NullString
-	Active      bool
-	Deleted     bool
-	Created     sql.NullTime
-	Updated     sql.NullTime
-	Seo         string
-	Brief       string
-	Quantity    sql.NullInt32
-	Sku         sql.NullString
-	HasVariants sql.NullBool
+	ID               string
+	Name             string
+	Desc             string
+	Slug             string
+	Amount           string
+	Metadata         string
+	Attribute        string
+	Digital          sql.NullString
+	Active           bool
+	Deleted          bool
+	Created          sql.NullTime
+	Updated          sql.NullTime
+	Seo              string
+	Brief            string
+	Quantity         sql.NullInt32
+	Sku              sql.NullString
+	HasVariants      sql.NullBool
+	CategoryID       string
+	CategoryPath     string
+	CategorySystemID sql.NullString
+	CustomCategoryID sql.NullString
 }
 
 type ProductImage struct {
