@@ -41,6 +41,7 @@ export interface ProductVariant {
     orig_name: string
     position: number
     is_representative: boolean
+    url?: string
   }>
 }
 
@@ -74,6 +75,7 @@ export interface Product {
     orig_name: string
     position: number
     is_representative: boolean
+    url?: string
   }>
   options?: ProductOption[]
   variants?: ProductVariant[]

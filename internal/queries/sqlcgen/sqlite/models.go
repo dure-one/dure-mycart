@@ -169,6 +169,7 @@ type ProductImage struct {
 	OrigName         string
 	Position         sql.NullInt64
 	IsRepresentative sql.NullBool
+	Url              string
 }
 
 type ProductOption struct {
