@@ -3,6 +3,7 @@ package queries
 import (
 	"context"
 	"database/sql"
+	"strings"
 
 	"github.com/dure-one/dure-mycart/internal/database"
 	"github.com/dure-one/dure-mycart/internal/models"
@@ -63,44 +64,42 @@ func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id string) (
 	return err == nil, err
 }
 
-// ListSiteCustomCategorySystems returns non-Shopify systems with their root categories
-// that appear on at least one active, non-deleted product.
+// ListSiteCustomCategorySystems returns all non-Shopify systems with their full category tree.
 func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]models.CategorySystemWithCategories, error) {
-	rows, err := q.DB.QueryContext(ctx, `
-		SELECT cs.id, cs.name, c.id, c.name
-		FROM category_system cs
-		JOIN category c ON c.system_id = cs.id AND c.parent_id IS NULL
-		WHERE cs.is_shopify = FALSE
-		  AND EXISTS (
-		    SELECT 1 FROM product p
-		    WHERE p.custom_category_id = c.id
-		      AND p.active = TRUE AND p.deleted = FALSE
-		  )
-		ORDER BY cs.id, c.name`,
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, name FROM category_system WHERE is_shopify = FALSE ORDER BY id`,
 	)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = rows.Close() }()
 
-	var out []models.CategorySystemWithCategories
-	idx := map[string]int{}
+	var systems []models.CategorySystemWithCategories
 	for rows.Next() {
-		var sysID string
-		var sysName string
-		var cat models.Category
-		if err := rows.Scan(&sysID, &sysName, &cat.ID, &cat.Name); err != nil {
+		var s models.CategorySystemWithCategories
+		if err := rows.Scan(&s.ID, &s.Name); err != nil {
 			return nil, err
 		}
-		cat.SystemID = sysID
-		if i, ok := idx[sysID]; ok {
-			out[i].Categories = append(out[i].Categories, cat)
-		} else {
-			idx[sysID] = len(out)
-			out = append(out, models.CategorySystemWithCategories{ID: sysID, Name: sysName, Categories: []models.Category{cat}})
-		}
+		systems = append(systems, s)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+
+	for i, s := range systems {
+		tree, err := listCategoryTree(ctx, q.DB, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		systems[i].Categories = tree
+	}
+	return systems, nil
+}
+
+// CategoryAncestorPath returns the ancestor chain as "root > ... > id" for the given category ID.
+// Returns "" if the ID is empty or not found.
+func (q *CategoryQueries) CategoryAncestorPath(ctx context.Context, id string) (string, error) {
+	return categoryAncestorPath(ctx, q.DB, id)
 }
 
 // ListCategories returns top-level categories (parent_id IS NULL) for a system.
@@ -162,4 +161,104 @@ func scanCategories(rows *sql.Rows) ([]models.Category, error) {
 		cats = append(cats, c)
 	}
 	return cats, rows.Err()
+}
+
+func categoryAncestorPath(ctx context.Context, db *database.Conn, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	var path []string
+	cur := id
+	for cur != "" {
+		var parent sql.NullString
+		err := db.QueryRowContext(ctx, `SELECT parent_id FROM category WHERE id = ?`, cur).Scan(&parent)
+		if err == sql.ErrNoRows {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		path = append(path, cur)
+		if parent.Valid {
+			cur = parent.String
+		} else {
+			cur = ""
+		}
+	}
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
+	}
+	return strings.Join(path, " > "), nil
+}
+
+func categoryAncestorNamePath(ctx context.Context, db *database.Conn, id string) (string, error) {
+	if id == "" {
+		return "", nil
+	}
+	var path []string
+	cur := id
+	for cur != "" {
+		var name string
+		var parent sql.NullString
+		err := db.QueryRowContext(ctx, `SELECT name, parent_id FROM category WHERE id = ?`, cur).Scan(&name, &parent)
+		if err == sql.ErrNoRows {
+			break
+		}
+		if err != nil {
+			return "", err
+		}
+		path = append(path, name)
+		if parent.Valid {
+			cur = parent.String
+		} else {
+			cur = ""
+		}
+	}
+	for i, j := 0, len(path)-1; i < j; i, j = i+1, j-1 {
+		path[i], path[j] = path[j], path[i]
+	}
+	return strings.Join(path, " > "), nil
+}
+
+// listCategoryTree fetches all categories for a system and returns them as a root-level slice with nested children.
+func listCategoryTree(ctx context.Context, db *database.Conn, systemID string) ([]models.Category, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT id, system_id, parent_id, name FROM category WHERE system_id = ? ORDER BY name`,
+		systemID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	all, err := scanCategories(rows)
+	if err != nil {
+		return nil, err
+	}
+
+	childrenOf := make(map[string][]models.Category, len(all))
+	for _, c := range all {
+		if c.ParentID != nil {
+			childrenOf[*c.ParentID] = append(childrenOf[*c.ParentID], c)
+		}
+	}
+
+	var attachChildren func(c *models.Category)
+	attachChildren = func(c *models.Category) {
+		c.Children = childrenOf[c.ID]
+		for i := range c.Children {
+			attachChildren(&c.Children[i])
+		}
+	}
+
+	var roots []models.Category
+	for _, c := range all {
+		if c.ParentID == nil {
+			roots = append(roots, c)
+		}
+	}
+	for i := range roots {
+		attachChildren(&roots[i])
+	}
+	return roots, nil
 }

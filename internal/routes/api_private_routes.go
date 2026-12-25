@@ -59,6 +59,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	settings.Post("/waf/pathrules", handlers.AddWAFPathRule)
 	settings.Delete("/waf/pathrules/:id", handlers.DeleteWAFPathRule)
 	settings.Post("/waf/pathrules/refresh", handlers.RefreshWAFPathRules)
+	settings.Get("/sellerinfo", handlers.GetSellerInfoSettings)
 	settings.Get("/:setting_key", handlers.GetSetting)
 	settings.Patch("/:setting_key", handlers.UpdateSetting)
 
@@ -144,11 +145,11 @@ func ApiPrivateRoutes(c *fiber.App) {
 	catSys := c.Group("/api/_/category-systems", middleware.JWTProtected())
 	catSys.Get("/", handlers.CategorySystems)
 	catSys.Post("/", handlers.AddCategorySystem)
-	catSys.Delete("/:system_id<int>", handlers.DeleteCategorySystem)
-	catSys.Get("/:system_id<int>/categories", handlers.ListCategories)
-	catSys.Post("/:system_id<int>/categories", handlers.AddCategory)
+	catSys.Delete("/:system_id<len(15)>", handlers.DeleteCategorySystem)
+	catSys.Get("/:system_id<len(15)>/categories", handlers.ListCategories)
+	catSys.Post("/:system_id<len(15)>/categories", handlers.AddCategory)
 
 	cat := c.Group("/api/_/categories", middleware.JWTProtected())
-	cat.Get("/:category_id<int>/subcategories", handlers.ListSubcategories)
-	cat.Delete("/:category_id<int>", handlers.DeleteCategory)
+	cat.Get("/:category_id<len(15)>/subcategories", handlers.ListSubcategories)
+	cat.Delete("/:category_id<len(15)>", handlers.DeleteCategory)
 }

@@ -26,7 +26,8 @@
     "addRecord": "Eintrag hinzufügen",
     "home": "Startseite",
     "signOut": "Abmelden",
-    "viewRelease": "Versionsinformationen anzeigen"
+    "viewRelease": "Versionsinformationen anzeigen",
+    "noResults": "Keine Ergebnisse"
   },
   "menu": {
     "products": "Produkte",
@@ -168,7 +169,11 @@
     "catRootTitle": "Stammkategorien",
     "catCategoryAdd": "Kategorie hinzufügen",
     "catCategoryName": "Kategoriename",
-    "catSubTitle": "Unterkategorien"  },
+    "catSubTitle": "Unterkategorien",
+    "representativeProducts": "Repräsentative Produkte",
+    "representativeProductsHint": "Wählen Sie bis zu 3 Produkte für dure.one aus",
+    "searchProductPlaceholder": "Produkte suchen…"
+  },
   "branding": {
     "title": "Marke",
     "logo": "Logo",

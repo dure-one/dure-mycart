@@ -90,7 +90,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.category_path,
 				product.category_system_id,
 				product.custom_category_id,
-				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END, 'url', pi.url)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,				strftime('%s', product.created),
+				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END, 'url', pi.url)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
+				strftime('%s', product.created),
 				strftime('%s', product.updated)
 	, (EXISTS(SELECT 1 FROM digital_data WHERE digital_data.product_id = product.id AND digital_data.cart_id IS NULL) OR
 				EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS digital_filled
@@ -117,7 +118,8 @@ SELECT COUNT(DISTINCT product.id) FROM product
 				product.category_path,
 				product.category_system_id,
 				product.custom_category_id,
-				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END, 'url', pi.url)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,				strftime('%s', product.created),
+				(SELECT json_group_array(json_object('id', pi.id, 'name', pi.name, 'ext', pi.ext, 'position', pi.position, 'is_representative', CASE WHEN pi.is_representative = 1 THEN json('true') ELSE json('false') END, 'url', pi.url)) FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
+				strftime('%s', product.created),
 				strftime('%s', product.updated)
 	
 			FROM product

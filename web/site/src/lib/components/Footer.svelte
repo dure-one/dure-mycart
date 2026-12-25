@@ -83,9 +83,9 @@
     <div class="border-t-4 border-yellow-300 pt-6">
       <div class="flex flex-col items-center justify-between gap-4 sm:flex-row">
         {#if footerHtml}
-          <div class="prose prose-invert prose-sm max-w-none text-yellow-300">{@html footerHtml}</div>
+          <div class="prose prose-invert prose-sm max-w-none self-start text-yellow-300">{@html footerHtml}</div>
         {:else}
-          <p class="text-xs font-black tracking-widest text-yellow-300 uppercase">
+          <p class="self-start text-xs font-black tracking-widest text-yellow-300 uppercase">
             © {new Date().getFullYear()} {siteName || t('footer.allRightsReserved')}
           </p>
         {/if}

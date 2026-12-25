@@ -26,7 +26,8 @@
     "addRecord": "Дадаць запіс",
     "home": "Галоўная",
     "signOut": "Выйсці",
-    "viewRelease": "Паказаць звесткі пра версію"
+    "viewRelease": "Паказаць звесткі пра версію",
+    "noResults": "Няма вынікаў"
   },
   "menu": {
     "products": "Тавары",
@@ -168,7 +169,11 @@
     "catRootTitle": "Кореневі категорії",
     "catCategoryAdd": "Додати категорію",
     "catCategoryName": "Назва категорії",
-    "catSubTitle": "Підкатегорії"  },
+    "catSubTitle": "Підкатегорії",
+    "representativeProducts": "Прадстаўнічыя прадукты",
+    "representativeProductsHint": "Выберыце да 3 прадуктаў для адлюстравання на dure.one",
+    "searchProductPlaceholder": "Пошук прадуктаў…"
+  },
   "branding": {
     "title": "Брэнд",
     "logo": "Лагатып",

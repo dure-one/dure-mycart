@@ -26,7 +26,8 @@
     "addRecord": "레코드 추가",
     "home": "홈",
     "signOut": "로그아웃",
-    "viewRelease": "릴리스 정보 보기"
+    "viewRelease": "릴리스 정보 보기",
+    "noResults": "결과 없음"
   },
   "menu": {
     "products": "상품",
@@ -188,7 +189,11 @@
     "catRootTitle": "루트 카테고리",
     "catCategoryAdd": "카테고리 추가",
     "catCategoryName": "카테고리 이름",
-    "catSubTitle": "하위 카테고리"  },
+    "catSubTitle": "하위 카테고리",
+    "representativeProducts": "대표 상품",
+    "representativeProductsHint": "dure.one에 표시할 대표 상품을 최대 3개 선택하세요",
+    "searchProductPlaceholder": "상품 검색…"
+  },
   "branding": {
     "title": "브랜딩",
     "logo": "로고",
