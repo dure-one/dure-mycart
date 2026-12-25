@@ -28,7 +28,7 @@ func (q *ProductQueries) ProductImages(ctx context.Context, id string) (*[]model
 
 	result := make([]models.File, len(rows))
 	for i, r := range rows {
-		result[i] = models.File{ID: r.ID, Name: r.Name, Ext: r.Ext}
+		result[i] = models.File{ID: r.ID, Name: r.Name, Ext: r.Ext, URL: r.Url}
 	}
 	return &result, nil
 }
@@ -118,4 +118,71 @@ func (q *ProductQueries) deleteImageFiles(name, ext string) error {
 	}
 
 	return nil
+}
+
+// UnsyncedImage holds minimal image data for S3 sync.
+type UnsyncedImage struct {
+	ID   string
+	Name string
+	Ext  string
+}
+
+// ProductDescRow holds a product's ID and HTML description for image scanning.
+type ProductDescRow struct {
+	ID   string
+	Desc string
+}
+
+// UpdateImageURL sets the S3 URL on a product image row.
+func (q *ProductQueries) UpdateImageURL(ctx context.Context, imageID, url string) error {
+	_, err := q.DB.ExecContext(ctx,
+		`UPDATE product_image SET url = ? WHERE id = ?`,
+		url, imageID,
+	)
+	return err
+}
+
+// UnsyncedProductImages returns gallery images that have no S3 URL yet.
+func (q *ProductQueries) UnsyncedProductImages(ctx context.Context) ([]UnsyncedImage, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, name, ext FROM product_image WHERE url = ''`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var imgs []UnsyncedImage
+	for rows.Next() {
+		var i UnsyncedImage
+		if err := rows.Scan(&i.ID, &i.Name, &i.Ext); err != nil {
+			return nil, err
+		}
+		imgs = append(imgs, i)
+	}
+	return imgs, rows.Err()
+}
+
+// ProductDescriptions returns all non-deleted product IDs and HTML descriptions.
+func (q *ProductQueries) ProductDescriptions(ctx context.Context) ([]ProductDescRow, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, "desc" FROM product WHERE deleted = FALSE`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var out []ProductDescRow
+	for rows.Next() {
+		var r ProductDescRow
+		if err := rows.Scan(&r.ID, &r.Desc); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+// UpdateProductDescription replaces the HTML description of a product.
+func (q *ProductQueries) UpdateProductDescription(ctx context.Context, productID, desc string) error {
+	_, err := q.DB.ExecContext(ctx,
+		`UPDATE product SET "desc" = ? WHERE id = ?`, desc, productID)
+	return err
 }

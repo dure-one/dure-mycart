@@ -1056,13 +1056,14 @@ func (q *Queries) ProductDigitalRows(ctx context.Context, productID string) ([]P
 }
 
 const productImageRows = `-- name: ProductImageRows :many
-SELECT id, name, ext FROM product_image WHERE product_id = ?1
+SELECT id, name, ext, url FROM product_image WHERE product_id = ?1
 `
 
 type ProductImageRowsRow struct {
 	ID   string
 	Name string
 	Ext  string
+	Url  string
 }
 
 func (q *Queries) ProductImageRows(ctx context.Context, productID string) ([]ProductImageRowsRow, error) {
@@ -1074,7 +1075,12 @@ func (q *Queries) ProductImageRows(ctx context.Context, productID string) ([]Pro
 	var items []ProductImageRowsRow
 	for rows.Next() {
 		var i ProductImageRowsRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.Ext); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Ext,
+			&i.Url,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

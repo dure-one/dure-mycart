@@ -195,7 +195,7 @@ DELETE FROM digital_file WHERE id = sqlc.arg(id) AND product_id = sqlc.arg(produ
 DELETE FROM digital_data WHERE id = sqlc.arg(id) AND product_id = sqlc.arg(product_id);
 
 -- name: ProductImageRows :many
-SELECT id, name, ext FROM product_image WHERE product_id = sqlc.arg(product_id);
+SELECT id, name, ext, url FROM product_image WHERE product_id = sqlc.arg(product_id);
 
 -- name: InsertProductImage :exec
 INSERT INTO product_image (id, product_id, name, ext, orig_name)
