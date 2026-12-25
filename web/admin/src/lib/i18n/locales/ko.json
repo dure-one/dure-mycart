@@ -165,8 +165,21 @@
     "openAPIInclude": "포함 경로",
     "openAPIExclude": "제외 경로",
     "viewSwaggerUI": "Swagger UI 보기",
-    "waf": "방화벽 (WAF)"
-  },
+    "waf": "방화벽 (WAF)",
+    "s3": "Image Backend",
+    "s3Enabled": "Enable image backend",
+    "s3Endpoint": "Endpoint URL",
+    "s3Region": "Region",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Access key",
+    "s3SecretKey": "Secret key",
+    "s3PublicUrl": "Public URL (base, optional)",
+    "s3TestConnection": "Test connection",
+    "s3SyncTitle": "Image Sync",
+    "s3SyncDesc": "Reconcile all product and description images with S3 storage.",
+    "s3CheckSync": "Check",
+    "s3RunSync": "Sync all",
+    "s3SyncResult": "Sync complete"  },
   "branding": {
     "title": "브랜딩",
     "logo": "로고",
@@ -541,7 +554,8 @@
     "blockquote": "인용",
     "toolbar": "텍스트 서식",
     "horizontalRule": "구분선",
-    "clearFormatting": "서식 지우기"
+    "clearFormatting": "서식 지우기",
+    "insertImage": "Insert image"
   },
   "waf": {
     "title": "방화벽 (WAF)",

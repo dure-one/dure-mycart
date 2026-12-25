@@ -145,8 +145,21 @@
     "openAPIInclude": "包含路由",
     "openAPIExclude": "排除路由",
     "viewSwaggerUI": "查看 Swagger UI",
-    "waf": "防火墙 (WAF)"
-  },
+    "waf": "防火墙 (WAF)",
+    "s3": "Image Backend",
+    "s3Enabled": "Enable image backend",
+    "s3Endpoint": "Endpoint URL",
+    "s3Region": "Region",
+    "s3Bucket": "Bucket",
+    "s3AccessKey": "Access key",
+    "s3SecretKey": "Secret key",
+    "s3PublicUrl": "Public URL (base, optional)",
+    "s3TestConnection": "Test connection",
+    "s3SyncTitle": "Image Sync",
+    "s3SyncDesc": "Reconcile all product and description images with S3 storage.",
+    "s3CheckSync": "Check",
+    "s3RunSync": "Sync all",
+    "s3SyncResult": "Sync complete"  },
   "branding": {
     "title": "品牌",
     "logo": "标志",
@@ -521,7 +534,8 @@
     "blockquote": "引用",
     "toolbar": "文本格式",
     "horizontalRule": "分隔线",
-    "clearFormatting": "清除格式"
+    "clearFormatting": "清除格式",
+    "insertImage": "Insert image"
   },
   "waf": {
     "title": "防火墙 (WAF)",
