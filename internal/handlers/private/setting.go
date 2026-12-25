@@ -154,6 +154,86 @@ func GetSetting(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Setting", section)
 }
 
+// GetSellerInfoSettings returns sellerinfo settings with enriched representative product details.
+func GetSellerInfoSettings(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	sellerinfo, err := queries.GetSettingByGroup[models.Sellerinfo](c.Context(), db)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	type repProduct struct {
+		ID          string `json:"id"`
+		Name        string `json:"name"`
+		Slug        string `json:"slug"`
+		Amount      int    `json:"amount"`
+		Image       string `json:"image"`
+		Quantity    int    `json:"quantity"`
+		HasVariants bool   `json:"has_variants"`
+		Active      bool   `json:"active"`
+	}
+
+	repImage := func(p *models.Product) string {
+		for _, f := range p.Images {
+			if f.IsRepresentative {
+				if f.URL != "" {
+					return f.URL
+				}
+				if f.Name != "" {
+					return "/uploads/" + f.Name + "." + f.Ext
+				}
+			}
+		}
+		if len(p.Images) > 0 {
+			f := p.Images[0]
+			if f.URL != "" {
+				return f.URL
+			}
+			if f.Name != "" {
+				return "/uploads/" + f.Name + "." + f.Ext
+			}
+		}
+		return ""
+	}
+
+	repProducts := []repProduct{}
+	for _, id := range []string{sellerinfo.RepresentativeProduct1, sellerinfo.RepresentativeProduct2, sellerinfo.RepresentativeProduct3} {
+		if id == "" {
+			continue
+		}
+		p, err := db.Product(c.Context(), true, id)
+		if err != nil || p == nil {
+			repProducts = append(repProducts, repProduct{ID: id})
+			continue
+		}
+		repProducts = append(repProducts, repProduct{
+			ID:          p.ID,
+			Name:        p.Name,
+			Slug:        p.Slug,
+			Amount:      p.Amount,
+			Image:       repImage(p),
+			Quantity:    p.Quantity,
+			HasVariants: p.HasVariants,
+			Active:      p.Active,
+		})
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "Setting", map[string]any{
+		"enabled":                 sellerinfo.Enabled,
+		"business_name":           sellerinfo.BusinessName,
+		"representative":          sellerinfo.Representative,
+		"customer_service":        sellerinfo.CustomerService,
+		"business_reg_number":     sellerinfo.BusinessRegNumber,
+		"business_address":        sellerinfo.BusinessAddress,
+		"ecommerce_license":       sellerinfo.EcommerceLicense,
+		"email":                   sellerinfo.Email,
+		"representative_products": repProducts,
+	})
+}
+
 // UpdateSetting updates a setting value by key.
 //
 // @Summary      Update setting

@@ -26,7 +26,8 @@
     "addRecord": "添加记录",
     "home": "首页",
     "signOut": "退出登录",
-    "viewRelease": "查看版本信息"
+    "viewRelease": "查看版本信息",
+    "noResults": "无结果"
   },
   "menu": {
     "products": "商品",
@@ -168,7 +169,11 @@
     "catRootTitle": "根类别",
     "catCategoryAdd": "添加类别",
     "catCategoryName": "类别名称",
-    "catSubTitle": "子类别"  },
+    "catSubTitle": "子类别",
+    "representativeProducts": "代表产品",
+    "representativeProductsHint": "最多选择3个产品在dure.one上展示",
+    "searchProductPlaceholder": "搜索产品…"
+  },
   "branding": {
     "title": "品牌",
     "logo": "标志",

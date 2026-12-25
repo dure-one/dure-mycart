@@ -59,6 +59,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	settings.Post("/waf/pathrules", handlers.AddWAFPathRule)
 	settings.Delete("/waf/pathrules/:id", handlers.DeleteWAFPathRule)
 	settings.Post("/waf/pathrules/refresh", handlers.RefreshWAFPathRules)
+	settings.Get("/sellerinfo", handlers.GetSellerInfoSettings)
 	settings.Get("/:setting_key", handlers.GetSetting)
 	settings.Patch("/:setting_key", handlers.UpdateSetting)
 
