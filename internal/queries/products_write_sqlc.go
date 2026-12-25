@@ -24,20 +24,37 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		return nil, err
 	}
 
+	if product.CustomCategoryID != nil {
+		product.CustomCategoryPath, err = categoryAncestorPath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return nil, fmt.Errorf("build custom category path: %w", err)
+		}
+		product.CustomCategoryNamePath, err = categoryAncestorNamePath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return nil, fmt.Errorf("build custom category name path: %w", err)
+		}
+	}
+
 	params := pggen.InsertProductParams{
-		ID:          product.ID,
-		Name:        product.Name,
-		Amount:      int64(product.Amount),
-		Slug:        product.Slug,
-		Metadata:    string(metadata),
-		Attribute:   string(attributes),
-		Brief:       product.Brief,
-		Description: product.Description,
-		Digital:     digitalType(product.Digital.Type),
-		Quantity:    int64(product.Quantity),
-		Sku:         skuOrNull(product.SKU),
-		Seo:         string(seo),
-		Active:      product.Active,
+		ID:                     product.ID,
+		Name:                   product.Name,
+		Amount:                 int64(product.Amount),
+		Slug:                   product.Slug,
+		Metadata:               string(metadata),
+		Attribute:              string(attributes),
+		Brief:                  product.Brief,
+		Description:            product.Description,
+		Digital:                digitalType(product.Digital.Type),
+		Quantity:               int64(product.Quantity),
+		Sku:                    skuOrNull(product.SKU),
+		Seo:                    string(seo),
+		Active:                 product.Active,
+		CategoryID:             product.CategoryID,
+		CategoryPath:           product.CategoryPath,
+		CategorySystemID:       ptrNullStr(product.CategorySystemID),
+		CustomCategoryID:       ptrNullStr(product.CustomCategoryID),
+		CustomCategoryPath:     product.CustomCategoryPath,
+		CustomCategoryNamePath: product.CustomCategoryNamePath,
 	}
 	created, err := pick(q.DB, q.DB,
 		func(g *pggen.Queries) (int64, error) { return g.InsertProduct(ctx, params) },
@@ -60,9 +77,17 @@ func skuOrNull(sku string) sql.NullString {
 }
 
 // digitalType passes the delivery type through as the plain build does: an
-// empty type is stored as ” rather than NULL.
+// empty type is stored as “ rather than NULL.
 func digitalType(t string) sql.NullString {
 	return sql.NullString{String: t, Valid: true}
+}
+
+// ptrNullStr converts a *string to sql.NullString.
+func ptrNullStr(s *string) sql.NullString {
+	if s == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
 }
 
 // UpdateProduct updates an existing product in the database with new values.
@@ -70,6 +95,20 @@ func (q *ProductQueries) UpdateProduct(ctx context.Context, product *models.Prod
 	metadata, attributes, seo, err := q.marshalProductJSON(product)
 	if err != nil {
 		return err
+	}
+
+	if product.CustomCategoryID != nil {
+		product.CustomCategoryPath, err = categoryAncestorPath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return fmt.Errorf("build custom category path: %w", err)
+		}
+		product.CustomCategoryNamePath, err = categoryAncestorNamePath(ctx, q.DB, *product.CustomCategoryID)
+		if err != nil {
+			return fmt.Errorf("build custom category name path: %w", err)
+		}
+	} else {
+		product.CustomCategoryPath = ""
+		product.CustomCategoryNamePath = ""
 	}
 
 	tx, err := q.DB.BeginTx(ctx, nil)
@@ -116,18 +155,24 @@ func (q *ProductQueries) marshalProductJSON(product *models.Product) (metadata, 
 // updateProductMainFields executes the UPDATE statement for main product fields
 func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *database.Tx, product *models.Product, metadata, attributes, seo []byte) error {
 	params := pggen.UpdateProductFieldsParams{
-		Name:        product.Name,
-		Brief:       product.Brief,
-		Description: product.Description,
-		Slug:        product.Slug,
-		Amount:      int64(product.Amount),
-		Quantity:    int64(product.Quantity),
-		Sku:         skuOrNull(product.SKU),
-		HasVariants: product.HasVariants,
-		Metadata:    string(metadata),
-		Attribute:   string(attributes),
-		Seo:         string(seo),
-		ID:          product.ID,
+		Name:                   product.Name,
+		Brief:                  product.Brief,
+		Description:            product.Description,
+		Slug:                   product.Slug,
+		Amount:                 int64(product.Amount),
+		Quantity:               int64(product.Quantity),
+		Sku:                    skuOrNull(product.SKU),
+		HasVariants:            product.HasVariants,
+		Metadata:               string(metadata),
+		Attribute:              string(attributes),
+		Seo:                    string(seo),
+		CategoryID:             product.CategoryID,
+		CategoryPath:           product.CategoryPath,
+		CategorySystemID:       ptrNullStr(product.CategorySystemID),
+		CustomCategoryID:       ptrNullStr(product.CustomCategoryID),
+		CustomCategoryPath:     product.CustomCategoryPath,
+		CustomCategoryNamePath: product.CustomCategoryNamePath,
+		ID:                     product.ID,
 	}
 	if err := run(q.DB, tx,
 		func(g *pggen.Queries) error { return g.UpdateProductFields(ctx, params) },

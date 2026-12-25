@@ -48,7 +48,9 @@ SELECT
         'active', CASE WHEN product_variant.active = 1 THEN json('true') ELSE json('false') END))
         FROM product_variant
         WHERE product_id = product.id AND (CAST(sqlc.arg(private) AS BOOLEAN) OR active = TRUE)), '') AS TEXT) AS variants,
-    CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created
+    CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
+    product.category_id,
+    product.category_path
 FROM product
 WHERE product.deleted = FALSE
   AND (CAST(sqlc.arg(private) AS BOOLEAN)
@@ -85,7 +87,13 @@ SELECT
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     CAST(COALESCE(strftime('%s', product.updated), 0) AS INTEGER) AS updated,
     CAST((EXISTS(SELECT 1 FROM digital_data WHERE digital_data.product_id = product.id AND digital_data.cart_id IS NULL) OR
-          EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS BOOLEAN) AS digital_filled
+          EXISTS(SELECT 1 FROM digital_file WHERE digital_file.product_id = product.id)) AS BOOLEAN) AS digital_filled,
+    product.category_id,
+    product.category_path,
+    product.category_system_id,
+    product.custom_category_id,
+    product.custom_category_path,
+    product.custom_category_name_path
 FROM product
 WHERE product.id = sqlc.arg(id);
 
@@ -103,7 +111,13 @@ SELECT
         FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi), '') AS TEXT) AS images,
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     CAST(COALESCE(strftime('%s', product.updated), 0) AS INTEGER) AS updated,
-    CAST(FALSE AS BOOLEAN) AS digital_filled
+    CAST(FALSE AS BOOLEAN) AS digital_filled,
+    product.category_id,
+    product.category_path,
+    product.category_system_id,
+    product.custom_category_id,
+    product.custom_category_path,
+    product.custom_category_name_path
 FROM product
 WHERE product.slug = sqlc.arg(slug) AND product.deleted = FALSE AND product.active = TRUE;
 
@@ -233,11 +247,13 @@ INSERT INTO product (
 -- name: InsertProduct :one
 INSERT INTO product (
     id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-    quantity, sku, seo, active
+    quantity, sku, seo, active,
+    category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path
 ) VALUES (
     sqlc.arg(id), sqlc.arg(name), CAST(sqlc.arg(amount) AS INTEGER), sqlc.arg(slug),
     sqlc.arg(metadata), sqlc.arg(attribute), sqlc.arg(brief), sqlc.arg(description), sqlc.narg(digital),
-    CAST(sqlc.arg(quantity) AS INTEGER), sqlc.narg(sku), sqlc.arg(seo), CAST(sqlc.arg(active) AS BOOLEAN)
+    CAST(sqlc.arg(quantity) AS INTEGER), sqlc.narg(sku), sqlc.arg(seo), CAST(sqlc.arg(active) AS BOOLEAN),
+    sqlc.arg(category_id), sqlc.arg(category_path), sqlc.narg(category_system_id), sqlc.narg(custom_category_id), sqlc.arg(custom_category_path), sqlc.arg(custom_category_name_path)
 )
 RETURNING CAST(COALESCE(strftime('%s', created), 0) AS INTEGER) AS created;
 
@@ -254,6 +270,12 @@ UPDATE product SET
     metadata = sqlc.arg(metadata),
     attribute = sqlc.arg(attribute),
     seo = sqlc.arg(seo),
+    category_id = sqlc.arg(category_id),
+    category_path = sqlc.arg(category_path),
+    category_system_id = sqlc.narg(category_system_id),
+    custom_category_id = sqlc.narg(custom_category_id),
+    custom_category_path = sqlc.arg(custom_category_path),
+    custom_category_name_path = sqlc.arg(custom_category_name_path),
     updated = CURRENT_TIMESTAMP
 WHERE id = sqlc.arg(id);
 
