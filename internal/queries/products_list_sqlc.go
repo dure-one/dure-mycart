@@ -181,5 +181,8 @@ func productFromListRow(r pggen.ListProductsRow, private bool) (models.Product, 
 		product.Digital.Filled = r.DigitalFilled
 	}
 
+	product.CategoryID = r.CategoryID
+	product.CategoryPath = r.CategoryPath
+
 	return product, nil
 }
