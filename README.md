@@ -29,6 +29,7 @@
 <tr><td><b>sqlc type-safe queries</b></td><td>sqlc-generated type-safe query layer by default. Raw SQL available as an opt-in build tag. Both backends support SQLite + PostgreSQL with identical test suites.</td></tr>
 <tr><td><b>Product variants</b></td><td>Advanced product configuration inherited from upstream with extended workflow and responder integrations.</td></tr>
 <tr><td><b>S3 image storage</b></td><td>S3-compatible image backend (AWS S3, Cloudflare R2, MinIO, etc.). Images uploaded and served from S3. Sync tool reconciles all product and description images. Configurable via admin settings panel.</td></tr>
+<tr><td><b>Product taxonomy</b></td><td>Shopify-compatible category system via jsdelivr CDN. Custom category trees supported. Attribute selection per category. Admin panel and public API.</td></tr>
 </table>
 
 ---
@@ -89,7 +90,7 @@ flowchart TD
 
     subgraph Handlers ["internal/handlers/"]
         PUB["public/\nstore · SEO · payments\nwebhooks · well-known"]
-        PRIV["private/\nadmin API · responder\nsellerinfo · digitalfiles\nS3 image sync"]
+        PRIV["private/\nadmin API · responder\nsellerinfo · digitalfiles\nS3 image sync\ncategory system"]
     end
 
     subgraph QueryLayer ["internal/queries/"]
@@ -226,7 +227,8 @@ The `prosody-mycart-stack/` Docker Compose deployment provides a production-read
 |------------|--------|----------------|
 | `shurco/mycart` | `main` | • Product variants<br>• Product image ordering |
 | `nikescar/mycart` | `main_dure` | • sqlc query layer (default) with raw SQL opt-in<br>• sqlc-generated type-safe queries<br>• SEO (sitemap, robots.txt, llms.txt, ai.txt)<br>• JWT compliance hardening<br>• Enhanced i18n translations |
-| `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• S3-compatible image storage backend<br>• Prosody docker-compose integrations<br>• XMPP customer support system |
+| `dure-one/dure-mycart` | `main` | • Seller info admin/site pages and API<br>• Responder (workflows, messages) admin/site pages and API<br>• Product taxonomy/category system (Shopify taxonomy + custom)<br>• S3-compatible image storage backend<br>
+• Prosody docker-compose integrations<br>• XMPP customer support system |
 
 **sqlc import note:** Generated packages exist only in `dure-one/dure-mycart`. Import paths reference `github.com/dure-one/dure-mycart/internal/queries/sqlcgen/*` while `github.com/shurco/mycart` is imported as a dependency for base types. See commit `199b29c0`.
 

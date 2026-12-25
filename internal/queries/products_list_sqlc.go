@@ -5,6 +5,7 @@ package queries
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	pggen "github.com/dure-one/dure-mycart/internal/queries/sqlcgen/postgres"
@@ -13,7 +14,8 @@ import (
 
 // ListProducts retrieves a list of products from the database.
 // If cartID is provided, it will also include digital products that were purchased in that cart.
-func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID string, idList ...models.CartProduct) (*models.Products, error) {
+// categoryID, attrFilters, and customCatID are accepted for API compatibility but not applied in the sqlc path.
+func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, offset int, cartID, categoryID string, attrFilters [][2]string, customCatID string, idList ...models.CartProduct) (*models.Products, error) {
 	currency, err := NewBase(q.DB).GetSettingByKey(ctx, "currency")
 	if err != nil {
 		return nil, err
@@ -74,6 +76,79 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 	products.Total = int(total)
 
 	return products, nil
+}
+
+// ListProductCategoryIDs returns distinct category_ids of active products.
+func (q *ProductQueries) ListProductCategoryIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''`)
+	if err != nil {
+		return nil, fmt.Errorf("list product category ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan category id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// ListProductFilters returns filterable attributes (show_filter=true) with their available values across active products.
+func (q *ProductQueries) ListProductFilters(ctx context.Context) ([]models.ProductFilterDef, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT attribute FROM product WHERE active = TRUE AND attribute != '' AND attribute != '[]'`)
+	if err != nil {
+		return nil, fmt.Errorf("list product filters: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+
+	type handleEntry struct {
+		title  string
+		values map[string]struct{}
+	}
+	seen := map[string]*handleEntry{}
+	var order []string
+
+	for rows.Next() {
+		var raw string
+		if err := rows.Scan(&raw); err != nil {
+			return nil, fmt.Errorf("scan attribute: %w", err)
+		}
+		var attrs []models.ProductAttribute
+		if err := json.Unmarshal([]byte(raw), &attrs); err != nil {
+			continue
+		}
+		for _, a := range attrs {
+			if !a.ShowFilter || a.Handle == "" {
+				continue
+			}
+			if _, ok := seen[a.Handle]; !ok {
+				seen[a.Handle] = &handleEntry{title: a.Title, values: map[string]struct{}{}}
+				order = append(order, a.Handle)
+			}
+			if a.Value != "" {
+				seen[a.Handle].values[a.Value] = struct{}{}
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("list product filters rows: %w", err)
+	}
+
+	result := make([]models.ProductFilterDef, 0, len(order))
+	for _, h := range order {
+		e := seen[h]
+		vals := make([]string, 0, len(e.values))
+		for v := range e.values {
+			vals = append(vals, v)
+		}
+		result = append(result, models.ProductFilterDef{Handle: h, Title: e.title, Values: vals})
+	}
+	return result, nil
 }
 
 // productFromListRow maps one row of the product listing. An empty image or

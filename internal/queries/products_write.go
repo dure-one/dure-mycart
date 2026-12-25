@@ -24,8 +24,8 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 	query := fmt.Sprintf(`
 			INSERT INTO product (
 					id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-					quantity, sku, seo, active
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, active
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING %s
 	`, q.DB.Dialect().Epoch("created"))
 	stmt, err := q.DB.PrepareContext(ctx, query)
@@ -37,7 +37,8 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 	err = stmt.QueryRowContext(ctx,
 		product.ID, product.Name, product.Amount, product.Slug,
 		metadata, attributes, product.Brief, product.Description, product.Digital.Type,
-		product.Quantity, skuOrNull(product.SKU), seo, product.Active,
+		product.Quantity, skuOrNull(product.SKU), seo, product.CategoryID, product.CategoryPath,
+		product.CategorySystemID, product.CustomCategoryID, product.Active,
 	).Scan(&product.Created)
 	if err != nil {
 		return nil, err
@@ -95,9 +96,13 @@ func (q *ProductQueries) marshalProductJSON(product *models.Product) (metadata, 
 		return nil, nil, nil, fmt.Errorf("marshal metadata: %w", err)
 	}
 
-	attributes, err = json.Marshal(product.Attributes)
-	if err != nil {
-		return nil, nil, nil, fmt.Errorf("marshal attributes: %w", err)
+	if len(product.Attributes) == 0 {
+		attributes = []byte("[]")
+	} else {
+		attributes, err = json.Marshal(product.Attributes)
+		if err != nil {
+			return nil, nil, nil, fmt.Errorf("marshal attributes: %w", err)
+		}
 	}
 
 	seo, err = json.Marshal(product.Seo)
@@ -123,6 +128,10 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 			metadata = ?,
 			attribute = ?,
 			seo = ?,
+			category_id = ?,
+			category_path = ?,
+			category_system_id = ?,
+			custom_category_id = ?,
 			updated = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`)
@@ -143,6 +152,10 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 		metadata,
 		attributes,
 		seo,
+		product.CategoryID,
+		product.CategoryPath,
+		product.CategorySystemID,
+		product.CustomCategoryID,
 		product.ID,
 	)
 	if err != nil {

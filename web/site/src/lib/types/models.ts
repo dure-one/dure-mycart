@@ -1,3 +1,28 @@
+export interface ProductAttribute {
+  handle: string
+  title: string
+  value: string
+  show_filter: boolean
+}
+
+export interface SiteCategory {
+  id: string
+  name: string
+  system_id: string
+}
+
+export interface CategorySystemGroup {
+  id: string
+  name: string
+  categories: SiteCategory[]
+}
+
+export interface ProductFilterDef {
+  handle: string
+  title: string
+  values: string[]
+}
+
 export interface ProductOptionValue {
   id?: string
   option_id?: string
@@ -43,7 +68,9 @@ export interface Product {
   has_variants?: boolean
   quantity?: number
   images?: Array<{ id?: string; name: string; ext: string; url?: string }>
-  attributes?: string[]
+  attributes?: ProductAttribute[]
+  category_id?: string
+  category_path?: string
   options?: ProductOption[]
   variants?: ProductVariant[]
   digital?: Digital

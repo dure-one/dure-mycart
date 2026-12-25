@@ -75,8 +75,17 @@ func productFromDetailRow(r pggen.ProductDetailByIDRow, private bool) (*models.P
 			return nil, err
 		}
 	}
-	if err := json.Unmarshal([]byte(r.Attribute), &product.Attributes); err != nil {
-		return nil, err
+	if r.Attribute != "" && r.Attribute != "[]" && r.Attribute != "null" {
+		if err := json.Unmarshal([]byte(r.Attribute), &product.Attributes); err != nil {
+			// backward compat: old records stored bare handle strings
+			var handles []string
+			if err2 := json.Unmarshal([]byte(r.Attribute), &handles); err2 != nil {
+				return nil, err
+			}
+			for _, h := range handles {
+				product.Attributes = append(product.Attributes, models.ProductAttribute{Handle: h, Title: h})
+			}
+		}
 	}
 	if err := json.Unmarshal([]byte(r.Metadata), &product.Metadata); err != nil {
 		return nil, err
