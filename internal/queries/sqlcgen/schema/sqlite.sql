@@ -36,6 +36,19 @@ CREATE TABLE cart (
 	updated         TIMESTAMP
 , "payment_system" TEXT NOT NULL DEFAULT '');
 
+CREATE TABLE category (
+  id        TEXT    PRIMARY KEY NOT NULL,
+  system_id TEXT    NOT NULL REFERENCES category_system(id) ON DELETE CASCADE,
+  parent_id TEXT    REFERENCES category(id) ON DELETE CASCADE,
+  name      TEXT    NOT NULL
+);
+
+CREATE TABLE category_system (
+  id         TEXT    PRIMARY KEY NOT NULL,
+  name       TEXT    NOT NULL UNIQUE,
+  is_shopify BOOLEAN NOT NULL DEFAULT FALSE
+);
+
 CREATE TABLE crontab_job (
     id       TEXT PRIMARY KEY NOT NULL,
     job_type TEXT UNIQUE NOT NULL CHECK (job_type IN ('xmpp_check', 'cleanup_inactive')),
@@ -130,7 +143,7 @@ CREATE TABLE product (
 	deleted    BOOLEAN DEFAULT FALSE NOT NULL,
 	created    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	updated    TIMESTAMP
-, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE);
+, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE, category_id   TEXT NOT NULL DEFAULT '', category_path TEXT NOT NULL DEFAULT '', category_system_id TEXT REFERENCES category_system(id) ON DELETE SET NULL, custom_category_id  TEXT REFERENCES category(id) ON DELETE SET NULL);
 
 CREATE TABLE product_image (
 	id          TEXT PRIMARY KEY NOT NULL,
@@ -232,6 +245,8 @@ CREATE TABLE workflow (
 CREATE INDEX idx_cart_created ON cart (created);
 
 CREATE INDEX idx_cart_email ON cart (email);
+
+CREATE UNIQUE INDEX category_system_parent_name_ux ON category(system_id, COALESCE(parent_id, ''), name);
 
 CREATE INDEX idx_crontab_job_enabled ON crontab_job(enabled);
 

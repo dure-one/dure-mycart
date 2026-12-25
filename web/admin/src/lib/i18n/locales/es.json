@@ -146,8 +146,16 @@
     "openAPIInclude": "Rutas a incluir",
     "openAPIExclude": "Rutas a excluir",
     "viewSwaggerUI": "Ver Swagger UI",
-    "waf": "Cortafuegos (WAF)"
-  },
+    "waf": "Cortafuegos (WAF)",
+    "categories": "Categorías",
+    "catSystemsTitle": "Sistemas de categorías",
+    "catSystemAdd": "Agregar sistema",
+    "catSystemDelete": "Eliminar",
+    "catSystemNameLabel": "Nombre del sistema",
+    "catRootTitle": "Categorías raíz",
+    "catCategoryAdd": "Agregar categoría",
+    "catCategoryName": "Nombre de categoría",
+    "catSubTitle": "Subcategorías"  },
   "branding": {
     "title": "Marca",
     "logo": "Logotipo",
@@ -322,7 +330,16 @@
     "optionValueNumbered": "Valor {{value}} de la opción {{index}}",
     "selectDigitalType": "Seleccionar tipo de producto digital",
     "toggleActive": "Alternar estado activo",
-    "optionNameExists": "El nombre de opción «{{name}}» ya existe. Usa un nombre único."
+    "optionNameExists": "El nombre de opción «{{name}}» ya existe. Usa un nombre único.",
+    "categoryHeading": "Categoría",
+    "categoryLabel": "Shopify taxonomy category",
+    "categoryPlaceholder": "Search categories…",
+    "categoryNoResults": "No categories found",
+    "categoryLoadError": "Failed to load categories",
+    "categoryClear": "limpiar",
+    "categoryNoSubcategories": "Sin subcategorías",
+    "categorySystemShopify": "Categoría de taxonomía de Shopify",
+    "categorySelectPlaceholder": "Seleccionar una categoría..."
   },
   "carts": {
     "title": "Carritos",

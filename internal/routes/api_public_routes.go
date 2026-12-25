@@ -24,8 +24,12 @@ func ApiPublicRoutes(c *fiber.App) {
 	c.Post("/api/sellerinfo/verify", handlers.VerifyCaptcha)
 	c.Get("/api/sellerinfo", handlers.GetSellerInfo)
 
+	c.Get("/api/categories", handlers.ProductCategories)
+	c.Get("/api/category-systems", handlers.CustomCategoryGroups)
+
 	product := c.Group("/api/products")
 	product.Get("/", handlers.Products)
+	product.Get("/filters", handlers.ProductFilters)
 	// Addressed by slug: the storefront links to /products/<slug>, and the
 	// public query matches on it.
 	product.Get("/:product_slug", handlers.Product)
