@@ -100,5 +100,18 @@ func productFromDetailRow(r pggen.ProductDetailByIDRow, private bool) (*models.P
 		return nil, err
 	}
 
+	product.CategoryID = r.CategoryID
+	product.CategoryPath = r.CategoryPath
+	if r.CategorySystemID.Valid {
+		v := r.CategorySystemID.String
+		product.CategorySystemID = &v
+	}
+	if r.CustomCategoryID.Valid {
+		v := r.CustomCategoryID.String
+		product.CustomCategoryID = &v
+	}
+	product.CustomCategoryPath = r.CustomCategoryPath
+	product.CustomCategoryNamePath = r.CustomCategoryNamePath
+
 	return product, nil
 }

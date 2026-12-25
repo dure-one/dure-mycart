@@ -38,13 +38,13 @@ var ported = map[string]string{
 
 	"products.go":                "e6fd6b759aa534e82a7c609012309e678ec0325e",
 	"products_digital.go":        "85d0f20d04eb7c8822077c597c7934ee601b4d01",
-	"products_get.go":            "d5b21d69f735eff8a06eda07e4f48f76c34490c8",
+	"products_get.go":            "56cecd1a80e983ae5edee9226ee122ade11db635",
 	"products_get_variants.go":   "b008b86a60fffa595474c2503ddac8b747a5a6bc",
 	"products_images.go":         "3a6107fc0d2e66c5e95ebb961a5db0526f216a80",
-	"products_list.go":           "6b5b82e056ae9f356acf0161f17b3b3a1a3f6acc",
+	"products_list.go":           "8467cb4c250fcc43a4343d1d9f04e4846223ea15",
 	"products_variants_read.go":  "ff33eb4f0d54ed2a030bb5e8c5a96227fa2b88e0",
 	"products_variants_write.go": "4eb78fe1b98590114552df974ceb0ed16be1956a",
-	"products_write.go":          "ea918e4418d981c316e81f0ace0a29453c594ce7",
+	"products_write.go":          "6d0564c0f5e91fddcd5a7963f23375bb6a981fdd",
 	"product_image.go":           "a230ae02935eee307f672a24fe3cf54ebff9fbdf",
 }
 
