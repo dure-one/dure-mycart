@@ -143,7 +143,7 @@ CREATE TABLE product (
 	deleted    BOOLEAN DEFAULT FALSE NOT NULL,
 	created    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	updated    TIMESTAMP
-, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE, category_id   TEXT NOT NULL DEFAULT '', category_path TEXT NOT NULL DEFAULT '', category_system_id TEXT REFERENCES category_system(id) ON DELETE SET NULL, custom_category_id  TEXT REFERENCES category(id) ON DELETE SET NULL);
+, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE, category_id   TEXT NOT NULL DEFAULT '', category_path TEXT NOT NULL DEFAULT '', category_system_id TEXT REFERENCES category_system(id) ON DELETE SET NULL, custom_category_id  TEXT REFERENCES category(id) ON DELETE SET NULL, custom_category_path TEXT NOT NULL DEFAULT '', custom_category_name_path TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE product_image (
 	id          TEXT PRIMARY KEY NOT NULL,
