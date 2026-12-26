@@ -16,6 +16,7 @@
   import ProductDownloadNotice from '$lib/components/ProductDownloadNotice.svelte'
   import ProductCartButton from '$lib/components/ProductCartButton.svelte'
   import CartItemCard from '$lib/components/CartItemCard.svelte'
+  import ScheduleForm from '$lib/components/ScheduleForm.svelte'
   import { translate, locale } from '$lib/i18n'
   import { sanitizeHTML } from '$lib/utils/sanitize'
   import type { ProductVariant } from '$lib/types/models'
@@ -29,6 +30,7 @@
   let notFound = $state(false)
   let loading = $state(true)
   let selectedVariant = $state<ProductVariant | null>(null)
+  let scheduleData = $state<Record<string, unknown> | undefined>(undefined)
   let selectedQuantity = $state(1)
 
   const breadcrumbLinks = $derived.by(() => {
@@ -168,7 +170,7 @@
   function handleToggleCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
-    toggleCartItem(product, cart, selectedVariant, selectedQuantity)
+    toggleCartItem(product, cart, selectedVariant, selectedQuantity, scheduleData)
   }
 </script>
 
@@ -292,6 +294,14 @@
               </div>
             {:else}
               <ProductDownloadNotice {accountEnabled} />
+            {/if}
+
+            {#if product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)}
+              <ScheduleForm
+                config={product.schedule_config}
+                productSlug={product.slug}
+                onchange={(d) => { scheduleData = d }}
+              />
             {/if}
 
             <ProductCartButton {inCart} disabled={!canAddToCart} onToggle={handleToggleCart} />

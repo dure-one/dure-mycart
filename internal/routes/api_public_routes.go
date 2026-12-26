@@ -33,6 +33,7 @@ func ApiPublicRoutes(c *fiber.App) {
 	// Addressed by slug: the storefront links to /products/<slug>, and the
 	// public query matches on it.
 	product.Get("/:product_slug", handlers.Product)
+	product.Get("/:product_slug/slots", handlers.ProductSlots)
 
 	// Every route below is driven by the cabinet's session cookie, so it is the
 	// cross-site check that has to come first — the earlier it runs, the smaller

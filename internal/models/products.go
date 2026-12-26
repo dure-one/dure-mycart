@@ -50,6 +50,7 @@ type Product struct {
 	CustomCategoryID       *string `json:"custom_category_id,omitempty"`
 	CustomCategoryPath     string  `json:"custom_category_path,omitempty"`
 	CustomCategoryNamePath string  `json:"custom_category_name_path,omitempty"`
+	ScheduleConfig *ScheduleConfig `json:"schedule_config,omitempty"`
 	Digital      Digital          `json:"digital,omitempty"`
 	Active      bool             `json:"active"`
 	Seo         *Seo             `json:"seo,omitempty"`
@@ -70,6 +71,7 @@ func (v Product) Validate() error {
 		validation.Field(&v.Variants, validation.Length(0, 100)), // NEW - Max 100 variants
 		validation.Field(&v.Metadata),
 		validation.Field(&v.Attributes, validation.Length(0, 100)),
+		validation.Field(&v.ScheduleConfig),
 		validation.Field(&v.Digital),
 		validation.Field(&v.Seo),
 	)

@@ -1,7 +1,7 @@
 import { validators, validateFields } from '$lib/utils/validation'
 import { MIN_NAME_LENGTH, MIN_SLUG_LENGTH, ERROR_MESSAGES } from '$lib/constants/validation'
 import { CENTS_PER_UNIT, DEFAULT_AMOUNT } from '$lib/constants/pricing'
-import type { Product, ProductOption, ProductVariant, ProductAttribute } from '$lib/types/models'
+import type { Product, ProductOption, ProductVariant, ProductAttribute, ScheduleConfig } from '$lib/types/models'
 
 export interface ProductFormData {
   name: string
@@ -25,6 +25,7 @@ export interface ProductFormData {
   }
   options?: ProductOption[]
   variants?: ProductVariant[]
+  schedule_config?: ScheduleConfig | null
 }
 
 export function emptyProductForm(): ProductFormData {
@@ -48,7 +49,8 @@ export function emptyProductForm(): ProductFormData {
       type: ''
     },
     options: [],
-    variants: []
+    variants: [],
+    schedule_config: null
   }
 }
 
@@ -83,7 +85,8 @@ export function convertProductToFormData(product: Product): ProductFormData {
     ...categoryDefaults(product),
     digital: product.digital || { type: '' },
     options: product.options || [],
-    variants: product.variants || []
+    variants: product.variants || [],
+    schedule_config: product.schedule_config ?? null
   }
 }
 
@@ -117,7 +120,8 @@ export function prepareSubmitData(formData: ProductFormData): Partial<Product> {
     amount: amountInCents,
     quantity: Number(formData.quantity) || 0,
     options: formData.options ? JSON.parse(JSON.stringify(formData.options)) : [],
-    variants: formData.variants ? JSON.parse(JSON.stringify(formData.variants)) : []
+    variants: formData.variants ? JSON.parse(JSON.stringify(formData.variants)) : [],
+    schedule_config: formData.schedule_config ? JSON.parse(JSON.stringify(formData.schedule_config)) : null
   }
 }
 

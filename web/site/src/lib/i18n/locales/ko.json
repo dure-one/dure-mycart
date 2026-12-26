@@ -92,7 +92,12 @@
     "downloadDelivery": "발송되는 실물은 없습니다. 결제가 완료되면 다운로드 링크를 이메일로 보내드립니다.",
     "downloadInAccount": "계정에도 남아 있어 언제든 다시 내려받을 수 있습니다.",
     "variant": "옵션",
-    "variants": "옵션"
+    "variants": "옵션",
+    "scheduleTitle": "일정",
+    "scheduleDurationPlaceholder": "예: 2시간",
+    "slotSelect": "시간 슬롯 선택",
+    "slotNoAvailable": "예약 가능한 슬롯 없음",
+    "slotCapacity": "정원"
   },
   "account": {
     "signIn": "로그인",

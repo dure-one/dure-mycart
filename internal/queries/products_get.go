@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/pkg/errors"
@@ -77,6 +78,7 @@ func (q *ProductQueries) productDetailQuery(private bool) string {
 				product.custom_category_id,
 				product.custom_category_path,
 				product.custom_category_name_path,
+				product.schedule_config,
 				(SELECT %s FROM (SELECT * FROM product_image WHERE product_id = product.id ORDER BY position, id) pi) as images,
 				%s,
 				%s
@@ -103,6 +105,7 @@ type productDetailRaw struct {
 	images, metadata, attributes, digitalType, seo, sku sql.NullString
 	categoryID, categoryPath                            sql.NullString
 	categorySystemID, customCategoryID, customCategoryPath, customCategoryNamePath sql.NullString
+	scheduleConfig                                                                 sql.NullString
 	updated, quantity                                   sql.NullInt64
 	digitalFilled, hasVariants                          sql.NullBool
 }
@@ -130,6 +133,7 @@ func (r *productDetailRaw) scanArgs(product *models.Product, private bool) []any
 		&r.customCategoryID,
 		&r.customCategoryPath,
 		&r.customCategoryNamePath,
+		&r.scheduleConfig,
 		&r.images,
 		&product.Created,
 		&r.updated,
@@ -198,6 +202,15 @@ func (r *productDetailRaw) decode(product *models.Product, private bool) error {
 	}
 	product.CustomCategoryPath = r.customCategoryPath.String
 	product.CustomCategoryNamePath = r.customCategoryNamePath.String
+
+	if r.scheduleConfig.Valid && r.scheduleConfig.String != "" {
+		cfg := &models.ScheduleConfig{}
+		if err := json.Unmarshal([]byte(r.scheduleConfig.String), cfg); err != nil {
+			log.Printf("warn: decode schedule_config for product %s: %v", product.ID, err)
+		} else {
+			product.ScheduleConfig = cfg
+		}
+	}
 
 	return nil
 }

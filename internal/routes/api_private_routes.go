@@ -104,6 +104,10 @@ func ApiPrivateRoutes(c *fiber.App) {
 	product.Post("/:product_id<len(15)>/images/reorder", handlers.ReorderProductImages)
 	product.Post("/:product_id<len(15)>/images/:image_id<len(15)>/representative", handlers.SetProductRepresentativeImage)
 
+	product.Get("/:product_id<len(15)>/slots", handlers.ListProductSlots)
+	product.Post("/:product_id<len(15)>/slots", handlers.AddProductSlot)
+	product.Delete("/:product_id<len(15)>/slots/:slot_id<len(15)>", handlers.DeleteProductSlot)
+
 	// editor image upload — returns a URL for use in Tiptap content
 	c.Post("/api/_/image/upload", middleware.JWTProtected(), handlers.UploadEditorImage)
 

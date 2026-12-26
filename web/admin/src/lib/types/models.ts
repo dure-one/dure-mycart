@@ -45,6 +45,31 @@ export interface ProductVariant {
   }>
 }
 
+export interface ScheduleFieldDef {
+  key: string
+  label: string
+  type: 'text' | 'datetime' | 'duration' | 'number'
+  required: boolean
+  hide_from_customer?: boolean
+  role?: '' | 'product' | 'category'
+}
+
+export interface ProductSlot {
+  id?: string
+  product_id?: string
+  start_time: string
+  end_time: string
+  capacity: number
+  created?: number
+}
+
+export interface ScheduleConfig {
+  krp_type: string
+  mode: 'slot' | 'product'
+  required: boolean
+  fields: ScheduleFieldDef[]
+}
+
 export interface Product {
   id: string
   name: string
@@ -84,6 +109,7 @@ export interface Product {
     keywords?: string
     description?: string
   }
+  schedule_config?: ScheduleConfig | null
 }
 
 export interface Page {

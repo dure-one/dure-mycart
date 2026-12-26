@@ -2,6 +2,7 @@ package queries
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 )
@@ -45,7 +46,10 @@ func ValidateCartItems(
 
 	// Validate each cart item
 	for i, requested := range requestedProducts {
-		validationError, correctedItem := validateCartItem(i, requested, productMap)
+		validationError, correctedItem, itemErr := validateCartItem(ctx, db, i, requested, productMap)
+		if itemErr != nil {
+			return nil, itemErr
+		}
 
 		result.CorrectedItems[i] = correctedItem
 
@@ -60,15 +64,18 @@ func ValidateCartItems(
 
 // validateCartItem validates a single cart item against current product data
 func validateCartItem(
+	ctx context.Context,
+	db *Base,
 	index int,
 	requested models.CartProduct,
 	productMap map[string]*models.Product,
-) (*models.CartValidationError, models.CorrectedCartItem) {
+) (*models.CartValidationError, models.CorrectedCartItem, error) {
 	product, exists := productMap[requested.ProductID]
 
 	// Check if product exists
 	if !exists {
-		return refuseCartItem(index, requested, requested.VariantID, "product_not_found", 0, 0)
+		verr, item := refuseCartItem(index, requested, requested.VariantID, "product_not_found", 0, 0)
+		return verr, item, nil
 	}
 
 	// A line quantity is the number of copies ordered, and only a positive
@@ -77,27 +84,110 @@ func validateCartItem(
 	// cart cancel a paid item against itself and check out at a total of zero,
 	// which the dummy provider then settles without a real payment.
 	if requested.Quantity < 1 {
-		return refuseCartItem(index, requested, requested.VariantID, "invalid_quantity", 0, 0)
+		verr, item := refuseCartItem(index, requested, requested.VariantID, "invalid_quantity", 0, 0)
+		return verr, item, nil
 	}
 
 	// Handle variant validation
 	// For variant products, the variant's active status is checked, not the parent's
 	if requested.VariantID != nil && *requested.VariantID != "" {
-		return validateVariantItem(index, requested, product)
+		verr, item := validateVariantItem(index, requested, product)
+		return verr, item, nil
 	}
 
 	// Check if product requires a variant but none was provided
 	if product.HasVariants {
-		return refuseCartItem(index, requested, nil, "variant_required", requested.UnitPrice, product.Amount)
+		verr, item := refuseCartItem(index, requested, nil, "variant_required", requested.UnitPrice, product.Amount)
+		return verr, item, nil
 	}
 
 	// Check if non-variant product is active
 	if !product.Active {
-		return refuseCartItem(index, requested, requested.VariantID, "product_inactive", product.Amount, product.Amount)
+		verr, item := refuseCartItem(index, requested, requested.VariantID, "product_inactive", product.Amount, product.Amount)
+		return verr, item, nil
+	}
+
+	// Validate schedule_data when product requires it
+	schedErr, err := validateScheduleData(ctx, db, index, requested, product.ScheduleConfig)
+	if err != nil {
+		return nil, models.CorrectedCartItem{}, fmt.Errorf("validate schedule data: %w", err)
+	}
+	if schedErr != nil {
+		return schedErr, models.CorrectedCartItem{
+			ProductID: requested.ProductID,
+			VariantID: requested.VariantID,
+			Available: false,
+		}, nil
 	}
 
 	// Validate non-variant product
-	return validateNonVariantItem(index, requested, product)
+	verr, item := validateNonVariantItem(index, requested, product)
+	return verr, item, nil
+}
+
+// validateScheduleData checks that required schedule fields are present in the cart item.
+func validateScheduleData(ctx context.Context, db *Base, index int, requested models.CartProduct, cfg *models.ScheduleConfig) (*models.CartValidationError, error) {
+	if cfg == nil || !cfg.Required {
+		return nil, nil
+	}
+
+	if cfg.Mode == "slot" {
+		slotID := ""
+		if requested.ScheduleData != nil {
+			if v, ok := requested.ScheduleData["slot_id"]; ok && v != nil {
+				slotID = fmt.Sprintf("%v", v)
+			}
+		}
+		if slotID == "" {
+			return &models.CartValidationError{
+				ItemIndex: index,
+				ProductID: requested.ProductID,
+				VariantID: requested.VariantID,
+				ErrorType: "slot_id_required",
+			}, nil
+		}
+		exists, err := db.SlotExists(ctx, requested.ProductID, slotID)
+		if err != nil {
+			return nil, fmt.Errorf("slot exists check: %w", err)
+		}
+		if !exists {
+			return &models.CartValidationError{
+				ItemIndex: index,
+				ProductID: requested.ProductID,
+				VariantID: requested.VariantID,
+				ErrorType: "slot_not_found",
+			}, nil
+		}
+		return nil, nil
+	}
+
+	if requested.ScheduleData == nil {
+		return &models.CartValidationError{
+			ItemIndex: index,
+			ProductID: requested.ProductID,
+			VariantID: requested.VariantID,
+			ErrorType: "schedule_required",
+		}, nil
+	}
+	for _, f := range cfg.Fields {
+		if f.HideFromCustomer {
+			continue
+		}
+		if !f.Required {
+			continue
+		}
+		v, ok := requested.ScheduleData[f.Key]
+		if !ok || v == nil || v == "" {
+			return &models.CartValidationError{
+				ItemIndex:  index,
+				ProductID:  requested.ProductID,
+				VariantID:  requested.VariantID,
+				ErrorType:  "schedule_field_required",
+				ErrorField: f.Key,
+			}, nil
+		}
+	}
+	return nil, nil
 }
 
 // chargesStock reports whether a product can run out.

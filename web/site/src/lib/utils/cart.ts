@@ -16,7 +16,8 @@ export function toggleCartItem(
   product: Product,
   cartItems: CartItem[],
   selectedVariant?: ProductVariant | null,
-  quantity: number = 1
+  quantity: number = 1,
+  scheduleData?: Record<string, unknown>
 ): void {
   // For products with variants, check if this specific variant is in cart
   const inCart = selectedVariant
@@ -54,7 +55,8 @@ export function toggleCartItem(
       image,
       variant_id: selectedVariant?.id,
       variant_name: variantName,
-      digital: product.digital
+      digital: product.digital,
+      schedule_data: scheduleData
     }
 
     cartStore.add(cartItem)
