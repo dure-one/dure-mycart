@@ -107,3 +107,64 @@ func (q *ProductQueries) SlotExists(ctx context.Context, productID, slotID strin
 	}
 	return count > 0, nil
 }
+
+// SlotOverlapExists returns true if any existing slot for the product overlaps the given time window.
+// Overlap condition: existing.start_time < newEnd AND existing.end_time > newStart.
+// ISO 8601 strings ("2027-11-15T09:30") sort correctly as strings, so string comparison is valid.
+func (q *ProductQueries) SlotOverlapExists(ctx context.Context, productID, startTime, endTime string) (bool, error) {
+	var count int
+	err := q.DB.QueryRowContext(ctx,
+		`SELECT COUNT(1) FROM product_slot WHERE product_id = ? AND start_time < ? AND end_time > ?`,
+		productID, endTime, startTime,
+	).Scan(&count)
+	if err != nil {
+		return false, fmt.Errorf("slot overlap check: %w", err)
+	}
+	return count > 0, nil
+}
+
+// SlotByID returns a slot by its ID scoped to productID.
+func (q *ProductQueries) SlotByID(ctx context.Context, productID, slotID string) (*models.ProductSlot, error) {
+	query := fmt.Sprintf(`
+		SELECT id, product_id, start_time, end_time, capacity, %s
+		FROM product_slot WHERE id = ? AND product_id = ?
+	`, q.DB.Dialect().Epoch("created"))
+	var s models.ProductSlot
+	var startTime, endTime sql.NullString
+	var created sql.NullInt64
+	err := q.DB.QueryRowContext(ctx, query, slotID, productID).
+		Scan(&s.ID, &s.ProductID, &startTime, &endTime, &s.Capacity, &created)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, errors.ErrNotFound
+		}
+		return nil, fmt.Errorf("slot by id: %w", err)
+	}
+	s.StartTime = startTime.String
+	s.EndTime = endTime.String
+	s.Created = created.Int64
+	return &s, nil
+}
+
+// SlotBookingCount returns the number of active carts (not canceled/failed) that have
+// booked the given slot_id for the given product.
+func (q *ProductQueries) SlotBookingCount(ctx context.Context, productID, slotID string) (int, error) {
+	d := q.DB.Dialect()
+	query := fmt.Sprintf(`
+		SELECT COUNT(DISTINCT c.id)
+		FROM cart AS c, %s AS item
+		WHERE %s = ?
+		  AND %s = ?
+		  AND c.payment_status NOT IN ('canceled', 'failed')
+	`,
+		d.JSONArrayElements("c.cart"),
+		d.JSONItemAttr("item", "id"),
+		d.JSONItemAttr("item", "schedule_data.slot_id"),
+	)
+	var count int
+	err := q.DB.QueryRowContext(ctx, query, productID, slotID).Scan(&count)
+	if err != nil {
+		return 0, fmt.Errorf("slot booking count: %w", err)
+	}
+	return count, nil
+}

@@ -383,6 +383,7 @@
     "scheduleEnable": "Enable schedule",
     "scheduleType": "Schedule Type",
     "scheduleRequired": "Required",
+    "scheduleSlotMode": "Use slot mode",
     "scheduleAddField": "Add field",
     "scheduleFieldKey": "Key",
     "scheduleFieldLabel": "Label",

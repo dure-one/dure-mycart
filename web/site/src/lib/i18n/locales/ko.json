@@ -96,6 +96,7 @@
     "scheduleTitle": "일정",
     "scheduleDurationPlaceholder": "예: 2시간",
     "slotSelect": "시간 슬롯 선택",
+    "slotLoading": "예약 가능한 슬롯을 불러오는 중...",
     "slotNoAvailable": "예약 가능한 슬롯 없음",
     "slotCapacity": "정원"
   },

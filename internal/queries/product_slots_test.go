@@ -1,12 +1,14 @@
 package queries
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/dure-one/dure-mycart/internal/models"
+	"github.com/dure-one/dure-mycart/pkg/security"
 )
 
 func TestListSlots_Empty(t *testing.T) {
@@ -187,4 +189,161 @@ func TestSlotExists(t *testing.T) {
 	exists, err = db.SlotExists(ctx, p.ID, "")
 	require.NoError(t, err)
 	assert.False(t, exists)
+}
+
+func TestSlotOverlapExists_NoOverlap(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	_, err = db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-01-01T10:00", EndTime: "2028-01-01T12:00", Capacity: 1,
+	})
+	require.NoError(t, err)
+
+	// Different day — no overlap
+	ov, err := db.SlotOverlapExists(ctx, p.ID, "2028-01-02T10:00", "2028-01-02T12:00")
+	require.NoError(t, err)
+	assert.False(t, ov)
+}
+
+func TestSlotOverlapExists_ExactDuplicate(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	_, err = db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-02-01T10:00", EndTime: "2028-02-01T12:00", Capacity: 1,
+	})
+	require.NoError(t, err)
+
+	ov, err := db.SlotOverlapExists(ctx, p.ID, "2028-02-01T10:00", "2028-02-01T12:00")
+	require.NoError(t, err)
+	assert.True(t, ov)
+}
+
+func TestSlotOverlapExists_PartialOverlap(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	_, err = db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-03-01T10:00", EndTime: "2028-03-01T12:00", Capacity: 1,
+	})
+	require.NoError(t, err)
+
+	// B starts inside A's window
+	ov, err := db.SlotOverlapExists(ctx, p.ID, "2028-03-01T11:00", "2028-03-01T13:00")
+	require.NoError(t, err)
+	assert.True(t, ov)
+}
+
+func TestSlotOverlapExists_Adjacent(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	_, err = db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-04-01T10:00", EndTime: "2028-04-01T12:00", Capacity: 1,
+	})
+	require.NoError(t, err)
+
+	// B starts exactly when A ends — adjacent, NOT an overlap (strict >)
+	ov, err := db.SlotOverlapExists(ctx, p.ID, "2028-04-01T12:00", "2028-04-01T14:00")
+	require.NoError(t, err)
+	assert.False(t, ov)
+}
+
+func TestSlotOverlapExists_DifferentProduct(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p1, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	inp2 := validProductInput()
+	inp2.Slug = "product-b"
+	p2, err := db.AddProduct(ctx, inp2)
+	require.NoError(t, err)
+
+	_, err = db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p1.ID, StartTime: "2028-05-01T10:00", EndTime: "2028-05-01T12:00", Capacity: 1,
+	})
+	require.NoError(t, err)
+
+	// Same time window but different product — not an overlap
+	ov, err := db.SlotOverlapExists(ctx, p2.ID, "2028-05-01T10:00", "2028-05-01T12:00")
+	require.NoError(t, err)
+	assert.False(t, ov)
+}
+
+func TestSlotByID(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	created, err := db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-06-01T09:00", EndTime: "2028-06-01T11:00", Capacity: 7,
+	})
+	require.NoError(t, err)
+
+	got, err := db.SlotByID(ctx, p.ID, created.ID)
+	require.NoError(t, err)
+	assert.Equal(t, created.ID, got.ID)
+	assert.Equal(t, "2028-06-01T09:00", got.StartTime)
+	assert.Equal(t, "2028-06-01T11:00", got.EndTime)
+	assert.Equal(t, 7, got.Capacity)
+}
+
+func TestSlotBookingCount_Zero(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	slot, err := db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-07-01T10:00", EndTime: "2028-07-01T12:00", Capacity: 3,
+	})
+	require.NoError(t, err)
+
+	count, err := db.SlotBookingCount(ctx, p.ID, slot.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count)
+}
+
+func TestSlotBookingCount_Active(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	slot, err := db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-08-01T10:00", EndTime: "2028-08-01T12:00", Capacity: 3,
+	})
+	require.NoError(t, err)
+
+	// Insert a cart row with this slot_id as an active booking
+	cartID := security.RandomString()
+	cartJSON := fmt.Sprintf(`[{"id":%q,"schedule_data":{"slot_id":%q}}]`, p.ID, slot.ID)
+	_, err = db.ProductQueries.DB.ExecContext(ctx,
+		`INSERT INTO cart (id, email, cart, amount_total, currency, payment_id, payment_status, payment_system)
+		 VALUES (?, ?, ?, 0, 'KRW', '', 'new', 'dummy')`,
+		cartID, "test@example.com", cartJSON,
+	)
+	require.NoError(t, err)
+
+	count, err := db.SlotBookingCount(ctx, p.ID, slot.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+}
+
+func TestSlotBookingCount_CanceledNotCounted(t *testing.T) {
+	db, ctx := bootstrap(t)
+	p, err := db.AddProduct(ctx, validProductInput())
+	require.NoError(t, err)
+	slot, err := db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: p.ID, StartTime: "2028-09-01T10:00", EndTime: "2028-09-01T12:00", Capacity: 3,
+	})
+	require.NoError(t, err)
+
+	cartID := security.RandomString()
+	cartJSON := fmt.Sprintf(`[{"id":%q,"schedule_data":{"slot_id":%q}}]`, p.ID, slot.ID)
+	_, err = db.ProductQueries.DB.ExecContext(ctx,
+		`INSERT INTO cart (id, email, cart, amount_total, currency, payment_id, payment_status, payment_system)
+		 VALUES (?, ?, ?, 0, 'KRW', '', 'canceled', 'dummy')`,
+		cartID, "test@example.com", cartJSON,
+	)
+	require.NoError(t, err)
+
+	count, err := db.SlotBookingCount(ctx, p.ID, slot.ID)
+	require.NoError(t, err)
+	assert.Equal(t, 0, count, "canceled cart must not count toward capacity")
 }

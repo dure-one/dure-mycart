@@ -158,6 +158,22 @@ func validateScheduleData(ctx context.Context, db *Base, index int, requested mo
 				ErrorType: "slot_not_found",
 			}, nil
 		}
+		slot, err := db.SlotByID(ctx, requested.ProductID, slotID)
+		if err != nil {
+			return nil, fmt.Errorf("slot capacity check: %w", err)
+		}
+		booked, err := db.SlotBookingCount(ctx, requested.ProductID, slotID)
+		if err != nil {
+			return nil, fmt.Errorf("slot booking count: %w", err)
+		}
+		if booked >= slot.Capacity {
+			return &models.CartValidationError{
+				ItemIndex: index,
+				ProductID: requested.ProductID,
+				VariantID: requested.VariantID,
+				ErrorType: "slot_full",
+			}, nil
+		}
 		return nil, nil
 	}
 

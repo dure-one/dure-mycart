@@ -78,6 +78,15 @@ func AddProductSlot(c fiber.Ctx) error {
 	}
 	slot.ProductID = productID
 
+	overlap, err := db.SlotOverlapExists(c.Context(), productID, slot.StartTime, slot.EndTime)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if overlap {
+		return webutil.StatusBadRequest(c, "slot overlaps with an existing slot")
+	}
+
 	created, err := db.AddSlot(c.Context(), slot)
 	if err != nil {
 		log.ErrorStack(err)

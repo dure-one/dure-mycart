@@ -382,6 +382,7 @@
     "scheduleEnable": "일정 활성화",
     "scheduleType": "일정 유형",
     "scheduleRequired": "필수",
+    "scheduleSlotMode": "슬롯 모드 사용",
     "scheduleAddField": "항목 추가",
     "scheduleFieldKey": "키",
     "scheduleFieldLabel": "레이블",

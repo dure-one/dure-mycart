@@ -16,6 +16,7 @@
   let data = $state<Record<string, unknown>>({})
   let availableSlots = $state<ProductSlot[]>([])
   let selectedSlotId = $state('')
+  let slotsLoading = $state(false)
 
   // Visible (customer-facing) fields only
   const visibleFields = $derived((config.fields ?? []).filter((f) => !f.hide_from_customer))
@@ -23,10 +24,14 @@
   // Fetch slots when mode is slot and we have a slug
   $effect(() => {
     if (config.mode === 'slot' && productSlug) {
+      slotsLoading = true
       apiGet<{ slots: ProductSlot[] }>(`/api/products/${productSlug}/slots`).then((res) => {
         if (res.success && res.result?.slots) {
           availableSlots = res.result.slots
         }
+        slotsLoading = false
+      }).catch(() => {
+        slotsLoading = false
       })
     }
   })
@@ -58,7 +63,9 @@
   <p class="mb-3 font-semibold text-sm">{t('product.scheduleTitle')}</p>
 
   {#if config.mode === 'slot'}
-    {#if availableSlots.length === 0}
+    {#if slotsLoading}
+      <p class="text-sm text-gray-500">{t('product.slotLoading')}</p>
+    {:else if availableSlots.length === 0}
       <p class="text-sm text-gray-500">{t('product.slotNoAvailable')}</p>
     {:else}
       <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400" for="slot-select">

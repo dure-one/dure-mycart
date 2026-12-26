@@ -93,10 +93,11 @@
   let cfg = $state<ScheduleConfig>(
     value ?? { krp_type: '', mode: 'product', required: false, fields: [] }
   )
+  let useSlots = $state(cfg.mode === 'slot')
 
   // Emit whenever config state changes
   $effect(() => {
-    const _track = cfg.krp_type + String(cfg.required) + JSON.stringify(cfg.fields)
+    const _track = cfg.krp_type + cfg.mode + String(cfg.required) + JSON.stringify(cfg.fields)
     void _track
     if (enabled) onchange(JSON.parse(JSON.stringify(cfg)))
   })
@@ -104,6 +105,11 @@
   function toggleEnabled() {
     enabled = !enabled
     if (!enabled) onchange(null)
+  }
+
+  function toggleSlotMode() {
+    useSlots = !useSlots
+    cfg.mode = useSlots ? 'slot' : 'product'
   }
 
   function handleTypeChange(newType: string) {
@@ -147,8 +153,13 @@
         <input type="checkbox" bind:checked={cfg.required} />
         {t('products.scheduleRequired')}
       </label>
+      <label class="flex items-center gap-2 text-sm mb-2 cursor-pointer">
+        <input type="checkbox" checked={useSlots} onchange={toggleSlotMode} />
+        {t('products.scheduleSlotMode')}
+      </label>
     </div>
 
+    {#if !useSlots}
     {#each cfg.fields as field, i (field)}
       <RemovableRow onremove={() => removeField(i)}>
         <div class="flex gap-2 flex-wrap grow">
@@ -190,5 +201,6 @@
         {t('products.scheduleAddField')}
       </button>
     </div>
+    {/if}
   </div>
 {/if}

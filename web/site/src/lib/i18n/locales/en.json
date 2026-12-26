@@ -96,6 +96,7 @@
     "scheduleTitle": "Schedule",
     "scheduleDurationPlaceholder": "e.g. 2 hours",
     "slotSelect": "Select a time slot",
+    "slotLoading": "Loading available slots...",
     "slotNoAvailable": "No available slots",
     "slotCapacity": "capacity"
   },

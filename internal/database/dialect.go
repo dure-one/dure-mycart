@@ -53,6 +53,12 @@ type Dialect interface {
 	// JSON array column col contains an element whose "handle" field equals the
 	// first ? parameter and whose "value" field equals the second ? parameter.
 	JSONArrayAttrFilter(col string) string
+	// JSONArrayElements returns a FROM clause fragment for iterating over a JSON array column.
+	// Use as: FROM table AS t, {Dialect.JSONArrayElements("t.col")} AS item
+	JSONArrayElements(col string) string
+	// JSONItemAttr extracts a string attribute from a JSON array iterator element.
+	// alias is the iterator alias; path supports one level of nesting ("parent.child" or "field").
+	JSONItemAttr(alias, path string) string
 }
 
 // SQLite returns the dialect used for the embedded default database.
