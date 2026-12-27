@@ -3,7 +3,23 @@
  */
 
 import { cartStore } from '$lib/stores/cart'
-import type { Product, CartItem, ProductVariant } from '$lib/types/models'
+import type { Product, CartItem, ProductVariant, ScheduleConfig } from '$lib/types/models'
+
+export function computeScheduleExtraAmount(scheduleData?: Record<string, unknown>, scheduleConfig?: ScheduleConfig | null): number {
+  if (!scheduleData || !scheduleConfig?.fields) return 0
+  let extra = 0
+  for (const field of scheduleConfig.fields) {
+    if (field.role === 'smallorder' || field.role === 'category') {
+      const val = scheduleData[field.key]
+      if (Array.isArray(val)) {
+        for (const it of val as any[]) {
+          extra += (it.unit_price ?? 0) * (it.quantity ?? 0)
+        }
+      }
+    }
+  }
+  return extra
+}
 
 /**
  * Toggles product in cart (adds or removes)
@@ -46,6 +62,7 @@ export function toggleCartItem(
           .join(', ')
       : undefined
 
+    const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config)
     const cartItem: CartItem = {
       id: product.id,
       name: product.name,
@@ -56,7 +73,9 @@ export function toggleCartItem(
       variant_id: selectedVariant?.id,
       variant_name: variantName,
       digital: product.digital,
-      schedule_data: scheduleData
+      schedule_data: scheduleData,
+      schedule_config: product.schedule_config,
+      schedule_extra_amount: scheduleExtra || undefined,
     }
 
     cartStore.add(cartItem)

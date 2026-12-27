@@ -74,12 +74,28 @@
         {item.variant_name}
       </p>
     {/if}
+    {#if item.schedule_data && Object.keys(item.schedule_data).length > 0}
+      <dl class="mb-2 space-y-0.5 text-xs text-gray-600 border-l-4 border-black pl-2">
+        {#each item.schedule_config?.fields?.filter((f) => !f.hide_from_customer && f.role !== 'product' && item.schedule_data![f.key]) ?? [] as field (field.key)}
+          {@const val = item.schedule_data![field.key]}
+          <div class="flex gap-1">
+            <dt class="font-black shrink-0">{field.label}:</dt>
+            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+          </div>
+        {/each}
+      </dl>
+    {/if}
     <div class="flex items-baseline gap-2">
       <span class="text-xl font-black {item.amount === 0 ? 'text-green-500' : 'text-black'}" class:price-changed={highlighted}>
         {item.amount === 0
           ? t('product.free')
           : formatCurrencyWithTruncation(item.amount, currency, 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)}
       </span>
+      {#if item.schedule_extra_amount && item.schedule_extra_amount > 0}
+        <span class="text-sm font-black text-gray-600">
+          +{formatCurrencyWithTruncation(item.schedule_extra_amount, currency, 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)}
+        </span>
+      {/if}
     </div>
   </div>
 

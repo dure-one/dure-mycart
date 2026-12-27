@@ -51,7 +51,17 @@ export interface ScheduleFieldDef {
   type: 'text' | 'datetime' | 'duration' | 'number'
   required: boolean
   hide_from_customer?: boolean
-  role?: '' | 'product' | 'category'
+  role?: '' | 'product' | 'category' | 'smallorder' | 'address'
+  default_value?: string
+  source_category_id?: string
+}
+
+export interface FlatCategory {
+  id: string
+  system_id: string
+  parent_id?: string
+  name: string
+  depth: number
 }
 
 export interface ProductSlot {
@@ -200,6 +210,8 @@ export interface CartItem {
   variant_sku?: string
   variant_options?: Record<string, string>
   variant_price_surcharge?: number
+  schedule_data?: Record<string, unknown>
+  schedule_config?: ScheduleConfig | null
   image?: {
     id: string
     name: string

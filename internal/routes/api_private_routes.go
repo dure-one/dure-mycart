@@ -151,6 +151,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	catSys.Post("/", handlers.AddCategorySystem)
 	catSys.Delete("/:system_id<len(15)>", handlers.DeleteCategorySystem)
 	catSys.Get("/:system_id<len(15)>/categories", handlers.ListCategories)
+	catSys.Get("/:system_id<len(15)>/categories/flat", handlers.ListAllCategoriesFlat)
 	catSys.Post("/:system_id<len(15)>/categories", handlers.AddCategory)
 
 	cat := c.Group("/api/_/categories", middleware.JWTProtected())

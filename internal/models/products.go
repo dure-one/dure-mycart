@@ -104,10 +104,10 @@ const (
 
 // Digital is ...
 type Digital struct {
-	Type   string `json:"type"`
-	Filled bool   `json:"filled,omitempty"`
-	Files  []File `json:"files,omitempty"`
-	Data   []Data `json:"data,omitempty"`
+	Type        string `json:"type"`
+	Filled      bool   `json:"filled,omitempty"`
+	Files       []File `json:"files,omitempty"`
+	Data        []Data `json:"data,omitempty"`
 }
 
 // Validate is ...

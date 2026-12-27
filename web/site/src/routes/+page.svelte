@@ -45,6 +45,22 @@
     en: '', zh: '.zh-CN', ko: '.ko', fr: '.fr', es: '.es', de: '.de', it: '.it', be: '.ru',
   }
 
+  // Categories hidden from the shop menu regardless of product availability
+  const HIDDEN_CATEGORY_PREFIXES = [
+    '식품/음료/담배 > 대마 제품',
+    '식품/음료/담배 > 담배 제품',
+    '성인용 제품',
+    'Food, Beverages & Tobacco > Cannabis Products',
+    'Food, Beverages & Tobacco > Tobacco Products',
+    'Adult',
+  ]
+
+  function isCategoryHidden(fullyQualifiedType: string): boolean {
+    return HIDDEN_CATEGORY_PREFIXES.some(
+      (p) => fullyQualifiedType === p || fullyQualifiedType.startsWith(p + ' > ')
+    )
+  }
+
   // Precomputed set of category paths (and all their ancestors) that have products.
   const validCategoryPaths = $derived.by(() => {
     if (!availableIds.size || !index.length) return new Set<string>()
@@ -71,10 +87,11 @@
             )
         )
       : index.filter((item: any) => item.category.depth === 0)
-    if (!availableIdsLoaded) return candidates  // show all until API responds
+    if (!availableIdsLoaded) return candidates.filter((item: any) => !isCategoryHidden(item.category.fully_qualified_type))
     if (!validCategoryPaths.size) return []  // loaded but no products with categories
     return candidates.filter((item: any) =>
-      validCategoryPaths.has(item.category.fully_qualified_type)
+      validCategoryPaths.has(item.category.fully_qualified_type) &&
+      !isCategoryHidden(item.category.fully_qualified_type)
     )
   })
 

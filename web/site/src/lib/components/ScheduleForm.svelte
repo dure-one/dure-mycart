@@ -1,51 +1,60 @@
 <script lang="ts">
-  import type { ScheduleConfig, ProductSlot } from '$lib/types/models'
-  import { apiGet } from '$lib/utils/api'
+  import { untrack } from 'svelte'
+  import type { ScheduleConfig } from '$lib/types/models'
+  import PostcodeInput from './PostcodeInput.svelte'
+  import SmallorderDialog from './SmallorderDialog.svelte'
+  import type { SmallorderItem } from './SmallorderDialog.svelte'
   import { translate } from '$lib/i18n'
 
   let t = $derived($translate)
 
+  const KRP_TYPE_LABELS: Record<string, string> = {
+    KRP_COURIER: '늘찬배달업',
+    KRP_DEVELOP: '소프트웨어개발',
+    KRP_FOOD: '요식업',
+    KRP_FREIGHT: '화물업',
+    KRP_LODGING: '숙박업',
+    KRP_MOVING: '이사업',
+    KRP_TAXI: '택시업',
+  }
+
   interface Props {
     config: ScheduleConfig
     productSlug?: string
+    productLabel?: string
     onchange: (data: Record<string, unknown>) => void
   }
 
-  let { config, productSlug, onchange }: Props = $props()
+  let { config, productLabel, onchange }: Props = $props()
 
   let data = $state<Record<string, unknown>>({})
-  let availableSlots = $state<ProductSlot[]>([])
-  let selectedSlotId = $state('')
-  let slotsLoading = $state(false)
+  let openSmallorderField = $state('')
 
   // Visible (customer-facing) fields only
   const visibleFields = $derived((config.fields ?? []).filter((f) => !f.hide_from_customer))
 
-  // Fetch slots when mode is slot and we have a slug
+  // Seed field defaults using default_value from config
   $effect(() => {
-    if (config.mode === 'slot' && productSlug) {
-      slotsLoading = true
-      apiGet<{ slots: ProductSlot[] }>(`/api/products/${productSlug}/slots`).then((res) => {
-        if (res.success && res.result?.slots) {
-          availableSlots = res.result.slots
-        }
-        slotsLoading = false
-      }).catch(() => {
-        slotsLoading = false
-      })
-    }
-  })
-
-  // Seed field defaults for field-based mode
-  $effect(() => {
-    if (config.mode === 'slot') return
     const seed: Record<string, unknown> = {}
     for (const f of visibleFields) {
-      if (!(f.key in data)) seed[f.key] = ''
+      if (!(f.key in data)) seed[f.key] = f.default_value ?? ''
     }
     if (Object.keys(seed).length > 0) {
       data = { ...data, ...seed }
     }
+  })
+
+  // Auto-fill product-role fields from product name + variant selection
+  $effect(() => {
+    if (!productLabel) return
+    const productFields = (config.fields ?? []).filter((f) => f.role === 'product')
+    if (!productFields.length) return
+    const updates: Record<string, unknown> = {}
+    for (const f of productFields) updates[f.key] = productLabel
+    untrack(() => {
+      data = { ...data, ...updates }
+      onchange(data)
+    })
   })
 
   function update(key: string, value: unknown) {
@@ -53,81 +62,90 @@
     onchange(data)
   }
 
-  function handleSlotChange(slotId: string) {
-    selectedSlotId = slotId
-    onchange({ slot_id: slotId })
+  function handleSmallorderConfirm(key: string, items: SmallorderItem[]) {
+    update(key, items)
+    openSmallorderField = ''
   }
 </script>
 
-<div class="mt-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-  <p class="mb-3 font-semibold text-sm">{t('product.scheduleTitle')}</p>
+<div class="mt-4 border-4 border-black p-4">
+  <p class="mb-3 text-sm font-black uppercase tracking-wider">
+    {#if config.krp_type && KRP_TYPE_LABELS[config.krp_type]}{KRP_TYPE_LABELS[config.krp_type]} · {/if}{t('product.scheduleTitle')}
+  </p>
 
-  {#if config.mode === 'slot'}
-    {#if slotsLoading}
-      <p class="text-sm text-gray-500">{t('product.slotLoading')}</p>
-    {:else if availableSlots.length === 0}
-      <p class="text-sm text-gray-500">{t('product.slotNoAvailable')}</p>
-    {:else}
-      <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400" for="slot-select">
-        {t('product.slotSelect')}
+  {#each visibleFields as field (field.key)}
+    <div class="mb-3">
+      <label class="mb-1 block text-sm font-black uppercase tracking-wider" for="sf-{field.key}">
+        {field.label}{#if field.required && field.role !== 'product'}<span class="ml-1 text-red-500">*</span>{/if}
       </label>
-      <select
-        id="slot-select"
-        class="w-full rounded border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
-        value={selectedSlotId}
-        onchange={(e) => handleSlotChange((e.target as HTMLSelectElement).value)}
-      >
-        <option value="">— {t('product.slotSelect')} —</option>
-        {#each availableSlots as slot (slot.id)}
-          <option value={slot.id}>{slot.start_time} – {slot.end_time} ({t('product.slotCapacity')}: {slot.capacity})</option>
-        {/each}
-      </select>
-    {/if}
-  {:else}
-    {#each visibleFields as field (field.key)}
-      <div class="mb-3">
-        <label class="mb-1 block text-sm text-gray-600 dark:text-gray-400" for="sf-{field.key}">
-          {field.label}{#if field.required && field.role !== 'product'}<span class="ml-1 text-red-500">*</span>{/if}
-        </label>
-        {#if field.role === 'product'}
-          <!-- Pre-filled from product; readonly info display -->
-          <input
-            id="sf-{field.key}"
-            type="text"
-            class="w-full rounded border border-gray-200 bg-gray-100 px-3 py-2 text-sm text-gray-500 dark:border-gray-700 dark:bg-gray-900"
-            value={String(data[field.key] ?? '')}
-            readonly
-          />
-        {:else if field.type === 'datetime'}
-          <input
-            id="sf-{field.key}"
-            type="datetime-local"
-            class="w-full rounded border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
-            value={String(data[field.key] ?? '')}
-            oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
-            required={field.required}
-          />
-        {:else if field.type === 'number'}
-          <input
-            id="sf-{field.key}"
-            type="number"
-            class="w-full rounded border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
-            value={String(data[field.key] ?? '')}
-            oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
-            required={field.required}
-          />
-        {:else}
-          <input
-            id="sf-{field.key}"
-            type="text"
-            class="w-full rounded border border-gray-300 px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800"
-            value={String(data[field.key] ?? '')}
-            oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
-            required={field.required}
-            placeholder={field.type === 'duration' ? t('product.scheduleDurationPlaceholder') : ''}
-          />
-        {/if}
-      </div>
-    {/each}
-  {/if}
+      {#if field.role === 'product'}
+        <input
+          id="sf-{field.key}"
+          type="text"
+          class="w-full border-4 border-black bg-gray-100 px-3 py-2 text-sm text-gray-500"
+          value={String(data[field.key] ?? '')}
+          readonly
+        />
+      {:else if field.role === 'address'}
+        <PostcodeInput
+          value={String(data[field.key] ?? (field.default_value ?? ''))}
+          onselect={(addr) => update(field.key, addr)}
+        />
+      {:else if field.role === 'smallorder'}
+        {@const sel = data[field.key]}
+        <button
+          id="sf-{field.key}"
+          type="button"
+          class="w-full border-4 border-black bg-white px-3 py-2 text-left text-sm font-black"
+          onclick={() => { openSmallorderField = field.key }}
+        >
+          {#if Array.isArray(sel) && sel.length > 0}
+            {@const subtotal = (sel as SmallorderItem[]).reduce((s, x) => s + x.unit_price * x.quantity, 0)}
+            {(sel as SmallorderItem[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ')}
+            {#if subtotal > 0}
+              <span class="ml-2 opacity-70">(+{subtotal.toLocaleString()})</span>
+            {/if}
+          {:else if sel && typeof sel === 'object' && 'product_name' in sel}
+            {(sel as SmallorderItem).product_name} × {(sel as SmallorderItem).quantity}
+          {:else}
+            {t('product.smallorderSelect')}
+          {/if}
+        </button>
+        <SmallorderDialog
+          open={openSmallorderField === field.key}
+          sourceCategoryId={field.source_category_id ?? ''}
+          onconfirm={(item) => handleSmallorderConfirm(field.key, item)}
+          onclose={() => { openSmallorderField = '' }}
+        />
+      {:else if field.type === 'datetime'}
+        <input
+          id="sf-{field.key}"
+          type="datetime-local"
+          class="w-full border-4 border-black bg-white px-3 py-2 text-sm"
+          value={String(data[field.key] ?? '')}
+          oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
+          required={field.required}
+        />
+      {:else if field.type === 'number'}
+        <input
+          id="sf-{field.key}"
+          type="number"
+          class="w-full border-4 border-black bg-white px-3 py-2 text-sm"
+          value={String(data[field.key] ?? '')}
+          oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
+          required={field.required}
+        />
+      {:else}
+        <input
+          id="sf-{field.key}"
+          type="text"
+          class="w-full border-4 border-black bg-white px-3 py-2 text-sm"
+          value={String(data[field.key] ?? '')}
+          oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
+          required={field.required}
+          placeholder={field.type === 'duration' ? t('product.scheduleDurationPlaceholder') : ''}
+        />
+      {/if}
+    </div>
+  {/each}
 </div>

@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from '$app/state'
   import { apiGet } from '$lib/utils/api'
-  import type { Product } from '$lib/types/models'
+  import type { Product, CartItem } from '$lib/types/models'
   import { cartStore } from '$lib/stores/cart'
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import { settingsStore } from '$lib/stores/settings'
-  import { toggleCartItem } from '$lib/utils/cart'
+  import { toggleCartItem, computeScheduleExtraAmount } from '$lib/utils/cart'
   import { chargesStock } from '$lib/utils/digital'
   import { updateSEOTags } from '$lib/utils/seo'
   import { isBrowser } from '$lib/utils/browser'
@@ -13,7 +13,6 @@
   import VariantSelector from '$lib/components/VariantSelector.svelte'
   import QuantityInput from '$lib/components/QuantityInput.svelte'
   import ProductGallery from '$lib/components/ProductGallery.svelte'
-  import ProductDownloadNotice from '$lib/components/ProductDownloadNotice.svelte'
   import ProductCartButton from '$lib/components/ProductCartButton.svelte'
   import CartItemCard from '$lib/components/CartItemCard.svelte'
   import ScheduleForm from '$lib/components/ScheduleForm.svelte'
@@ -31,6 +30,7 @@
   let loading = $state(true)
   let selectedVariant = $state<ProductVariant | null>(null)
   let scheduleData = $state<Record<string, unknown> | undefined>(undefined)
+  let scheduleFormKey = $state(0)
   let selectedQuantity = $state(1)
 
   const breadcrumbLinks = $derived.by(() => {
@@ -87,10 +87,39 @@
       // The count on a download is not stock, so a zero there is not a sold-out
       // variant — the panel's form offers that zero by default. Refusing it
       // would put the shop's whole catalogue behind a choice nobody can make.
-      return !chargesStock(product) || selectedVariant.quantity > 0
+      if (chargesStock(product) && selectedVariant.quantity <= 0) return false
+    }
+    // Check required schedule fields
+    if (product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)) {
+      const requiredFields = (product.schedule_config.fields ?? []).filter(
+        (f) => f.required && !f.hide_from_customer && f.role !== 'product'
+      )
+      if (requiredFields.some((f) => !scheduleData?.[f.key])) return false
     }
     return true
   })
+
+  let scheduleExtraAmount = $derived(computeScheduleExtraAmount(scheduleData, product?.schedule_config))
+
+  let productLabel = $derived.by(() => {
+    if (!product) return undefined
+    if (!selectedVariant) return product.name
+    const variantPart = Object.values(selectedVariant.option_values).join('/')
+    return variantPart ? `${product.name} - ${variantPart}` : product.name
+  })
+
+  function isCartItemStale(item: CartItem, p: Product): boolean {
+    if (item.variant_id && p.has_variants && p.variants) {
+      if (!p.variants.some((v) => v.id === item.variant_id)) return true
+    }
+    if (p.schedule_config?.fields) {
+      const req = p.schedule_config.fields.filter(
+        (f) => f.required && !f.hide_from_customer && f.role !== 'product'
+      )
+      if (req.some((f) => !item.schedule_data?.[f.key])) return true
+    }
+    return false
+  }
 
   $effect(() => {
     const slug = page.params.slug
@@ -170,7 +199,13 @@
   function handleToggleCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
+    const wasInCart = inCart
     toggleCartItem(product, cart, selectedVariant, selectedQuantity, scheduleData)
+    if (!wasInCart) {
+      scheduleData = undefined
+      selectedQuantity = 1
+      scheduleFormKey++
+    }
   }
 </script>
 
@@ -293,15 +328,28 @@
                 </div>
               </div>
             {:else}
-              <ProductDownloadNotice {accountEnabled} />
             {/if}
 
             {#if product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)}
-              <ScheduleForm
-                config={product.schedule_config}
-                productSlug={product.slug}
-                onchange={(d) => { scheduleData = d }}
-              />
+              {#key scheduleFormKey}
+                <ScheduleForm
+                  config={product.schedule_config}
+                  productSlug={product.slug}
+                  productLabel={productLabel}
+                  onchange={(d) => { scheduleData = d }}
+                />
+              {/key}
+            {/if}
+
+            {#if scheduleExtraAmount > 0}
+              <div class="mb-4 border-4 border-black bg-yellow-100 px-4 py-3">
+                <div class="flex items-baseline justify-between">
+                  <span class="text-sm font-black uppercase tracking-wider">{t('product.smallorderSubtotal')}</span>
+                  <span class="text-xl font-black">
+                    {formatCurrencyWithTruncation(scheduleExtraAmount, currency || 'USD', 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)}
+                  </span>
+                </div>
+              </div>
             {/if}
 
             <ProductCartButton {inCart} disabled={!canAddToCart} onToggle={handleToggleCart} />
@@ -317,6 +365,20 @@
           <div class="space-y-4">
             {#each productCartItems as item (item.variant_id || 'base')}
               <CartItemCard {item} />
+              {#if isCartItemStale(item, product)}
+                <div class="border-4 border-red-600 bg-red-50 px-4 py-3">
+                  <p class="text-sm font-black uppercase tracking-wider text-red-700">
+                    {t('cart.itemOutdated')}
+                  </p>
+                  <button
+                    type="button"
+                    class="mt-2 border-4 border-red-600 bg-red-600 px-4 py-1 text-sm font-black uppercase tracking-wider text-white hover:bg-red-700"
+                    onclick={() => item.variant_id ? cartStore.removeVariant(product!.id, item.variant_id) : cartStore.remove(product!.id)}
+                  >
+                    {t('cart.removeAndReselect')}
+                  </button>
+                </div>
+              {/if}
             {/each}
           </div>
         </div>

@@ -65,7 +65,17 @@ export interface ScheduleFieldDef {
   type: 'text' | 'datetime' | 'duration' | 'number'
   required: boolean
   hide_from_customer?: boolean
-  role?: '' | 'product' | 'category'
+  role?: '' | 'product' | 'category' | 'smallorder' | 'address'
+  default_value?: string
+  source_category_id?: string
+}
+
+export interface FlatCategory {
+  id: string
+  system_id: string
+  parent_id?: string
+  name: string
+  depth: number
 }
 
 export interface ProductSlot {
@@ -127,6 +137,8 @@ export interface CartItem {
   // they were shown as when they were added.
   digital?: Digital
   schedule_data?: Record<string, unknown>
+  schedule_config?: ScheduleConfig | null
+  schedule_extra_amount?: number
 }
 
 export interface Settings {

@@ -157,11 +157,10 @@ var defaultRules = []policyRule{
 			Vary:    []string{"Cookie", "Authorization"},
 		},
 	},
-	// Catalog API - short browser cache, longer CDN cache
+	// Catalog API - CDN-only cache (no browser cache to avoid stale data after admin edits)
 	{
 		prefix: "/api/products",
 		policy: Policy{
-			MaxAge:  60,
 			SMaxAge: 300,
 			SWR:     86400,
 			Public:  true,
@@ -172,7 +171,6 @@ var defaultRules = []policyRule{
 	{
 		prefix: "/api/categories",
 		policy: Policy{
-			MaxAge:  60,
 			SMaxAge: 300,
 			SWR:     86400,
 			Public:  true,

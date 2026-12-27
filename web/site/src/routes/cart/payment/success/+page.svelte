@@ -13,6 +13,23 @@
   // Reactive translation function
   let t = $derived($translate)
 
+  interface ScheduleField { key: string; label: string; role?: string; hide_from_customer?: boolean }
+  interface ScheduleConfig { fields?: ScheduleField[] }
+
+  function itemSmallorderExtra(item: { schedule_data?: Record<string, unknown>; schedule_config?: ScheduleConfig | null }): number {
+    if (!item.schedule_data || !item.schedule_config?.fields) return 0
+    let extra = 0
+    for (const field of item.schedule_config.fields) {
+      if (field.role === 'smallorder' || field.role === 'category') {
+        const val = item.schedule_data[field.key]
+        if (Array.isArray(val)) {
+          for (const it of val as any[]) extra += (it.unit_price ?? 0) * (it.quantity ?? 0)
+        }
+      }
+    }
+    return extra
+  }
+
   interface CartItem {
     id: string
     name: string
@@ -23,6 +40,8 @@
     variant_id?: string
     variant_options?: Record<string, string>
     variant_sku?: string
+    schedule_data?: Record<string, unknown>
+    schedule_config?: ScheduleConfig | null
   }
 
   interface CartData {
@@ -124,12 +143,28 @@
                     {#if item.variant_sku}
                       <p class="mt-1 text-sm text-gray-600">SKU: {item.variant_sku}</p>
                     {/if}
+                    {#if item.schedule_data && Object.keys(item.schedule_data).length > 0}
+                      <dl class="mt-1 space-y-0.5 text-sm text-gray-700 border-l-4 border-black pl-2">
+                        {#each item.schedule_config?.fields?.filter((f) => !f.hide_from_customer && f.role !== 'product' && item.schedule_data![f.key]) ?? [] as field (field.key)}
+                          {@const val = item.schedule_data![field.key]}
+                          <div class="flex gap-1">
+                            <dt class="font-black shrink-0">{field.label}:</dt>
+                            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+                          </div>
+                        {/each}
+                      </dl>
+                    {/if}
                     <p class="mt-1 text-lg text-gray-700">{t('payment.success.quantity')} {item.quantity}</p>
                   </div>
                   <div class="text-right">
                     <p class="text-2xl font-black text-black">
                       {item.amount === 0 ? t('product.free') : formatCurrency((item.amount * item.quantity) / 100, cart.currency)}
                     </p>
+                    {#if itemSmallorderExtra(item) > 0}
+                      <p class="text-sm font-black text-gray-700">
+                        +{formatCurrency(itemSmallorderExtra(item) / 100, cart.currency)}
+                      </p>
+                    {/if}
                     <p class="text-lg text-gray-600">
                       {item.amount === 0 ? t('product.free') : formatCurrency(item.amount / 100, cart.currency) + ' ' + t('payment.success.each')}
                     </p>

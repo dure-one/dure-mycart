@@ -184,6 +184,19 @@
                         {:else}
                           <span class="text-sm text-gray-400">-</span>
                         {/if}
+                        {#if item.schedule_data && Object.keys(item.schedule_data).length > 0}
+                          {@const scheduleFields = item.schedule_config?.fields?.filter((f) => !f.hide_from_customer && f.role !== 'product' && item.schedule_data![f.key])
+                            ?? Object.keys(item.schedule_data).map((k) => ({ key: k, label: k }))}
+                          <dl class="mt-1 space-y-0.5 border-l-2 border-gray-300 pl-2 text-xs text-gray-600">
+                            {#each scheduleFields as field (field.key)}
+                              {@const val = item.schedule_data![field.key]}
+                              <div class="flex gap-1">
+                                <dt class="font-semibold shrink-0">{field.label}:</dt>
+                                <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+                              </div>
+                            {/each}
+                          </dl>
+                        {/if}
                       </td>
                       <td class="whitespace-nowrap text-right text-sm text-gray-700">
                         {formatCurrencyWithTruncation(

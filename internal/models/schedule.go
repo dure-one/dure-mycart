@@ -21,7 +21,9 @@ type ScheduleFieldDef struct {
 	Type             string `json:"type"`              // "text" | "datetime" | "duration" | "number"
 	Required         bool   `json:"required"`
 	HideFromCustomer bool   `json:"hide_from_customer,omitempty"` // true = admin-only setup field
-	Role             string `json:"role,omitempty"`               // "" | "product" | "category"
+	Role             string `json:"role,omitempty"`               // "" | "product" | "smallorder" | "address" | "category" (category = legacy alias for smallorder)
+	DefaultValue     string `json:"default_value,omitempty"`
+	SourceCategoryID string `json:"source_category_id,omitempty"` // for role=smallorder: category to fetch products from
 }
 
 // ScheduleConfig holds the schedule settings for a schedulable product.
@@ -48,8 +50,8 @@ func (v ScheduleConfig) Validate() error {
 var DefaultScheduleFields = map[string][]ScheduleFieldDef{
 	KRPCourier: {
 		{Key: "transport_type", Label: "배송종류/운송차종류", Type: "text", Required: true, Role: "product"},
-		{Key: "origin", Label: "출발지", Type: "text", Required: true},
-		{Key: "destination", Label: "도착지", Type: "text", Required: true},
+		{Key: "origin", Label: "출발지", Type: "text", Required: true, Role: "address"},
+		{Key: "destination", Label: "도착지", Type: "text", Required: true, Role: "address"},
 		{Key: "prep_time", Label: "준비시간", Type: "duration", HideFromCustomer: true},
 		{Key: "depart_time", Label: "출발시간", Type: "datetime", Required: true},
 		{Key: "duration", Label: "소요시간", Type: "duration", Required: true},
@@ -61,38 +63,38 @@ var DefaultScheduleFields = map[string][]ScheduleFieldDef{
 	},
 	KRPFood: {
 		{Key: "seat", Label: "현장예약자리", Type: "text", Required: true, Role: "product"},
-		{Key: "food", Label: "음식", Type: "text", Required: true, Role: "category"},
+		{Key: "food", Label: "음식", Type: "text", Required: true, Role: "smallorder"},
 		{Key: "prep_time", Label: "준비시간", Type: "duration", HideFromCustomer: true},
 		{Key: "start_time", Label: "시작시간", Type: "datetime", Required: true},
 	},
 	KRPFreight: {
 		{Key: "vehicle_type", Label: "운송차종류", Type: "text", Required: true, Role: "product"},
-		{Key: "cargo_type", Label: "화물종류", Type: "text", Required: true, Role: "category"},
-		{Key: "origin", Label: "출발지", Type: "text", Required: true},
-		{Key: "destination", Label: "도착지", Type: "text", Required: true},
+		{Key: "cargo_type", Label: "화물종류", Type: "text", Required: true, Role: "smallorder"},
+		{Key: "origin", Label: "출발지", Type: "text", Required: true, Role: "address"},
+		{Key: "destination", Label: "도착지", Type: "text", Required: true, Role: "address"},
 		{Key: "prep_time", Label: "준비시간", Type: "duration", HideFromCustomer: true},
 		{Key: "depart_time", Label: "출발시간", Type: "datetime", Required: true},
 		{Key: "duration", Label: "소요시간", Type: "duration", Required: true},
 	},
 	KRPLodging: {
 		{Key: "room_type", Label: "방종류", Type: "text", Required: true, Role: "product"},
-		{Key: "room_number", Label: "방번호", Type: "text", Required: true, Role: "category"},
+		{Key: "room_number", Label: "방번호", Type: "text", Required: true, Role: "smallorder"},
 		{Key: "prep_time", Label: "준비시간", Type: "duration", HideFromCustomer: true},
 		{Key: "start_time", Label: "시작시간", Type: "datetime", Required: true},
 		{Key: "end_time", Label: "종료시간", Type: "datetime", Required: true},
 	},
 	KRPMoving: {
 		{Key: "vehicle_type", Label: "운송차종류", Type: "text", Required: true, Role: "product"},
-		{Key: "move_type", Label: "이사종류", Type: "text", Required: true, Role: "category"},
-		{Key: "origin", Label: "출발지", Type: "text", Required: true},
-		{Key: "destination", Label: "도착지", Type: "text", Required: true},
+		{Key: "move_type", Label: "이사종류", Type: "text", Required: true, Role: "smallorder"},
+		{Key: "origin", Label: "출발지", Type: "text", Required: true, Role: "address"},
+		{Key: "destination", Label: "도착지", Type: "text", Required: true, Role: "address"},
 		{Key: "start_time", Label: "시작시간", Type: "datetime", Required: true},
 	},
 	KRPPublishing: {},
 	KRPTaxi: {
 		{Key: "vehicle_type", Label: "운송차종류", Type: "text", Required: true, Role: "product"},
-		{Key: "origin", Label: "출발지", Type: "text", Required: true},
-		{Key: "destination", Label: "도착지", Type: "text", Required: true},
+		{Key: "origin", Label: "출발지", Type: "text", Required: true, Role: "address"},
+		{Key: "destination", Label: "도착지", Type: "text", Required: true, Role: "address"},
 		{Key: "depart_time", Label: "출발시간", Type: "datetime", Required: true},
 		{Key: "duration", Label: "소요시간", Type: "duration", Required: true},
 	},
