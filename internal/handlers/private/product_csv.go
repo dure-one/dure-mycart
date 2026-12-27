@@ -268,17 +268,13 @@ func ExportProducts(c fiber.Ctx) error {
 
 	// Write product rows
 	for _, product := range products.Products {
-		// Load full product data when variants or a category is set.
-		// ListProducts only populates CategoryPath/ScheduleConfig; it omits CategorySystemID,
-		// CustomCategoryPath, CustomCategoryNamePath, and variant details — all needed for export.
-		if product.HasVariants || product.CategoryID != "" {
-			fullProduct, err := db.Product(c.Context(), true, product.ID)
-			if err != nil {
-				log.ErrorStack(err)
-				// Continue with partial data if we can't load full product
-			} else {
-				product = *fullProduct
-			}
+		// Always load the full product: ListProducts omits CategorySystemID,
+		// CustomCategoryID/Path/NamePath, and variant details — all needed for export.
+		fullProduct, err := db.Product(c.Context(), true, product.ID)
+		if err != nil {
+			log.ErrorStack(err)
+		} else {
+			product = *fullProduct
 		}
 
 		row := productCSVRow(product, systemNames, catSystemNames)
@@ -312,13 +308,10 @@ func productCSVRow(product models.Product, systemNames, catSystemNames map[strin
 		}
 		categoryFullPath = sysName + " > " + product.CustomCategoryNamePath
 	} else if product.CategoryPath != "" {
-		sysName := ""
-		if product.CategorySystemID != nil {
-			if name, ok := systemNames[*product.CategorySystemID]; ok {
-				sysName = name
-			} else {
-				sysName = *product.CategorySystemID
-			}
+		// Use the category leaf ID → system name map; fall back to CategorySystemID.
+		sysName := catSystemNames[product.CategoryID]
+		if sysName == "" && product.CategorySystemID != nil {
+			sysName = systemNames[*product.CategorySystemID]
 		}
 		if sysName != "" {
 			categoryFullPath = sysName + " > " + product.CategoryPath

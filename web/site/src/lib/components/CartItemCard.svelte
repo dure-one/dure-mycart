@@ -16,9 +16,12 @@
     item: CartItem
     highlighted?: boolean
     needsDeletion?: boolean
+    outdated?: boolean
   }
 
-  let { item, highlighted = false, needsDeletion = false }: Props = $props()
+  let { item, highlighted = false, needsDeletion = false, outdated = false }: Props = $props()
+
+  let blocked = $derived(needsDeletion || outdated)
 
   let currency = $derived($settingsStore?.main.currency || '')
   let truncationSettings = $derived($settingsStore?.payment?.truncation)
@@ -47,7 +50,7 @@
   }
 </script>
 
-<div data-testid="cart-item" class="flex items-center gap-4 border-4 border-black bg-white p-4" class:highlighted={highlighted} class:needs-deletion={needsDeletion}>
+<div data-testid="cart-item" class="flex items-center gap-4 border-4 border-black bg-white p-4" class:highlighted={highlighted} class:needs-deletion={blocked}>
   <!-- Product Image -->
   <div class="h-20 w-20 flex-shrink-0 border-4 border-black bg-gray-100">
     {#if item.image}
@@ -86,6 +89,11 @@
         {/each}
       </dl>
     {/if}
+    {#if outdated}
+      <p class="mb-2 text-xs font-black uppercase tracking-wider text-red-600 border-l-4 border-red-600 pl-2">
+        {t('cart.itemOutdated')}
+      </p>
+    {/if}
     <div class="flex items-baseline gap-2">
       <span class="text-xl font-black {item.amount === 0 ? 'text-green-500' : 'text-black'}" class:price-changed={highlighted}>
         {item.amount === 0
@@ -109,7 +117,7 @@
         onIncrement={handleIncrement}
         onDecrement={handleDecrement}
         onChange={handleChange}
-        disabled={needsDeletion}
+        disabled={blocked}
       />
     {/if}
 
