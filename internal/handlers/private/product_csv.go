@@ -235,11 +235,15 @@ func ExportProducts(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Build category system ID→name map and category ID→system name map for export
+	// Build category system ID→name map and locate the Shopify system name.
 	systemNames := map[string]string{}
+	shopifySystemName := ""
 	if systems, err := db.CategoryQueries.ListCategorySystems(c.Context()); err == nil {
 		for _, s := range systems {
 			systemNames[s.ID] = s.Name
+			if s.IsShopify && shopifySystemName == "" {
+				shopifySystemName = s.Name
+			}
 		}
 	}
 	// catSystemNames maps each category's leaf ID to its system name, for custom categories.
@@ -277,7 +281,7 @@ func ExportProducts(c fiber.Ctx) error {
 			product = *fullProduct
 		}
 
-		row := productCSVRow(product, systemNames, catSystemNames)
+		row := productCSVRow(product, systemNames, catSystemNames, shopifySystemName)
 
 		if _, err := c.Write([]byte(row)); err != nil {
 			log.ErrorStack(err)
@@ -290,7 +294,9 @@ func ExportProducts(c fiber.Ctx) error {
 
 // productCSVRow renders one product as a CSV line.
 // catSystemNames maps each category leaf ID to its category-system name.
-func productCSVRow(product models.Product, systemNames, catSystemNames map[string]string) string {
+// shopifySystemName is the name of the is_shopify=TRUE system, used as fallback
+// when a Shopify-taxonomy product's category ID is not in the local category table.
+func productCSVRow(product models.Product, systemNames, catSystemNames map[string]string, shopifySystemName string) string {
 	active := "false"
 	if product.Active {
 		active = "true"
@@ -308,10 +314,13 @@ func productCSVRow(product models.Product, systemNames, catSystemNames map[strin
 		}
 		categoryFullPath = sysName + " > " + product.CustomCategoryNamePath
 	} else if product.CategoryPath != "" {
-		// Use the category leaf ID → system name map; fall back to CategorySystemID.
+		// Priority: local category table → CategorySystemID map → Shopify system fallback.
 		sysName := catSystemNames[product.CategoryID]
 		if sysName == "" && product.CategorySystemID != nil {
 			sysName = systemNames[*product.CategorySystemID]
+		}
+		if sysName == "" {
+			sysName = shopifySystemName
 		}
 		if sysName != "" {
 			categoryFullPath = sysName + " > " + product.CategoryPath

@@ -326,21 +326,7 @@
           </h2>
           <div class="space-y-4">
             {#each productCartItems as item (item.variant_id || 'base')}
-              <CartItemCard {item} />
-              {#if isCartItemStale(item, product)}
-                <div class="border-4 border-red-600 bg-red-50 px-4 py-3">
-                  <p class="text-sm font-black uppercase tracking-wider text-red-700">
-                    {t('cart.itemOutdated')}
-                  </p>
-                  <button
-                    type="button"
-                    class="mt-2 border-4 border-red-600 bg-red-600 px-4 py-1 text-sm font-black uppercase tracking-wider text-white hover:bg-red-700"
-                    onclick={() => item.variant_id ? cartStore.removeVariant(product!.id, item.variant_id) : cartStore.remove(product!.id)}
-                  >
-                    {t('cart.removeAndReselect')}
-                  </button>
-                </div>
-              {/if}
+              <CartItemCard {item} outdated={isCartItemStale(item, product)} />
             {/each}
           </div>
         </div>
