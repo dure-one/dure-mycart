@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v3"
 	"github.com/dure-one/dure-mycart/internal/mailer"
 	"github.com/dure-one/dure-mycart/internal/queries"
@@ -119,4 +121,31 @@ func CartSendMail(c fiber.Ctx) error {
 	}
 
 	return webutil.Response(c, fiber.StatusOK, "Mail sended", nil)
+}
+
+// CartsSchedule returns carts with schedule data for the calendar view.
+func CartsSchedule(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	const layout = "2006-01-02"
+	start, err := time.Parse(layout, c.Query("start"))
+	if err != nil {
+		return webutil.StatusBadRequest(c, "start must be YYYY-MM-DD")
+	}
+	end, err := time.Parse(layout, c.Query("end"))
+	if err != nil {
+		return webutil.StatusBadRequest(c, "end must be YYYY-MM-DD")
+	}
+	end = end.Add(24 * time.Hour)
+
+	events, err := db.CartsForSchedule(c.Context(), start, end, 1000)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	return webutil.Response(c, fiber.StatusOK, "Schedule events", map[string]any{
+		"events": events,
+	})
 }
