@@ -299,6 +299,7 @@
                   config={product.schedule_config}
                   productSlug={product.slug}
                   productLabel={productLabel}
+                  basePrice={currentPrice}
                   onchange={(d) => { scheduleData = d }}
                 />
               {/key}

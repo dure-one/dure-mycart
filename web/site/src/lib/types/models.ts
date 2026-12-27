@@ -68,7 +68,6 @@ export interface ScheduleFieldDef {
   role?: '' | 'product' | 'category' | 'smallorder' | 'address'
   default_value?: string
   source_category_id?: string
-  formula?: string
 }
 
 export interface FlatCategory {

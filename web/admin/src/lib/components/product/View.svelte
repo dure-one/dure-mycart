@@ -123,7 +123,7 @@
             <div class="text-xs space-y-0.5">
               <div>{product.schedule_config.krp_type} · {product.schedule_config.mode}{product.schedule_config.required ? ' · required' : ''}</div>
               {#each product.schedule_config.fields as f (f.key)}
-                <div class="pl-2 text-zinc-500">{f.key} ({f.type}{f.formula ? `: ${f.formula}` : ''}) — {f.label}{f.required ? ' *' : ''}</div>
+                <div class="pl-2 text-zinc-500">{f.key} ({f.type}{f.type === 'formula' && f.default_value ? `: ${f.default_value}` : ''}) — {f.label}{f.required ? ' *' : ''}</div>
               {/each}
             </div>
           </DetailList>

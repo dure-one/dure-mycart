@@ -5,7 +5,7 @@
 import { cartStore } from '$lib/stores/cart'
 import type { Product, CartItem, ProductVariant, ScheduleConfig } from '$lib/types/models'
 
-function evalFormula(expr: string, vars: Record<string, number>): number {
+export function evalFormula(expr: string, vars: Record<string, number>): number {
   let sanitized = expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, (name) => String(vars[name] ?? 0))
   if (!/^[\d\s+\-*/().]+$/.test(sanitized)) return 0
   try {
@@ -30,14 +30,14 @@ export function computeScheduleExtraAmount(
           extra += (it.unit_price ?? 0) * (it.quantity ?? 0)
         }
       }
-    } else if (field.type === 'formula' && field.formula) {
+    } else if (field.type === 'formula' && field.default_value) {
       const numVars: Record<string, number> = { price: basePrice ?? 0 }
       for (const f of scheduleConfig.fields) {
         if (f.type === 'number') {
           numVars[f.key] = Number(scheduleData[f.key] ?? 0)
         }
       }
-      extra += evalFormula(field.formula, numVars)
+      extra += evalFormula(field.default_value, numVars)
     }
   }
   return extra

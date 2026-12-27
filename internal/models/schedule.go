@@ -24,7 +24,6 @@ type ScheduleFieldDef struct {
 	Role             string `json:"role,omitempty"`               // "" | "product" | "smallorder" | "address" | "category" (category = legacy alias for smallorder)
 	DefaultValue     string `json:"default_value,omitempty"`
 	SourceCategoryID string `json:"source_category_id,omitempty"` // for role=smallorder: category to fetch products from
-	Formula          string `json:"formula,omitempty"`            // for type=formula: arithmetic expression using field keys and "price"
 }
 
 // ScheduleConfig holds the schedule settings for a schedulable product.

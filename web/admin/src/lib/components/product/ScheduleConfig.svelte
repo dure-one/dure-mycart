@@ -219,19 +219,10 @@
         <!-- default value -->
         <input
           class="w-24 rounded border border-gray-300 px-1.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-800"
-          placeholder={t('products.scheduleFieldDefaultValue')}
+          placeholder={field.type === 'formula' ? 'e.g. distance * price' : t('products.scheduleFieldDefaultValue')}
           value={field.default_value ?? ''}
           oninput={(e) => { field.default_value = (e.target as HTMLInputElement).value }}
         />
-        <!-- formula: expression input -->
-        {#if field.type === 'formula'}
-          <input
-            class="w-48 rounded border border-blue-300 bg-blue-50 px-1.5 py-1 text-xs dark:border-blue-600 dark:bg-blue-900/20"
-            placeholder="e.g. distance * price"
-            value={field.formula ?? ''}
-            oninput={(e) => { field.formula = (e.target as HTMLInputElement).value }}
-          />
-        {/if}
         <!-- smallorder: category selector -->
         {#if field.role === 'smallorder'}
           <SmallorderCategoryCombobox

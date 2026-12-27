@@ -6,6 +6,7 @@
   import type { SmallorderItem } from './SmallorderDialog.svelte'
   import { translate } from '$lib/i18n'
   import { formatScheduleDate } from '$lib/utils/formatDate'
+  import { evalFormula } from '$lib/utils/cart'
 
   let t = $derived($translate)
 
@@ -23,10 +24,19 @@
     config: ScheduleConfig
     productSlug?: string
     productLabel?: string
+    basePrice?: number
     onchange: (data: Record<string, unknown>) => void
   }
 
-  let { config, productLabel, onchange }: Props = $props()
+  let { config, productLabel, basePrice, onchange }: Props = $props()
+
+  function computeFormula(expr: string): number {
+    const numVars: Record<string, number> = { price: basePrice ?? 0 }
+    for (const f of config.fields) {
+      if (f.type === 'number') numVars[f.key] = Number(data[f.key] ?? 0)
+    }
+    return evalFormula(expr, numVars)
+  }
 
   let data = $state<Record<string, unknown>>({})
   let openSmallorderField = $state('')
@@ -139,6 +149,10 @@
           oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
           required={field.required}
         />
+      {:else if field.type === 'formula'}
+        <div class="w-full border-4 border-black bg-gray-50 px-3 py-2 text-sm font-black tabular-nums">
+          {field.default_value ? computeFormula(field.default_value).toLocaleString() : '—'}
+        </div>
       {:else}
         <input
           id="sf-{field.key}"
