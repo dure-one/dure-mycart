@@ -437,7 +437,13 @@
     "subtotalColumn": "소계",
     "mailSentSuccessfully": "메일 전송 성공",
     "failedToSendMailMessage": "메일 전송 실패",
-    "sendMail": "메일 보내기"
+    "sendMail": "메일 보내기",
+    "viewTable": "테이블",
+    "viewCalendar": "캘린더",
+    "calendarList": "목록",
+    "calendarResources": "리소스",
+    "calendarTimeline": "타임라인",
+    "calendarLoading": "불러오는 중…"
   },
   "customers": {
     "title": "고객",

@@ -413,6 +413,8 @@
     "created": "Created",
     "updated": "Updated",
     "failedToLoad": "Failed to load carts",
+    "viewTable": "Table",
+    "viewCalendar": "Calendar",
     "failedToSendMail": "Failed to send mail",
     "cartDetails": "Cart Details",
     "cartId": "Cart ID",
@@ -438,7 +440,11 @@
     "subtotalColumn": "Subtotal",
     "mailSentSuccessfully": "Mail sent successfully",
     "failedToSendMailMessage": "Failed to send mail",
-    "sendMail": "Send mail"
+    "sendMail": "Send mail",
+    "calendarList": "List",
+    "calendarResources": "Resources",
+    "calendarTimeline": "Timeline",
+    "calendarLoading": "Loading…"
   },
   "customers": {
     "title": "Customers",

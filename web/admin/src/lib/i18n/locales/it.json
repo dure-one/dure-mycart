@@ -393,7 +393,13 @@
     "subtotalColumn": "Subtotale",
     "mailSentSuccessfully": "Email inviata correttamente",
     "failedToSendMailMessage": "Impossibile inviare l'email",
-    "sendMail": "Invia email"
+    "sendMail": "Invia email",
+    "viewTable": "Tabella",
+    "viewCalendar": "Calendario",
+    "calendarList": "Lista",
+    "calendarResources": "Risorse",
+    "calendarTimeline": "Cronologia",
+    "calendarLoading": "Caricamento…"
   },
   "customers": {
     "title": "Clienti",

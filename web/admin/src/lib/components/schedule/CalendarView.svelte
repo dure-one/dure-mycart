@@ -34,7 +34,8 @@
     height: '640px',
     headerToolbar: narrow
       ? { start: 'title', center: '', end: 'prev,next timeGridDay,listWeek,dayGridMonth' }
-      : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek,resourceTimeGridDay,resourceTimelineMonth' },
+      : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek resourceTimeGridWeek,resourceTimelineWeek' },
+    views: { resourceTimeGridWeek: { columnWidth: '110px' } },
     nowIndicator: true,
     editable: false,
     selectable: false,
@@ -86,12 +87,21 @@
   $effect(() => {
     options.headerToolbar = narrow
       ? { start: 'title', center: '', end: 'prev,next timeGridDay,listWeek,dayGridMonth' }
-      : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek,resourceTimeGridDay,resourceTimelineMonth' }
+      : { start: 'prev,next today', center: 'title', end: 'dayGridMonth,timeGridWeek,timeGridDay,listWeek resourceTimeGridWeek,resourceTimelineWeek' }
+  })
+
+  $effect(() => {
+    options.buttonText = (text: Record<string, string>) => ({
+      ...text,
+      listWeek: t('carts.calendarList'),
+      resourceTimeGridWeek: t('carts.calendarResources'),
+      resourceTimelineWeek: t('carts.calendarTimeline'),
+    })
   })
 </script>
 
 {#if loading}
-  <div class="flex items-center justify-center py-8 text-gray-500">Loading…</div>
+  <div class="flex items-center justify-center py-8 text-gray-500">{t('carts.calendarLoading')}</div>
 {/if}
 
 <Calendar plugins={[DayGrid, TimeGrid, List, ResourceTimeGrid, ResourceTimeline, Interaction]} {options} />

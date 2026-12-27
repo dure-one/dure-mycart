@@ -393,7 +393,13 @@
     "subtotalColumn": "Прамежк. сума",
     "mailSentSuccessfully": "Ліст паспяхова адпраўлены",
     "failedToSendMailMessage": "Не ўдалося адправіць ліст",
-    "sendMail": "Адправіць ліст"
+    "sendMail": "Адправіць ліст",
+    "viewTable": "Табліца",
+    "viewCalendar": "Каляндар",
+    "calendarList": "Спіс",
+    "calendarResources": "Рэсурсы",
+    "calendarTimeline": "Часавая шкала",
+    "calendarLoading": "Загрузка…"
   },
   "customers": {
     "title": "Кліенты",

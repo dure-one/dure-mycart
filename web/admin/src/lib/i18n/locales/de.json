@@ -393,7 +393,13 @@
     "subtotalColumn": "Zwischensumme",
     "mailSentSuccessfully": "E-Mail erfolgreich gesendet",
     "failedToSendMailMessage": "E-Mail konnte nicht gesendet werden",
-    "sendMail": "E-Mail senden"
+    "sendMail": "E-Mail senden",
+    "viewTable": "Tabelle",
+    "viewCalendar": "Kalender",
+    "calendarList": "Liste",
+    "calendarResources": "Ressourcen",
+    "calendarTimeline": "Zeitstrahl",
+    "calendarLoading": "Wird geladen…"
   },
   "customers": {
     "title": "Kunden",
