@@ -192,7 +192,7 @@
                               {@const val = item.schedule_data![field.key]}
                               <div class="flex gap-1">
                                 <dt class="font-semibold shrink-0">{field.label}:</dt>
-                                <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+                                <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : ((field as any).type === 'datetime' ? formatDate(String(val), $mainSettingsStore.date_time_format) : String(val)))}</dd>
                               </div>
                             {/each}
                           </dl>

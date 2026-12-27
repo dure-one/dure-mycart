@@ -1,6 +1,7 @@
 package csvimport
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -86,6 +87,22 @@ func (c *CSVImporter) parseOptionalFields(product *models.Product, record []stri
 		product.Active = record[idx] == "true" || record[idx] == "1"
 	} else {
 		product.Active = true
+	}
+
+	if idx, ok := headerMap["category_path"]; ok && idx < len(record) && record[idx] != "" {
+		product.CategoryPath = record[idx]
+	}
+
+	if idx, ok := headerMap["category_system"]; ok && idx < len(record) && record[idx] != "" {
+		v := record[idx]
+		product.CategorySystemID = &v
+	}
+
+	if idx, ok := headerMap["schedule_config"]; ok && idx < len(record) && record[idx] != "" {
+		var sc models.ScheduleConfig
+		if err := json.Unmarshal([]byte(record[idx]), &sc); err == nil {
+			product.ScheduleConfig = &sc
+		}
 	}
 }
 

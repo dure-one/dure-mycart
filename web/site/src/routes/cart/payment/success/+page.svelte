@@ -9,11 +9,12 @@
   import { getProductImageUrl } from '$lib/utils/imageUrl'
   import { goto } from '$app/navigation'
   import { translate } from '$lib/i18n'
+  import { formatScheduleDate } from '$lib/utils/formatDate'
 
   // Reactive translation function
   let t = $derived($translate)
 
-  interface ScheduleField { key: string; label: string; role?: string; hide_from_customer?: boolean }
+  interface ScheduleField { key: string; label: string; type?: string; role?: string; hide_from_customer?: boolean }
   interface ScheduleConfig { fields?: ScheduleField[] }
 
   function itemSmallorderExtra(item: { schedule_data?: Record<string, unknown>; schedule_config?: ScheduleConfig | null }): number {
@@ -149,7 +150,7 @@
                           {@const val = item.schedule_data![field.key]}
                           <div class="flex gap-1">
                             <dt class="font-black shrink-0">{field.label}:</dt>
-                            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+                            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : formatScheduleDate(val, field.type))}</dd>
                           </div>
                         {/each}
                       </dl>

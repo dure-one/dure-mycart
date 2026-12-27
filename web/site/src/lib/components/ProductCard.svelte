@@ -29,6 +29,12 @@
   let cart = $derived($cartStore)
 
   let hasVariants = $derived(product.has_variants)
+  let hasRequiredSchedule = $derived(
+    !product.has_variants &&
+    (product.schedule_config?.fields ?? []).some(
+      (f: any) => f.required && !f.hide_from_customer
+    )
+  )
   let variantCount = $derived(product.variants?.length || 0)
   let cartItem = $derived(cart.find(item => item.id === product.id && !item.variant_id))
   let inCart = $derived(!!cartItem)
@@ -131,7 +137,7 @@
       </div>
 
       <div class="flex flex-col items-end gap-3">
-        {#if hasVariants}
+        {#if hasVariants || hasRequiredSchedule}
           <!-- Spacer to align with products that have QuantityInput -->
           <div class="h-[52px]"></div>
           <a

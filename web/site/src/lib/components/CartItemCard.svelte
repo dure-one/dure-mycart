@@ -6,6 +6,7 @@
   import { getProductImageUrl } from '$lib/utils/imageUrl'
   import { translate, locale } from '$lib/i18n'
   import { chargesStock } from '$lib/utils/digital'
+  import { formatScheduleDate } from '$lib/utils/formatDate'
   import QuantityInput from './QuantityInput.svelte'
 
   // Reactive translation function
@@ -80,7 +81,7 @@
           {@const val = item.schedule_data![field.key]}
           <div class="flex gap-1">
             <dt class="font-black shrink-0">{field.label}:</dt>
-            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : String(val))}</dd>
+            <dd>{Array.isArray(val) ? (val as any[]).map((x) => `${x.product_name} × ${x.quantity}`).join(', ') : (typeof val === 'object' && val !== null && 'product_name' in val ? `${(val as any).product_name} × ${(val as any).quantity}` : formatScheduleDate(val, field.type))}</dd>
           </div>
         {/each}
       </dl>

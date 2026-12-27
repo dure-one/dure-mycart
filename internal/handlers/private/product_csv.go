@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/url"
 	"path"
@@ -234,12 +235,20 @@ func ExportProducts(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
+	// Build category system ID→name map for export
+	systemNames := map[string]string{}
+	if systems, err := db.CategoryQueries.ListCategorySystems(c.Context()); err == nil {
+		for _, s := range systems {
+			systemNames[s.ID] = s.Name
+		}
+	}
+
 	// Set headers for CSV download
 	c.Set("Content-Type", "text/csv")
 	c.Set("Content-Disposition", "attachment; filename=products.csv")
 
 	// Write CSV header
-	header := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active\n"
+	header := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active,category_path,category_system,schedule_config\n"
 	if _, err := c.Write([]byte(header)); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
@@ -247,8 +256,8 @@ func ExportProducts(c fiber.Ctx) error {
 
 	// Write product rows
 	for _, product := range products.Products {
-		// For products with variants, load full product data to get options and variants
-		if product.HasVariants {
+		// Load full product data when variants or category system ID is needed
+		if product.HasVariants || product.CategoryPath != "" {
 			fullProduct, err := db.Product(c.Context(), true, product.ID)
 			if err != nil {
 				log.ErrorStack(err)
@@ -258,7 +267,7 @@ func ExportProducts(c fiber.Ctx) error {
 			}
 		}
 
-		row := productCSVRow(product)
+		row := productCSVRow(product, systemNames)
 
 		if _, err := c.Write([]byte(row)); err != nil {
 			log.ErrorStack(err)
@@ -270,13 +279,29 @@ func ExportProducts(c fiber.Ctx) error {
 }
 
 // productCSVRow renders one product as a CSV line.
-func productCSVRow(product models.Product) string {
+func productCSVRow(product models.Product, systemNames map[string]string) string {
 	active := "false"
 	if product.Active {
 		active = "true"
 	}
 
-	return fmt.Sprintf("%s,%s,%s,%s,%s,%s,%d,%d,%s,%s,%s,%s\n",
+	systemName := ""
+	if product.CategorySystemID != nil {
+		if name, ok := systemNames[*product.CategorySystemID]; ok {
+			systemName = name
+		} else {
+			systemName = *product.CategorySystemID
+		}
+	}
+
+	scheduleJSON := ""
+	if product.ScheduleConfig != nil {
+		if b, err := json.Marshal(product.ScheduleConfig); err == nil {
+			scheduleJSON = string(b)
+		}
+	}
+
+	return fmt.Sprintf("%s,%s,%s,%s,%s,%s,%d,%d,%s,%s,%s,%s,%s,%s,%s\n",
 		escapeCSV(product.Name),
 		escapeCSV(product.Slug),
 		escapeCSV(product.Brief),
@@ -289,6 +314,9 @@ func productCSVRow(product models.Product) string {
 		escapeCSV(buildVariantsB3String(product)),
 		product.Digital.Type,
 		active,
+		escapeCSV(product.CategoryPath),
+		escapeCSV(systemName),
+		escapeCSV(scheduleJSON),
 	)
 }
 
