@@ -31,6 +31,7 @@
   let selectedVariant = $state<ProductVariant | null>(null)
   let scheduleData = $state<Record<string, unknown> | undefined>(undefined)
   let selectedQuantity = $state(1)
+  let scheduleFormKey = $state(0)
 
   const breadcrumbLinks = $derived.by(() => {
     if (!product?.category_path) return []
@@ -80,7 +81,7 @@
     // Check required schedule fields
     if (product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)) {
       const requiredFields = (product.schedule_config.fields ?? []).filter(
-        (f) => f.required && !f.hide_from_customer && f.role !== 'product'
+        (f) => f.required && !f.hide_from_customer && f.role !== 'product' && f.type !== 'formula'
       )
       if (requiredFields.some((f) => !scheduleData?.[f.key])) return false
     }
@@ -166,6 +167,8 @@
     if (product.has_variants && !selectedVariant) return
     addToCart(product, selectedVariant, selectedQuantity, scheduleData)
     selectedQuantity = 1
+    selectedVariant = null
+    scheduleFormKey++
   }
 </script>
 
@@ -291,13 +294,15 @@
             {/if}
 
             {#if product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)}
-              <ScheduleForm
-                config={product.schedule_config}
-                productSlug={product.slug}
-                productLabel={productLabel}
-                basePrice={currentPrice}
-                onchange={(d) => { scheduleData = d }}
-              />
+              {#key scheduleFormKey}
+                <ScheduleForm
+                  config={product.schedule_config}
+                  productSlug={product.slug}
+                  productLabel={productLabel}
+                  basePrice={currentPrice}
+                  onchange={(d) => { scheduleData = d }}
+                />
+              {/key}
             {/if}
 
             {#if scheduleExtraAmount > 0}

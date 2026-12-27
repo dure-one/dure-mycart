@@ -30,12 +30,18 @@
 
   let { config, productLabel, basePrice, onchange }: Props = $props()
 
-  function computeFormula(expr: string): number {
-    const numVars: Record<string, number> = { price: basePrice ?? 0 }
+  function recomputeFormulas(d: Record<string, unknown>): Record<string, unknown> {
+    const result = { ...d }
     for (const f of config.fields) {
-      if (f.type === 'number') numVars[f.key] = Number(data[f.key] ?? 0)
+      if (f.type === 'formula' && f.default_value) {
+        const vars: Record<string, number> = { price: basePrice ?? 0 }
+        for (const nf of config.fields) {
+          if (nf.type === 'number') vars[nf.key] = Number(result[nf.key] ?? 0)
+        }
+        result[f.key] = evalFormula(f.default_value, vars)
+      }
     }
-    return evalFormula(expr, numVars)
+    return result
   }
 
   let data = $state<Record<string, unknown>>({})
@@ -48,10 +54,12 @@
   $effect(() => {
     const seed: Record<string, unknown> = {}
     for (const f of visibleFields) {
-      if (!(f.key in data)) seed[f.key] = f.default_value ?? ''
+      if (!(f.key in data)) seed[f.key] = f.type === 'formula' ? 0 : (f.default_value ?? '')
     }
     if (Object.keys(seed).length > 0) {
-      data = { ...data, ...seed }
+      const seeded = recomputeFormulas({ ...data, ...seed })
+      data = seeded
+      onchange(data)
     }
   })
 
@@ -69,7 +77,7 @@
   })
 
   function update(key: string, value: unknown) {
-    data = { ...data, [key]: value }
+    data = recomputeFormulas({ ...data, [key]: value })
     onchange(data)
   }
 
@@ -151,7 +159,9 @@
         />
       {:else if field.type === 'formula'}
         <div class="w-full border-4 border-black bg-gray-50 px-3 py-2 text-sm font-black tabular-nums">
-          {field.default_value ? computeFormula(field.default_value).toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'}
+          {typeof data[field.key] === 'number' && (data[field.key] as number) !== 0
+            ? (data[field.key] as number).toLocaleString(undefined, { maximumFractionDigits: 4 })
+            : '—'}
         </div>
       {:else}
         <input

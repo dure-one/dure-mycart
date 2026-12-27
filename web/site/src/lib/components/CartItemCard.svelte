@@ -80,7 +80,7 @@
     {/if}
     {#if item.schedule_data && Object.keys(item.schedule_data).length > 0}
       <dl class="mb-2 space-y-0.5 text-xs text-gray-600 border-l-4 border-black pl-2">
-        {#each item.schedule_config?.fields?.filter((f) => !f.hide_from_customer && f.role !== 'product' && item.schedule_data![f.key]) ?? [] as field (field.key)}
+        {#each item.schedule_config?.fields?.filter((f) => !f.hide_from_customer && f.role !== 'product' && f.type !== 'formula' && item.schedule_data![f.key]) ?? [] as field (field.key)}
           {@const val = item.schedule_data![field.key]}
           <div class="flex gap-1">
             <dt class="font-black shrink-0">{field.label}:</dt>
