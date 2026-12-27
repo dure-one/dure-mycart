@@ -4,11 +4,17 @@
   import PostcodeInput from './PostcodeInput.svelte'
   import SmallorderDialog from './SmallorderDialog.svelte'
   import type { SmallorderItem } from './SmallorderDialog.svelte'
-  import { translate } from '$lib/i18n'
+  import { translate, locale } from '$lib/i18n'
   import { formatScheduleDate } from '$lib/utils/formatDate'
   import { evalFormula } from '$lib/utils/cart'
+  import { formatCurrencyWithTruncation } from '$lib/utils/currency'
+  import { settingsStore } from '$lib/stores/settings'
 
   let t = $derived($translate)
+  let currentLocale = $derived($locale)
+  let truncationSettings = $derived($settingsStore?.payment?.truncation)
+  let numberFormat = $derived($settingsStore?.payment?.number_format)
+  let symbolMode = $derived($settingsStore?.payment?.symbol_display?.storefront)
 
   const KRP_TYPE_LABELS: Record<string, string> = {
     KRP_COURIER: '늘찬배달업',
@@ -25,10 +31,11 @@
     productSlug?: string
     productLabel?: string
     basePrice?: number
+    currency?: string
     onchange: (data: Record<string, unknown>) => void
   }
 
-  let { config, productLabel, basePrice, onchange }: Props = $props()
+  let { config, productLabel, basePrice, currency, onchange }: Props = $props()
 
   function recomputeFormulas(d: Record<string, unknown>): Record<string, unknown> {
     const result = { ...d }
@@ -162,7 +169,7 @@
       {:else if field.type === 'formula'}
         <div class="w-full border-4 border-black bg-gray-50 px-3 py-2 text-sm font-black tabular-nums">
           {typeof data[field.key] === 'number' && (data[field.key] as number) !== 0
-            ? (data[field.key] as number).toLocaleString(undefined, { maximumFractionDigits: 4 })
+            ? formatCurrencyWithTruncation(data[field.key] as number, currency || 'USD', 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)
             : '—'}
         </div>
       {:else}

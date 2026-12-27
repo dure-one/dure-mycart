@@ -302,6 +302,7 @@
                   productSlug={product.slug}
                   productLabel={productLabel}
                   basePrice={currentPrice}
+                  currency={currency}
                   onchange={(d) => { scheduleData = d }}
                 />
               {/key}
