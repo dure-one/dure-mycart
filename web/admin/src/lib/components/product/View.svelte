@@ -31,7 +31,7 @@
 
   let product = $state<Product | null>(null)
   let loading = $state(true)
-  let lastProductId = $state<string | null>(null)
+  let lastProductId = $state<string | null>(drawer?.product?.id ?? null)
 
   async function loadProduct() {
     if (!drawer?.product?.id) return

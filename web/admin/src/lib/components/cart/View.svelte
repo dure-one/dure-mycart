@@ -27,7 +27,7 @@
 
   let cart = $state<CartDetail | null>(null)
   let loading = $state(true)
-  let lastCartId = $state<string | null>(null)
+  let lastCartId = $state<string | null>(drawer?.cart?.id ?? null)
 
   async function loadCart() {
     if (!drawer?.cart?.id) return
