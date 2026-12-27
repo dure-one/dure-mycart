@@ -84,6 +84,7 @@
     "inStock": "有货",
     "outOfStock": "缺货",
     "variantNotAvailable": "此组合不可用",
+    "selectVariant": "请选择选项",
     "selectOptions": "选择选项",
     "details": "详情",
     "quantity": "数量",

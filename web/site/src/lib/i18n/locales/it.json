@@ -84,6 +84,7 @@
     "inStock": "DISPONIBILE",
     "outOfStock": "NON DISPONIBILE",
     "variantNotAvailable": "QUESTA COMBINAZIONE NON È DISPONIBILE",
+    "selectVariant": "SELEZIONA UN'OPZIONE",
     "selectOptions": "SCEGLI LE OPZIONI",
     "details": "DETTAGLI",
     "quantity": "QUANTITÀ",

@@ -83,9 +83,7 @@
       const requiredFields = (product.schedule_config.fields ?? []).filter(
         (f) => f.required && !f.hide_from_customer && f.role !== 'product' && f.type !== 'formula'
       )
-      const missing = requiredFields.filter((f) => !scheduleData?.[f.key])
-      console.log('[canAddToCart] schedule check', { requiredFields: requiredFields.map(f=>f.key), missing: missing.map(f=>f.key), scheduleData })
-      if (missing.length > 0) return false
+      if (requiredFields.some((f) => !scheduleData?.[f.key])) return false
     }
     return true
   })
@@ -167,12 +165,10 @@
   function handleAddToCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
-    console.log('[AddToCart] PAYLOAD', { productId: product.id, selectedVariant, selectedQuantity, scheduleData, currentPrice, canAddToCart })
     addToCart(product, selectedVariant, selectedQuantity, scheduleData)
     selectedQuantity = 1
     selectedVariant = null
     scheduleFormKey++
-    console.log('[AddToCart] RESET done, scheduleFormKey=', scheduleFormKey)
   }
 </script>
 
@@ -270,13 +266,15 @@
 
             {#if product.has_variants && product.options && product.variants}
               <div class="mb-6">
-                <VariantSelector
-                  options={product.options}
-                  variants={product.variants}
-                  basePrice={product.amount}
-                  {currency}
-                  onVariantChange={handleVariantChange}
-                />
+                {#key scheduleFormKey}
+                  <VariantSelector
+                    options={product.options}
+                    variants={product.variants}
+                    basePrice={product.amount}
+                    {currency}
+                    onVariantChange={handleVariantChange}
+                  />
+                {/key}
               </div>
             {/if}
 
@@ -320,15 +318,6 @@
               </div>
             {/if}
 
-            <!-- DEBUG: remove after diagnosis -->
-            <details class="mb-2 border-2 border-dashed border-orange-400 p-2 text-xs">
-              <summary class="cursor-pointer font-black text-orange-600">DEBUG: cart button state</summary>
-              <div class="mt-1 font-mono text-orange-800 break-all space-y-1">
-                <div>canAddToCart: <strong>{canAddToCart}</strong></div>
-                <div>currentPrice: <strong>{currentPrice}</strong></div>
-                <div>scheduleData: {JSON.stringify(scheduleData)}</div>
-              </div>
-            </details>
             <ProductCartButton disabled={!canAddToCart} onToggle={handleAddToCart} />
           </div>
         </div>
