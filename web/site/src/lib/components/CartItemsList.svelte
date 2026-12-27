@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { CartItem } from '$lib/types/models'
+  import type { CartItem, Product } from '$lib/types/models'
   import CartItemCard from '$lib/components/CartItemCard.svelte'
   import { cartStore } from '$lib/stores/cart'
   import { getItemKey } from '$lib/utils/checkout'
   import { translate } from '$lib/i18n'
+  import { apiGet } from '$lib/utils/api'
 
-  // Reactive translation function
   let t = $derived($translate)
 
   interface Props {
@@ -15,14 +15,30 @@
 
   let { cart, highlightedItems }: Props = $props()
 
-  function isScheduleStale(item: CartItem): boolean {
-    if (!item.schedule_config?.fields) return false
-    const req = item.schedule_config.fields.filter(
-      (f) => f.required && !f.hide_from_customer && f.role !== 'product'
-    )
+  // keyed by product id
+  let liveProducts = $state<Record<string, Product>>({})
+
+  $effect(() => {
+    const slugs = [...new Set(cart.map((i) => i.slug))]
+    const missing = slugs.filter((s) => !Object.values(liveProducts).some((p) => p.slug === s))
+    for (const slug of missing) {
+      apiGet<Product>(`/api/products/${slug}`).then((res) => {
+        if (res.success && res.result) {
+          liveProducts = { ...liveProducts, [res.result.id]: res.result }
+        }
+      })
+    }
+  })
+
+  function isStale(item: CartItem): boolean {
+    const live = liveProducts[item.id]
+    // Use live product config if available, fall back to stored config
+    const fields = live?.schedule_config?.fields ?? item.schedule_config?.fields
+    if (!fields) return false
+    const req = fields.filter((f: any) => f.required && !f.hide_from_customer && f.role !== 'product')
     if (!req.length) return false
     if (!item.schedule_data) return true
-    return req.some((f) => !item.schedule_data![f.key])
+    return req.some((f: any) => !item.schedule_data![f.key])
   }
 </script>
 
@@ -38,7 +54,7 @@
         highlighted={highlightedItems.has(getItemKey(item))}
         needsDeletion={item.needsDeletion || false}
       />
-      {#if isScheduleStale(item)}
+      {#if isStale(item)}
         <div class="border-4 border-red-600 bg-red-50 px-4 py-3">
           <p class="text-sm font-black uppercase tracking-wider text-red-700">
             {t('cart.itemOutdated')}
