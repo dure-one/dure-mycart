@@ -118,6 +118,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	// carts
 	carts := c.Group("/api/_/carts", middleware.JWTProtected())
 	carts.Get("/", handlers.Carts)
+	carts.Get("/schedule", handlers.CartsSchedule)
 	carts.Get("/:cart_id<len(15)>", handlers.Cart)
 	carts.Post("/:cart_id<len(15)>/mail", handlers.CartSendMail)
 

@@ -329,3 +329,15 @@ export interface Category {
   name: string
   children?: Category[]
 }
+
+export interface ScheduleEvent {
+  cart_id: string
+  email: string
+  amount_total: number
+  currency: string
+  payment_status: string
+  event_time: string
+  event_end?: string
+  product_id: string
+  product_names: string[]
+}
