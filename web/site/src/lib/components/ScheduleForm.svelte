@@ -38,7 +38,9 @@
         for (const nf of config.fields) {
           if (nf.type === 'number') vars[nf.key] = Number(result[nf.key] ?? 0)
         }
-        result[f.key] = evalFormula(f.default_value, vars)
+        const computed = evalFormula(f.default_value, vars)
+        console.log('[ScheduleForm] formula recompute', { field: f.key, expr: f.default_value, vars, result: computed, basePrice })
+        result[f.key] = computed
       }
     }
     return result
@@ -58,6 +60,7 @@
     }
     if (Object.keys(seed).length > 0) {
       const seeded = recomputeFormulas({ ...data, ...seed })
+      console.log('[ScheduleForm] SEED', { basePrice, seed, seeded })
       data = seeded
       onchange(data)
     }
@@ -77,7 +80,9 @@
   })
 
   function update(key: string, value: unknown) {
-    data = recomputeFormulas({ ...data, [key]: value })
+    const updated = recomputeFormulas({ ...data, [key]: value })
+    console.log('[ScheduleForm] UPDATE', { key, value, basePrice, result: updated })
+    data = updated
     onchange(data)
   }
 
@@ -176,4 +181,16 @@
       {/if}
     </div>
   {/each}
+
+  <!-- DEBUG: remove after diagnosis -->
+  <details class="mt-3 border-2 border-dashed border-orange-400 p-2 text-xs">
+    <summary class="cursor-pointer font-black text-orange-600">DEBUG: schedule state</summary>
+    <div class="mt-1 space-y-1 font-mono text-orange-800 break-all">
+      <div>basePrice: <strong>{basePrice ?? 'undefined'}</strong></div>
+      {#each config.fields.filter(f => f.type === 'formula') as f (f.key)}
+        <div>formula[{f.key}] expr="{f.default_value}" → value=<strong>{data[f.key] ?? 'undefined'}</strong></div>
+      {/each}
+      <div>data: {JSON.stringify(data)}</div>
+    </div>
+  </details>
 </div>
