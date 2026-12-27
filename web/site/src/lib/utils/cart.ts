@@ -22,6 +22,45 @@ export function computeScheduleExtraAmount(scheduleData?: Record<string, unknown
 }
 
 /**
+ * Always adds to cart (never removes). For schedule products without real variants,
+ * uses a UUID variant_id so each schedule selection is a separate cart entry.
+ */
+export function addToCart(
+  product: Product,
+  selectedVariant?: ProductVariant | null,
+  quantity: number = 1,
+  scheduleData?: Record<string, unknown>
+): void {
+  const image = product.images?.[0] ? { name: product.images[0].name, ext: product.images[0].ext } : null
+  const finalAmount = selectedVariant
+    ? product.amount + selectedVariant.price_surcharge
+    : product.amount
+  const variantName = selectedVariant
+    ? Object.entries(selectedVariant.option_values).map(([k, v]) => `${k}: ${v}`).join(', ')
+    : undefined
+  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config)
+
+  // Schedule products without real variants: UUID = each selection → separate cart entry.
+  const hasScheduleFields = !!(product.schedule_config?.fields?.length)
+  const variant_id = selectedVariant?.id ?? (hasScheduleFields ? crypto.randomUUID() : undefined)
+
+  cartStore.add({
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    amount: finalAmount,
+    quantity,
+    image,
+    variant_id,
+    variant_name: variantName,
+    digital: product.digital,
+    schedule_data: scheduleData,
+    schedule_config: product.schedule_config,
+    schedule_extra_amount: scheduleExtra || undefined,
+  })
+}
+
+/**
  * Toggles product in cart (adds or removes)
  * @param product - Product to add/remove
  * @param cartItems - Current cart items to check availability

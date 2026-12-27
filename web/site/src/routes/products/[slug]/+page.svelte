@@ -5,7 +5,7 @@
   import { cartStore } from '$lib/stores/cart'
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import { settingsStore } from '$lib/stores/settings'
-  import { toggleCartItem, computeScheduleExtraAmount } from '$lib/utils/cart'
+  import { addToCart, computeScheduleExtraAmount } from '$lib/utils/cart'
   import { chargesStock } from '$lib/utils/digital'
   import { updateSEOTags } from '$lib/utils/seo'
   import { isBrowser } from '$lib/utils/browser'
@@ -62,18 +62,7 @@
   let cart = $derived($cartStore)
   let accountEnabled = $derived($settingsStore?.account?.enabled === true)
 
-  let cartItem = $derived.by(() => {
-    const p = product
-    if (!p) return null
-    if (p.has_variants) {
-      const v = selectedVariant
-      return v ? cart.find((item) => item.id === p.id && item.variant_id === v.id) : null
-    }
-    return cart.find((item) => item.id === p.id && !item.variant_id)
-  })
 
-  let inCart = $derived(!!cartItem)
-  let currentQuantity = $derived(cartItem?.quantity || 1)
 
   let productCartItems = $derived.by(() => {
     const p = product
@@ -160,52 +149,25 @@
     selectedVariant = variant
   }
 
-  // Sync selectedQuantity with cart when item added/removed
-  $effect(() => {
-    if (cartItem) {
-      selectedQuantity = cartItem.quantity
-    } else {
-      selectedQuantity = 1
-    }
-  })
-
   function handleQuantityIncrement() {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.incrementQuantity(product!.id, variantId)
-    } else {
-      selectedQuantity++
-    }
+    selectedQuantity++
   }
 
   function handleQuantityDecrement() {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.decrementQuantity(product!.id, variantId)
-    } else {
-      selectedQuantity = Math.max(1, selectedQuantity - 1)
-    }
+    selectedQuantity = Math.max(1, selectedQuantity - 1)
   }
 
   function handleQuantityChange(newQty: number) {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.updateQuantity(product!.id, variantId, newQty)
-    } else {
-      selectedQuantity = newQty
-    }
+    selectedQuantity = newQty
   }
 
-  function handleToggleCart() {
+  function handleAddToCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
-    const wasInCart = inCart
-    toggleCartItem(product, cart, selectedVariant, selectedQuantity, scheduleData)
-    if (!wasInCart) {
-      scheduleData = undefined
-      selectedQuantity = 1
-      scheduleFormKey++
-    }
+    addToCart(product, selectedVariant, selectedQuantity, scheduleData)
+    scheduleData = undefined
+    selectedQuantity = 1
+    scheduleFormKey++
   }
 </script>
 
@@ -320,7 +282,7 @@
                 </label>
                 <div class="flex justify-center">
                   <QuantityInput
-                    quantity={inCart ? currentQuantity : selectedQuantity}
+                    quantity={selectedQuantity}
                     onIncrement={handleQuantityIncrement}
                     onDecrement={handleQuantityDecrement}
                     onChange={handleQuantityChange}
@@ -352,7 +314,7 @@
               </div>
             {/if}
 
-            <ProductCartButton {inCart} disabled={!canAddToCart} onToggle={handleToggleCart} />
+            <ProductCartButton disabled={!canAddToCart} onToggle={handleAddToCart} />
           </div>
         </div>
       </div>
