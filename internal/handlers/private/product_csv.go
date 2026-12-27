@@ -235,11 +235,23 @@ func ExportProducts(c fiber.Ctx) error {
 		return webutil.StatusInternalServerError(c)
 	}
 
-	// Build category system ID→name map for export
+	// Build category system ID→name map and category ID→system name map for export
 	systemNames := map[string]string{}
 	if systems, err := db.CategoryQueries.ListCategorySystems(c.Context()); err == nil {
 		for _, s := range systems {
 			systemNames[s.ID] = s.Name
+		}
+	}
+	// catSystemNames maps each category's leaf ID to its system name, for custom categories.
+	catSystemNames := map[string]string{}
+	if rows, err := db.ProductQueries.DB.QueryContext(c.Context(),
+		`SELECT c.id, cs.name FROM category c JOIN category_system cs ON cs.id = c.system_id`); err == nil {
+		defer rows.Close()
+		for rows.Next() {
+			var catID, sysName string
+			if err := rows.Scan(&catID, &sysName); err == nil {
+				catSystemNames[catID] = sysName
+			}
 		}
 	}
 
@@ -247,8 +259,8 @@ func ExportProducts(c fiber.Ctx) error {
 	c.Set("Content-Type", "text/csv")
 	c.Set("Content-Disposition", "attachment; filename=products.csv")
 
-	// Write CSV header
-	header := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active,category_path,category_system,schedule_config\n"
+	// Write CSV header — category_path now carries "SYSTEM_NAME > path" (no separate system column)
+	header := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active,category_path,schedule_config\n"
 	if _, err := c.Write([]byte(header)); err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
@@ -256,8 +268,10 @@ func ExportProducts(c fiber.Ctx) error {
 
 	// Write product rows
 	for _, product := range products.Products {
-		// Load full product data when variants or category system ID is needed
-		if product.HasVariants || product.CategoryPath != "" {
+		// Load full product data when variants or a category is set.
+		// ListProducts only populates CategoryPath/ScheduleConfig; it omits CategorySystemID,
+		// CustomCategoryPath, CustomCategoryNamePath, and variant details — all needed for export.
+		if product.HasVariants || product.CategoryID != "" {
 			fullProduct, err := db.Product(c.Context(), true, product.ID)
 			if err != nil {
 				log.ErrorStack(err)
@@ -267,7 +281,7 @@ func ExportProducts(c fiber.Ctx) error {
 			}
 		}
 
-		row := productCSVRow(product, systemNames)
+		row := productCSVRow(product, systemNames, catSystemNames)
 
 		if _, err := c.Write([]byte(row)); err != nil {
 			log.ErrorStack(err)
@@ -279,18 +293,37 @@ func ExportProducts(c fiber.Ctx) error {
 }
 
 // productCSVRow renders one product as a CSV line.
-func productCSVRow(product models.Product, systemNames map[string]string) string {
+// catSystemNames maps each category leaf ID to its category-system name.
+func productCSVRow(product models.Product, systemNames, catSystemNames map[string]string) string {
 	active := "false"
 	if product.Active {
 		active = "true"
 	}
 
-	systemName := ""
-	if product.CategorySystemID != nil {
-		if name, ok := systemNames[*product.CategorySystemID]; ok {
-			systemName = name
+	// Build "SYSTEM_NAME > category > path" for the category_path column.
+	// Custom category systems are stored in CustomCategoryNamePath; standard (Shopify)
+	// categories in CategoryPath. We always prepend the system name so that round-trip
+	// import can resolve the system without a separate column.
+	categoryFullPath := ""
+	if product.CustomCategoryID != nil && product.CustomCategoryNamePath != "" {
+		sysName := catSystemNames[*product.CustomCategoryID]
+		if sysName == "" {
+			sysName = *product.CustomCategoryID
+		}
+		categoryFullPath = sysName + " > " + product.CustomCategoryNamePath
+	} else if product.CategoryPath != "" {
+		sysName := ""
+		if product.CategorySystemID != nil {
+			if name, ok := systemNames[*product.CategorySystemID]; ok {
+				sysName = name
+			} else {
+				sysName = *product.CategorySystemID
+			}
+		}
+		if sysName != "" {
+			categoryFullPath = sysName + " > " + product.CategoryPath
 		} else {
-			systemName = *product.CategorySystemID
+			categoryFullPath = product.CategoryPath
 		}
 	}
 
@@ -301,7 +334,7 @@ func productCSVRow(product models.Product, systemNames map[string]string) string
 		}
 	}
 
-	return fmt.Sprintf("%s,%s,%s,%s,%s,%s,%d,%d,%s,%s,%s,%s,%s,%s,%s\n",
+	return fmt.Sprintf("%s,%s,%s,%s,%s,%s,%d,%d,%s,%s,%s,%s,%s,%s\n",
 		escapeCSV(product.Name),
 		escapeCSV(product.Slug),
 		escapeCSV(product.Brief),
@@ -314,8 +347,7 @@ func productCSVRow(product models.Product, systemNames map[string]string) string
 		escapeCSV(buildVariantsB3String(product)),
 		product.Digital.Type,
 		active,
-		escapeCSV(product.CategoryPath),
-		escapeCSV(systemName),
+		escapeCSV(categoryFullPath),
 		escapeCSV(scheduleJSON),
 	)
 }

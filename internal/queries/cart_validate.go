@@ -89,8 +89,10 @@ func validateCartItem(
 	}
 
 	// Handle variant validation
-	// For variant products, the variant's active status is checked, not the parent's
-	if requested.VariantID != nil && *requested.VariantID != "" {
+	// For variant products, the variant's active status is checked, not the parent's.
+	// A non-variant product may carry a client-generated variant_id (e.g. a UUID assigned
+	// per schedule selection to allow multiple entries in the cart); ignore it here.
+	if product.HasVariants && requested.VariantID != nil && *requested.VariantID != "" {
 		verr, item := validateVariantItem(index, requested, product)
 		return verr, item, nil
 	}

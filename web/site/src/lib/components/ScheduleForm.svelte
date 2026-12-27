@@ -5,6 +5,7 @@
   import SmallorderDialog from './SmallorderDialog.svelte'
   import type { SmallorderItem } from './SmallorderDialog.svelte'
   import { translate } from '$lib/i18n'
+  import { formatScheduleDate } from '$lib/utils/formatDate'
 
   let t = $derived($translate)
 
@@ -126,6 +127,9 @@
           oninput={(e) => update(field.key, (e.target as HTMLInputElement).value)}
           required={field.required}
         />
+        {#if data[field.key]}
+          <p class="mt-1 text-xs text-gray-500">{formatScheduleDate(data[field.key], 'datetime')}</p>
+        {/if}
       {:else if field.type === 'number'}
         <input
           id="sf-{field.key}"
