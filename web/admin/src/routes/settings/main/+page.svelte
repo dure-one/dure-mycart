@@ -8,6 +8,7 @@
   import { translate, locale, availableLocales, type Locale } from '$lib/i18n'
   import { DATE_FORMATS } from '$lib/config/dateFormats'
   import { formatDate } from '$lib/utils/formatDate'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { apiGet } from '$lib/utils/api'
   import SeoTextForm from './SeoTextForm.svelte'
   import SeoSitemapForm from './SeoSitemapForm.svelte'
@@ -94,6 +95,7 @@
     }
 
     await saveSettings('main', formData)
+    mainSettingsStore.update(s => ({ ...s, ...formData }))
     bustSiteSettingsCache()
   }
 
@@ -112,6 +114,7 @@
 
   async function handleDateFormatChange() {
     await saveSettings('main', formData)
+    mainSettingsStore.update(s => ({ ...s, date_time_format: formData.date_time_format }))
     bustSiteSettingsCache()
   }
 

@@ -6,6 +6,7 @@
   import { DRAWER_CLOSE_DELAY_MS } from '$lib/constants/ui'
   import { createDelayedReset } from '$lib/utils/delayedReset'
   import { apiGet, apiUpdate, formatDate, showMessage } from '$lib/utils'
+  import { mainSettingsStore } from '$lib/stores/main'
   import WafGeneral from './WafGeneral.svelte'
   import WafConfig from './WafConfig.svelte'
   import WafIpList from './WafIpList.svelte'
@@ -105,7 +106,7 @@
           <p><span class="text-gray-500">{t('waf.ruleset')}:</span> {settings.crs === 'lts' ? `${t('waf.crsLts')} (${status.crs_lts_version})` : `${t('waf.crsLatest')} (${status.crs_version})`}</p>
           <p><span class="text-gray-500">{t('waf.paranoiaLevel')}:</span> {settings.paranoia}</p>
           <p><span class="text-gray-500">{t('waf.refreshInterval')}:</span> {settings.refresh_hours}h</p>
-          <p><span class="text-gray-500">{t('waf.loadedAt')}:</span> {status.loaded_at ? formatDate(status.loaded_at) : '—'}</p>
+          <p><span class="text-gray-500">{t('waf.loadedAt')}:</span> {status.loaded_at ? formatDate(status.loaded_at, $mainSettingsStore.date_time_format) : '—'}</p>
         </div>
       </div>
     {/if}
