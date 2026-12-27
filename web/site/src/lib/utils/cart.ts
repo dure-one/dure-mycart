@@ -9,7 +9,9 @@ export function evalFormula(expr: string, vars: Record<string, number>): number 
   let sanitized = expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, (name) => String(vars[name] ?? 0))
   if (!/^[\d\s+\-*/().]+$/.test(sanitized)) return 0
   try {
-    return Number(new Function('return ' + sanitized)())
+    const result = Number(new Function('return ' + sanitized)())
+    if (!isFinite(result) || isNaN(result)) return 0
+    return Math.round(result * 10000) / 10000
   } catch {
     return 0
   }

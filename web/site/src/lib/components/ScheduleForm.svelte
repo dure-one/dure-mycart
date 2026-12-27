@@ -151,7 +151,7 @@
         />
       {:else if field.type === 'formula'}
         <div class="w-full border-4 border-black bg-gray-50 px-3 py-2 text-sm font-black tabular-nums">
-          {field.default_value ? computeFormula(field.default_value).toLocaleString() : '—'}
+          {field.default_value ? computeFormula(field.default_value).toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'}
         </div>
       {:else}
         <input

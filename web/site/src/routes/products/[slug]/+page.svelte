@@ -30,7 +30,6 @@
   let loading = $state(true)
   let selectedVariant = $state<ProductVariant | null>(null)
   let scheduleData = $state<Record<string, unknown> | undefined>(undefined)
-  let scheduleFormKey = $state(0)
   let selectedQuantity = $state(1)
 
   const breadcrumbLinks = $derived.by(() => {
@@ -166,9 +165,7 @@
     if (!product) return
     if (product.has_variants && !selectedVariant) return
     addToCart(product, selectedVariant, selectedQuantity, scheduleData)
-    scheduleData = undefined
     selectedQuantity = 1
-    scheduleFormKey++
   }
 </script>
 
@@ -294,15 +291,13 @@
             {/if}
 
             {#if product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)}
-              {#key scheduleFormKey}
-                <ScheduleForm
-                  config={product.schedule_config}
-                  productSlug={product.slug}
-                  productLabel={productLabel}
-                  basePrice={currentPrice}
-                  onchange={(d) => { scheduleData = d }}
-                />
-              {/key}
+              <ScheduleForm
+                config={product.schedule_config}
+                productSlug={product.slug}
+                productLabel={productLabel}
+                basePrice={currentPrice}
+                onchange={(d) => { scheduleData = d }}
+              />
             {/if}
 
             {#if scheduleExtraAmount > 0}
