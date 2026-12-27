@@ -5,7 +5,21 @@
 import { cartStore } from '$lib/stores/cart'
 import type { Product, CartItem, ProductVariant, ScheduleConfig } from '$lib/types/models'
 
-export function computeScheduleExtraAmount(scheduleData?: Record<string, unknown>, scheduleConfig?: ScheduleConfig | null): number {
+function evalFormula(expr: string, vars: Record<string, number>): number {
+  let sanitized = expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, (name) => String(vars[name] ?? 0))
+  if (!/^[\d\s+\-*/().]+$/.test(sanitized)) return 0
+  try {
+    return Number(new Function('return ' + sanitized)())
+  } catch {
+    return 0
+  }
+}
+
+export function computeScheduleExtraAmount(
+  scheduleData?: Record<string, unknown>,
+  scheduleConfig?: ScheduleConfig | null,
+  basePrice?: number
+): number {
   if (!scheduleData || !scheduleConfig?.fields) return 0
   let extra = 0
   for (const field of scheduleConfig.fields) {
@@ -16,6 +30,14 @@ export function computeScheduleExtraAmount(scheduleData?: Record<string, unknown
           extra += (it.unit_price ?? 0) * (it.quantity ?? 0)
         }
       }
+    } else if (field.type === 'formula' && field.formula) {
+      const numVars: Record<string, number> = { price: basePrice ?? 0 }
+      for (const f of scheduleConfig.fields) {
+        if (f.type === 'number') {
+          numVars[f.key] = Number(scheduleData[f.key] ?? 0)
+        }
+      }
+      extra += evalFormula(field.formula, numVars)
     }
   }
   return extra
@@ -38,7 +60,7 @@ export function addToCart(
   const variantName = selectedVariant
     ? Object.entries(selectedVariant.option_values).map(([k, v]) => `${k}: ${v}`).join(', ')
     : undefined
-  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config)
+  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount)
 
   // Schedule products without real variants: UUID = each selection → separate cart entry.
   const hasScheduleFields = !!(product.schedule_config?.fields?.length)
@@ -101,7 +123,7 @@ export function toggleCartItem(
           .join(', ')
       : undefined
 
-    const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config)
+    const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount)
     const cartItem: CartItem = {
       id: product.id,
       name: product.name,

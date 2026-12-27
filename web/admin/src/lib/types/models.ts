@@ -48,12 +48,13 @@ export interface ProductVariant {
 export interface ScheduleFieldDef {
   key: string
   label: string
-  type: 'text' | 'datetime' | 'duration' | 'number'
+  type: 'text' | 'datetime' | 'duration' | 'number' | 'formula'
   required: boolean
   hide_from_customer?: boolean
   role?: '' | 'product' | 'category' | 'smallorder' | 'address'
   default_value?: string
   source_category_id?: string
+  formula?: string
 }
 
 export interface FlatCategory {
@@ -99,6 +100,7 @@ export interface Product {
   category_path?: string
   category_system_id?: string | null
   custom_category_id?: string | null
+  custom_category_name_path?: string
   digital?: {
     type: 'file' | 'data' | 'api' | ''
     filled?: boolean

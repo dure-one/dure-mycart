@@ -88,7 +88,8 @@
     return true
   })
 
-  let scheduleExtraAmount = $derived(computeScheduleExtraAmount(scheduleData, product?.schedule_config))
+  let currentPrice = $derived(selectedVariant ? (product?.amount ?? 0) + selectedVariant.price_surcharge : (product?.amount ?? 0))
+  let scheduleExtraAmount = $derived(computeScheduleExtraAmount(scheduleData, product?.schedule_config, currentPrice))
 
   let productLabel = $derived.by(() => {
     if (!product) return undefined

@@ -62,12 +62,13 @@ export interface Digital {
 export interface ScheduleFieldDef {
   key: string
   label: string
-  type: 'text' | 'datetime' | 'duration' | 'number'
+  type: 'text' | 'datetime' | 'duration' | 'number' | 'formula'
   required: boolean
   hide_from_customer?: boolean
   role?: '' | 'product' | 'category' | 'smallorder' | 'address'
   default_value?: string
   source_category_id?: string
+  formula?: string
 }
 
 export interface FlatCategory {

@@ -21,6 +21,7 @@
     { value: 'datetime', label: 'datetime' },
     { value: 'duration', label: 'duration' },
     { value: 'number', label: 'number' },
+    { value: 'formula', label: 'formula' },
     { value: 'product', label: 'product' },
     { value: 'smallorder', label: 'smallorder' },
     { value: 'address', label: 'address' },
@@ -222,6 +223,15 @@
           value={field.default_value ?? ''}
           oninput={(e) => { field.default_value = (e.target as HTMLInputElement).value }}
         />
+        <!-- formula: expression input -->
+        {#if field.type === 'formula'}
+          <input
+            class="w-48 rounded border border-blue-300 bg-blue-50 px-1.5 py-1 text-xs dark:border-blue-600 dark:bg-blue-900/20"
+            placeholder="e.g. distance * price"
+            value={field.formula ?? ''}
+            oninput={(e) => { field.formula = (e.target as HTMLInputElement).value }}
+          />
+        {/if}
         <!-- smallorder: category selector -->
         {#if field.role === 'smallorder'}
           <SmallorderCategoryCombobox

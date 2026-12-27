@@ -109,10 +109,25 @@
           {/each}
         </DetailList>
         <DetailList name={t('products.attributes')}>
-          {#each product.attributes || [] as item (item)}
-            <div>{item}</div>
+          {#each product.attributes || [] as item (item.handle)}
+            <div>{item.title}: {item.value}</div>
           {/each}
         </DetailList>
+        {#if product.custom_category_name_path || product.category_path}
+          <DetailList name="Category">
+            {product.custom_category_name_path || product.category_path}
+          </DetailList>
+        {/if}
+        {#if product.schedule_config}
+          <DetailList name={t('products.scheduleConfig')}>
+            <div class="text-xs space-y-0.5">
+              <div>{product.schedule_config.krp_type} · {product.schedule_config.mode}{product.schedule_config.required ? ' · required' : ''}</div>
+              {#each product.schedule_config.fields as f (f.key)}
+                <div class="pl-2 text-zinc-500">{f.key} ({f.type}{f.formula ? `: ${f.formula}` : ''}) — {f.label}{f.required ? ' *' : ''}</div>
+              {/each}
+            </div>
+          </DetailList>
+        {/if}
         <DetailList name={t('common.created')}>{formatDate(product.created, $mainSettingsStore.date_time_format)}</DetailList>
         {#if product.updated}
           <DetailList name={t('common.updated')}>{formatDate(product.updated, $mainSettingsStore.date_time_format)}</DetailList>
