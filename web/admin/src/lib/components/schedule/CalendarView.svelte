@@ -46,30 +46,37 @@
     events: [] as any[],
     datesSet: async (info: { start: Date; end: Date }) => {
       loading = true
-      const result = await loadData<{ events: ScheduleEvent[] }>(
-        `/api/_/carts/schedule?start=${fmt(info.start)}&end=${fmt(info.end)}`,
-        t('carts.failedToLoad')
-      )
-      const evs = result?.events ?? []
-      const seen = new Set<string>()
-      const resources: { id: string; title: string }[] = []
-      for (const ev of evs) {
-        if (ev.product_id && !seen.has(ev.product_id)) {
-          seen.add(ev.product_id)
-          resources.push({ id: ev.product_id, title: ev.product_names[0] ?? ev.product_id })
+      try {
+        const result = await loadData<{ events: ScheduleEvent[] }>(
+          `/api/_/carts/schedule?start=${fmt(info.start)}&end=${fmt(info.end)}`,
+          t('carts.failedToLoad')
+        )
+        const evs = result?.events ?? []
+        const seen = new Set<string>()
+        const resources: { id: string; title: string }[] = []
+        for (const ev of evs) {
+          const names = ev.product_names ?? []
+          if (ev.product_id && !seen.has(ev.product_id)) {
+            seen.add(ev.product_id)
+            resources.push({ id: ev.product_id, title: names[0] ?? ev.product_id })
+          }
         }
+        options.resources = resources
+        options.events = evs.map(ev => {
+          const names = ev.product_names ?? []
+          return {
+            id: ev.cart_id,
+            resourceId: ev.product_id,
+            start: ev.event_time,
+            end: ev.event_end ?? ev.event_time,
+            title: ev.email.split('@')[0] + (names[0] ? ` · ${names[0]}` : ''),
+            color: statusColor(ev.payment_status),
+            extendedProps: { cart_id: ev.cart_id },
+          }
+        })
+      } finally {
+        loading = false
       }
-      options.resources = resources
-      options.events = evs.map(ev => ({
-        id: ev.cart_id,
-        resourceId: ev.product_id,
-        start: ev.event_time,
-        end: ev.event_end ?? ev.event_time,
-        title: ev.email.split('@')[0] + (ev.product_names[0] ? ` · ${ev.product_names[0]}` : ''),
-        color: statusColor(ev.payment_status),
-        extendedProps: { cart_id: ev.cart_id },
-      }))
-      loading = false
     },
     eventClick: (info: { event: { extendedProps: { cart_id: string } } }) => {
       onevent?.(info.event.extendedProps.cart_id)

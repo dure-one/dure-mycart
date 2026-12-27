@@ -66,7 +66,7 @@ func (q *CartQueries) CartsForSchedule(ctx context.Context, rangeStart, rangeEnd
 		var eventTime string
 		var eventEnd *string
 		var firstProductID string
-		var names []string
+		names := []string{}
 
 		for _, item := range cart.Cart {
 			if item.ScheduleData == nil {
