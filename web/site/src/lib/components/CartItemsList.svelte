@@ -16,10 +16,13 @@
   let { cart, highlightedItems }: Props = $props()
 
   function isScheduleStale(item: CartItem): boolean {
-    if (!item.schedule_config?.fields || !item.schedule_data) return false
-    return item.schedule_config.fields.some(
-      (f) => f.required && !f.hide_from_customer && f.role !== 'product' && !item.schedule_data![f.key]
+    if (!item.schedule_config?.fields) return false
+    const req = item.schedule_config.fields.filter(
+      (f) => f.required && !f.hide_from_customer && f.role !== 'product'
     )
+    if (!req.length) return false
+    if (!item.schedule_data) return true
+    return req.some((f) => !item.schedule_data![f.key])
   }
 </script>
 
