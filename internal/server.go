@@ -210,13 +210,14 @@ func wrapGetCertificate(m *autocert.Manager) func(*tls.ClientHelloInfo) (*tls.Ce
 	return func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
 		cert, err := m.GetCertificate(hello)
 		if err != nil {
-			var acmeErr *acme.Error
-			if errors.As(err, &acmeErr) || strings.Contains(err.Error(), "rateLimited") ||
-				strings.Contains(err.Error(), "too many certificates") {
-				SetACMEError(err)
-			}
 			if lg := logger(); lg != nil {
 				lg.Error().Err(err).Msg("[AUTOCERT] certificate error")
+			}
+			// Benign: client sent no SNI, an unknown host, or an invalid name.
+			// These are scanner/bot noise — do not mark the container unhealthy.
+			if !strings.HasPrefix(err.Error(), "acme/autocert:") {
+				// Real failure: CA rejection, network error, context deadline, etc.
+				SetACMEError(err)
 			}
 			return nil, err
 		}
