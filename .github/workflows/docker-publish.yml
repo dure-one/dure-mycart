@@ -81,6 +81,8 @@ jobs:
             VERSION=${{ steps.git-version.outputs.version }}
             GIT_COMMIT=${{ github.sha }}
             BUILD_DATE=${{ github.event.head_commit.timestamp }}
+          secrets: |
+            github_token=${{ secrets.GITHUB_TOKEN }}
           labels: |
             ${{ steps.meta.outputs.labels }}
             io.artifacthub.package.readme-url=https://raw.githubusercontent.com/dure-one/dure-mycart/main/xmpp-proxy-stack/README.md

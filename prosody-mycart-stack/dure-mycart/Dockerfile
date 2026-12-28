@@ -15,7 +15,7 @@ COPY scripts ./scripts
 
 # Copy package files for better caching (bun needs package.json + bun.lockb)
 COPY web/admin/package.json web/admin/bun.lockb ./web/admin/
-COPY web/site/package.json web/site/bun.lockb ./web/site/
+COPY web/site/package.json web/site/bun.lockb web/site/.npmrc ./web/site/
 
 # Install dependencies
 # Note: postinstall script checks platform and exits early on non-BSD systems
@@ -23,7 +23,9 @@ WORKDIR /app/web/admin
 RUN bun install --frozen-lockfile
 
 WORKDIR /app/web/site
-RUN bun install --frozen-lockfile
+RUN --mount=type=secret,id=github_token \
+    GITHUB_TOKEN=$(cat /run/secrets/github_token) \
+    bun install --frozen-lockfile
 
 # Copy source and build
 WORKDIR /app
