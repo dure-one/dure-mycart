@@ -47,7 +47,7 @@ func TestCacheControl(t *testing.T) {
 			path:           "/api/products",
 			method:         fiber.MethodGet,
 			responseStatus: 200,
-			want:           "public, s-maxage=300, stale-while-revalidate=86400",
+			want:           "no-cache, public, s-maxage=300, stale-while-revalidate=86400",
 			wantVary:       "Accept-Encoding, Accept",
 		},
 		{
@@ -55,7 +55,7 @@ func TestCacheControl(t *testing.T) {
 			path:           "/api/products/foo-bar",
 			method:         fiber.MethodGet,
 			responseStatus: 200,
-			want:           "public, s-maxage=300, stale-while-revalidate=86400",
+			want:           "no-cache, public, s-maxage=300, stale-while-revalidate=86400",
 			wantVary:       "Accept-Encoding, Accept",
 		},
 		{

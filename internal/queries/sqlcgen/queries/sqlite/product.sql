@@ -50,7 +50,8 @@ SELECT
         WHERE product_id = product.id AND (CAST(sqlc.arg(private) AS BOOLEAN) OR active = TRUE)), '') AS TEXT) AS variants,
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     product.category_id,
-    product.category_path
+    product.category_path,
+    product.schedule_config
 FROM product
 WHERE product.deleted = FALSE
   AND (CAST(sqlc.arg(private) AS BOOLEAN)
@@ -93,7 +94,8 @@ SELECT
     product.category_system_id,
     product.custom_category_id,
     product.custom_category_path,
-    product.custom_category_name_path
+    product.custom_category_name_path,
+    product.schedule_config
 FROM product
 WHERE product.id = sqlc.arg(id);
 
@@ -117,7 +119,8 @@ SELECT
     product.category_system_id,
     product.custom_category_id,
     product.custom_category_path,
-    product.custom_category_name_path
+    product.custom_category_name_path,
+    product.schedule_config
 FROM product
 WHERE product.slug = sqlc.arg(slug) AND product.deleted = FALSE AND product.active = TRUE;
 
@@ -248,12 +251,12 @@ INSERT INTO product (
 INSERT INTO product (
     id, name, amount, slug, metadata, attribute, brief, "desc", digital,
     quantity, sku, seo, active,
-    category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path
+    category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, schedule_config
 ) VALUES (
     sqlc.arg(id), sqlc.arg(name), CAST(sqlc.arg(amount) AS INTEGER), sqlc.arg(slug),
     sqlc.arg(metadata), sqlc.arg(attribute), sqlc.arg(brief), sqlc.arg(description), sqlc.narg(digital),
     CAST(sqlc.arg(quantity) AS INTEGER), sqlc.narg(sku), sqlc.arg(seo), CAST(sqlc.arg(active) AS BOOLEAN),
-    sqlc.arg(category_id), sqlc.arg(category_path), sqlc.narg(category_system_id), sqlc.narg(custom_category_id), sqlc.arg(custom_category_path), sqlc.arg(custom_category_name_path)
+    sqlc.arg(category_id), sqlc.arg(category_path), sqlc.narg(category_system_id), sqlc.narg(custom_category_id), sqlc.arg(custom_category_path), sqlc.arg(custom_category_name_path), sqlc.narg(schedule_config)
 )
 RETURNING CAST(COALESCE(strftime('%s', created), 0) AS INTEGER) AS created;
 
@@ -276,6 +279,7 @@ UPDATE product SET
     custom_category_id = sqlc.narg(custom_category_id),
     custom_category_path = sqlc.arg(custom_category_path),
     custom_category_name_path = sqlc.arg(custom_category_name_path),
+    schedule_config = sqlc.narg(schedule_config),
     updated = CURRENT_TIMESTAMP
 WHERE id = sqlc.arg(id);
 

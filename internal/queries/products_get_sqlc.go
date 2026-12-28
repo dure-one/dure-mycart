@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	pggen "github.com/dure-one/dure-mycart/internal/queries/sqlcgen/postgres"
@@ -112,6 +113,15 @@ func productFromDetailRow(r pggen.ProductDetailByIDRow, private bool) (*models.P
 	}
 	product.CustomCategoryPath = r.CustomCategoryPath
 	product.CustomCategoryNamePath = r.CustomCategoryNamePath
+
+	if r.ScheduleConfig.Valid && r.ScheduleConfig.String != "" {
+		cfg := &models.ScheduleConfig{}
+		if err := json.Unmarshal([]byte(r.ScheduleConfig.String), cfg); err != nil {
+			log.Printf("warn: decode schedule_config for product %s: %v", product.ID, err)
+		} else {
+			product.ScheduleConfig = cfg
+		}
+	}
 
 	return product, nil
 }

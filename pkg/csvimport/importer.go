@@ -168,8 +168,6 @@ func (c *CSVImporter) Import(ctx context.Context, products []models.Product) (*I
 				}
 			}
 
-			catIDNull := sql.NullString{String: catID, Valid: catID != ""}
-			catPathNull := sql.NullString{String: product.CategoryPath, Valid: product.CategoryPath != ""}
 			catSysNull := sql.NullString{}
 			if product.CategorySystemID != nil {
 				catSysNull = sql.NullString{String: *product.CategorySystemID, Valid: true}
@@ -180,7 +178,7 @@ func (c *CSVImporter) Import(ctx context.Context, products []models.Product) (*I
 			_, err = c.db.ExecContext(ctx, query,
 				product.ID, product.Name, product.Slug, product.Description,
 				product.Amount, product.Quantity, product.Digital.Type, product.Active, false,
-				catIDNull, catPathNull, catSysNull, schedJSON)
+				catID, product.CategoryPath, catSysNull, schedJSON)
 
 			if err != nil {
 				result.Errors = append(result.Errors, Error{
