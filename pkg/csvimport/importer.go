@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"encoding/csv"
+	"encoding/json"
 	"fmt"
 	"io"
 	"strings"
 
 	"github.com/dure-one/dure-mycart/internal/models"
+	"github.com/dure-one/dure-mycart/pkg/security"
 )
 
 // Querier is the database surface CSVImporter needs. It is declared here, on
@@ -157,12 +159,26 @@ func (c *CSVImporter) Import(ctx context.Context, products []models.Product) (*I
 			// Update logic would go here - for now, skip
 			result.Skipped++
 		} else {
-			// Insert product (simplified - would use AddProductWithVariants in production)
-			query := `INSERT INTO product (id, name, slug, "desc", amount, quantity, digital, active, deleted)
-			          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+			catID := c.ensureCategory(ctx, &product)
+
+			schedJSON := sql.NullString{}
+			if product.ScheduleConfig != nil {
+				if b, err2 := json.Marshal(product.ScheduleConfig); err2 == nil {
+					schedJSON = sql.NullString{String: string(b), Valid: true}
+				}
+			}
+
+			catSysNull := sql.NullString{}
+			if product.CategorySystemID != nil {
+				catSysNull = sql.NullString{String: *product.CategorySystemID, Valid: true}
+			}
+
+			query := `INSERT INTO product (id, name, slug, "desc", amount, quantity, digital, active, deleted, category_id, category_path, category_system_id, schedule_config)
+			          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 			_, err = c.db.ExecContext(ctx, query,
 				product.ID, product.Name, product.Slug, product.Description,
-				product.Amount, product.Quantity, product.Digital.Type, product.Active, false)
+				product.Amount, product.Quantity, product.Digital.Type, product.Active, false,
+				catID, product.CategoryPath, catSysNull, schedJSON)
 
 			if err != nil {
 				result.Errors = append(result.Errors, Error{
@@ -177,6 +193,70 @@ func (c *CSVImporter) Import(ctx context.Context, products []models.Product) (*I
 
 	result.TotalRows = len(products)
 	return result, nil
+}
+
+// ensureCategory finds or creates the category path under the given system name/ID.
+// It updates product.CategorySystemID to the resolved system ID and returns the leaf category ID.
+func (c *CSVImporter) ensureCategory(ctx context.Context, product *models.Product) string {
+	if product.CategoryPath == "" || product.CategorySystemID == nil || *product.CategorySystemID == "" {
+		return ""
+	}
+	systemKey := *product.CategorySystemID
+
+	// Find system by ID first, then by name
+	var systemID string
+	if err := c.db.QueryRowContext(ctx, `SELECT id FROM category_system WHERE id = ?`, systemKey).Scan(&systemID); err != nil {
+		if err2 := c.db.QueryRowContext(ctx, `SELECT id FROM category_system WHERE name = ?`, systemKey).Scan(&systemID); err2 != nil {
+			// Create new system
+			systemID = security.RandomString()
+			if _, err3 := c.db.ExecContext(ctx, `INSERT INTO category_system (id, name, is_shopify) VALUES (?, ?, 0)`, systemID, systemKey); err3 != nil {
+				return ""
+			}
+		}
+	}
+	// Update product's CategorySystemID to the resolved ID
+	product.CategorySystemID = &systemID
+
+	// Walk path segments, find or create each node
+	parts := strings.Split(product.CategoryPath, " > ")
+	var parentID string
+	var categoryID string
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		var id string
+		var scanErr error
+		if parentID == "" {
+			scanErr = c.db.QueryRowContext(ctx,
+				`SELECT id FROM category WHERE system_id = ? AND parent_id IS NULL AND name = ?`,
+				systemID, part).Scan(&id)
+		} else {
+			scanErr = c.db.QueryRowContext(ctx,
+				`SELECT id FROM category WHERE system_id = ? AND parent_id = ? AND name = ?`,
+				systemID, parentID, part).Scan(&id)
+		}
+		if scanErr != nil {
+			id = security.RandomString()
+			var execErr error
+			if parentID == "" {
+				_, execErr = c.db.ExecContext(ctx,
+					`INSERT INTO category (id, system_id, parent_id, name) VALUES (?, ?, NULL, ?)`,
+					id, systemID, part)
+			} else {
+				_, execErr = c.db.ExecContext(ctx,
+					`INSERT INTO category (id, system_id, parent_id, name) VALUES (?, ?, ?, ?)`,
+					id, systemID, parentID, part)
+			}
+			if execErr != nil {
+				return ""
+			}
+		}
+		categoryID = id
+		parentID = id
+	}
+	return categoryID
 }
 
 // insertImages stores product images in product_image. When s3Upload is set

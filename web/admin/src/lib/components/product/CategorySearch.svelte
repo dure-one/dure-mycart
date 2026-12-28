@@ -29,15 +29,32 @@
   let loadPromise: Promise<void> | null = null
   let loadedLocale: string | null = null
 
+  const HIDDEN_CATEGORY_PREFIXES = [
+    '식품/음료/담배 > 대마 제품',
+    '식품/음료/담배 > 담배 제품',
+    '성인용 제품',
+    'Food, Beverages & Tobacco > Cannabis Products',
+    'Food, Beverages & Tobacco > Tobacco Products',
+    'Adult',
+  ]
+  function isCategoryHidden(fqt: string): boolean {
+    return HIDDEN_CATEGORY_PREFIXES.some((p) => fqt === p || fqt.startsWith(p + ' > '))
+  }
+
   const availableCategories = $derived.by(() => {
     if (!index.length) return []
-    if (!selectedItem) return index.filter((item: any) => item.category.depth === 0)
+    if (!selectedItem) {
+      return index.filter(
+        (item: any) => item.category.depth === 0 && !isCategoryHidden(item.category.fully_qualified_type)
+      )
+    }
     const parentPath = selectedItem.category.fully_qualified_type
     const parentDepth = selectedItem.category.depth
     return index.filter(
       (item: any) =>
         item.category.depth === parentDepth + 1 &&
-        item.category.fully_qualified_type.startsWith(parentPath + ' > ')
+        item.category.fully_qualified_type.startsWith(parentPath + ' > ') &&
+        !isCategoryHidden(item.category.fully_qualified_type)
     )
   })
 

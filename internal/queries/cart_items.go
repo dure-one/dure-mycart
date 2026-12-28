@@ -40,6 +40,14 @@ func BuildCartItems(cart *models.Cart, products *models.Products) []map[string]a
 			item["image"] = product.Images[0]
 		}
 
+		if len(cartItem.ScheduleData) > 0 {
+			item["schedule_data"] = cartItem.ScheduleData
+		}
+
+		if product.ScheduleConfig != nil {
+			item["schedule_config"] = product.ScheduleConfig
+		}
+
 		// Include variant information if present
 		if cartItem.VariantID != nil && *cartItem.VariantID != "" {
 			addVariantDetails(item, product, *cartItem.VariantID)

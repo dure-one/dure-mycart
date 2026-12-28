@@ -100,6 +100,28 @@ func ListCategories(c fiber.Ctx) error {
 	})
 }
 
+// ListAllCategoriesFlat returns all categories for a system as a flat list with depth info.
+func ListAllCategoriesFlat(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	id, err := parseStringID(c, "system_id")
+	if err != nil {
+		return webutil.StatusBadRequest(c, "invalid system_id")
+	}
+
+	cats, err := db.ListAllCategoriesFlat(c.Context(), id)
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+
+	return webutil.StatusOK(c, "FlatCategories", map[string]any{
+		"categories": cats,
+		"total":      len(cats),
+	})
+}
+
 // AddCategory creates a category (root or subcategory).
 func AddCategory(c fiber.Ctx) error {
 	db := queries.DB()

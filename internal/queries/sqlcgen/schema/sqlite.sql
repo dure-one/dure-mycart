@@ -143,7 +143,7 @@ CREATE TABLE product (
 	deleted    BOOLEAN DEFAULT FALSE NOT NULL,
 	created    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	updated    TIMESTAMP
-, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE, category_id   TEXT NOT NULL DEFAULT '', category_path TEXT NOT NULL DEFAULT '', category_system_id TEXT REFERENCES category_system(id) ON DELETE SET NULL, custom_category_id  TEXT REFERENCES category(id) ON DELETE SET NULL, custom_category_path TEXT NOT NULL DEFAULT '', custom_category_name_path TEXT NOT NULL DEFAULT '');
+, "seo" TEXT DEFAULT '{}' NOT NULL, "brief" TEXT NOT NULL DEFAULT '', quantity INTEGER DEFAULT 0, sku TEXT, has_variants BOOLEAN DEFAULT FALSE, category_id   TEXT NOT NULL DEFAULT '', category_path TEXT NOT NULL DEFAULT '', category_system_id TEXT REFERENCES category_system(id) ON DELETE SET NULL, custom_category_id  TEXT REFERENCES category(id) ON DELETE SET NULL, custom_category_path TEXT NOT NULL DEFAULT '', custom_category_name_path TEXT NOT NULL DEFAULT '', schedule_config TEXT);
 
 CREATE TABLE product_image (
 	id          TEXT PRIMARY KEY NOT NULL,
@@ -169,6 +169,15 @@ CREATE TABLE product_option_value (
     value       TEXT NOT NULL,
     position    INTEGER DEFAULT 0,
     FOREIGN KEY (option_id) REFERENCES product_option(id) ON DELETE CASCADE
+);
+
+CREATE TABLE product_slot (
+    id         TEXT      PRIMARY KEY NOT NULL,
+    product_id TEXT      NOT NULL REFERENCES product(id) ON DELETE CASCADE,
+    start_time TEXT      NOT NULL,
+    end_time   TEXT      NOT NULL,
+    capacity   INTEGER   NOT NULL DEFAULT 1,
+    created    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE product_variant (
@@ -287,6 +296,10 @@ CREATE INDEX idx_product_image_product_id ON product_image (product_id);
 CREATE INDEX idx_product_option_product_id ON product_option (product_id);
 
 CREATE INDEX idx_product_option_value_option_id ON product_option_value (option_id);
+
+CREATE INDEX idx_product_slot_product_id ON product_slot(product_id);
+
+CREATE INDEX idx_product_slot_start_time ON product_slot(start_time);
 
 CREATE INDEX idx_product_variant_product_id ON product_variant (product_id);
 

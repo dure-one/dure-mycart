@@ -316,12 +316,12 @@ const insertProduct = `-- name: InsertProduct :one
 INSERT INTO product (
     id, name, amount, slug, metadata, attribute, brief, "desc", digital,
     quantity, sku, seo, active,
-    category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path
+    category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, schedule_config
 ) VALUES (
     ?1, ?2, CAST(?3 AS INTEGER), ?4,
     ?5, ?6, ?7, ?8, ?9,
     CAST(?10 AS INTEGER), ?11, ?12, CAST(?13 AS BOOLEAN),
-    ?14, ?15, ?16, ?17, ?18, ?19
+    ?14, ?15, ?16, ?17, ?18, ?19, ?20
 )
 RETURNING CAST(COALESCE(strftime('%s', created), 0) AS INTEGER) AS created
 `
@@ -346,6 +346,7 @@ type InsertProductParams struct {
 	CustomCategoryID       sql.NullString
 	CustomCategoryPath     string
 	CustomCategoryNamePath string
+	ScheduleConfig         sql.NullString
 }
 
 func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (int64, error) {
@@ -369,6 +370,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (i
 		arg.CustomCategoryID,
 		arg.CustomCategoryPath,
 		arg.CustomCategoryNamePath,
+		arg.ScheduleConfig,
 	)
 	var column_1 int64
 	err := row.Scan(&column_1)
@@ -591,7 +593,8 @@ SELECT
         WHERE product_id = product.id AND (CAST(?1 AS BOOLEAN) OR active = TRUE)), '') AS TEXT) AS variants,
     CAST(COALESCE(strftime('%s', product.created), 0) AS INTEGER) AS created,
     product.category_id,
-    product.category_path
+    product.category_path,
+    product.schedule_config
 FROM product
 WHERE product.deleted = FALSE
   AND (CAST(?1 AS BOOLEAN)
@@ -614,21 +617,22 @@ type ListProductsParams struct {
 }
 
 type ListProductsRow struct {
-	ID            string
-	Name          string
-	Brief         string
-	Slug          string
-	Amount        int64
-	Quantity      int64
-	HasVariants   bool
-	Active        bool
-	Digital       sql.NullString
-	DigitalFilled bool
-	Image         string
-	Variants      string
-	Created       int64
-	CategoryID    string
-	CategoryPath  string
+	ID             string
+	Name           string
+	Brief          string
+	Slug           string
+	Amount         int64
+	Quantity       int64
+	HasVariants    bool
+	Active         bool
+	Digital        sql.NullString
+	DigitalFilled  bool
+	Image          string
+	Variants       string
+	Created        int64
+	CategoryID     string
+	CategoryPath   string
+	ScheduleConfig sql.NullString
 }
 
 func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]ListProductsRow, error) {
@@ -663,6 +667,7 @@ func (q *Queries) ListProducts(ctx context.Context, arg ListProductsParams) ([]L
 			&i.Created,
 			&i.CategoryID,
 			&i.CategoryPath,
+			&i.ScheduleConfig,
 		); err != nil {
 			return nil, err
 		}
@@ -912,7 +917,8 @@ SELECT
     product.category_system_id,
     product.custom_category_id,
     product.custom_category_path,
-    product.custom_category_name_path
+    product.custom_category_name_path,
+    product.schedule_config
 FROM product
 WHERE product.id = ?1
 `
@@ -942,6 +948,7 @@ type ProductDetailByIDRow struct {
 	CustomCategoryID       sql.NullString
 	CustomCategoryPath     string
 	CustomCategoryNamePath string
+	ScheduleConfig         sql.NullString
 }
 
 func (q *Queries) ProductDetailByID(ctx context.Context, id string) (ProductDetailByIDRow, error) {
@@ -972,6 +979,7 @@ func (q *Queries) ProductDetailByID(ctx context.Context, id string) (ProductDeta
 		&i.CustomCategoryID,
 		&i.CustomCategoryPath,
 		&i.CustomCategoryNamePath,
+		&i.ScheduleConfig,
 	)
 	return i, err
 }
@@ -996,7 +1004,8 @@ SELECT
     product.category_system_id,
     product.custom_category_id,
     product.custom_category_path,
-    product.custom_category_name_path
+    product.custom_category_name_path,
+    product.schedule_config
 FROM product
 WHERE product.slug = ?1 AND product.deleted = FALSE AND product.active = TRUE
 `
@@ -1026,6 +1035,7 @@ type ProductDetailBySlugRow struct {
 	CustomCategoryID       sql.NullString
 	CustomCategoryPath     string
 	CustomCategoryNamePath string
+	ScheduleConfig         sql.NullString
 }
 
 func (q *Queries) ProductDetailBySlug(ctx context.Context, slug string) (ProductDetailBySlugRow, error) {
@@ -1056,6 +1066,7 @@ func (q *Queries) ProductDetailBySlug(ctx context.Context, slug string) (Product
 		&i.CustomCategoryID,
 		&i.CustomCategoryPath,
 		&i.CustomCategoryNamePath,
+		&i.ScheduleConfig,
 	)
 	return i, err
 }
@@ -1265,8 +1276,9 @@ UPDATE product SET
     custom_category_id = ?15,
     custom_category_path = ?16,
     custom_category_name_path = ?17,
+    schedule_config = ?18,
     updated = CURRENT_TIMESTAMP
-WHERE id = ?18
+WHERE id = ?19
 `
 
 type UpdateProductFieldsParams struct {
@@ -1287,6 +1299,7 @@ type UpdateProductFieldsParams struct {
 	CustomCategoryID       sql.NullString
 	CustomCategoryPath     string
 	CustomCategoryNamePath string
+	ScheduleConfig         sql.NullString
 	ID                     string
 }
 
@@ -1309,6 +1322,7 @@ func (q *Queries) UpdateProductFields(ctx context.Context, arg UpdateProductFiel
 		arg.CustomCategoryID,
 		arg.CustomCategoryPath,
 		arg.CustomCategoryNamePath,
+		arg.ScheduleConfig,
 		arg.ID,
 	)
 	return err

@@ -393,7 +393,13 @@
     "subtotalColumn": "小计",
     "mailSentSuccessfully": "邮件发送成功",
     "failedToSendMailMessage": "发送邮件失败",
-    "sendMail": "发送邮件"
+    "sendMail": "发送邮件",
+    "viewTable": "表格",
+    "viewCalendar": "日历",
+    "calendarList": "列表",
+    "calendarResources": "资源",
+    "calendarTimeline": "时间线",
+    "calendarLoading": "加载中…"
   },
   "customers": {
     "title": "客户",

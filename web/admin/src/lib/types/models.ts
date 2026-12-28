@@ -45,6 +45,41 @@ export interface ProductVariant {
   }>
 }
 
+export interface ScheduleFieldDef {
+  key: string
+  label: string
+  type: 'text' | 'datetime' | 'duration' | 'number' | 'formula'
+  required: boolean
+  hide_from_customer?: boolean
+  role?: '' | 'product' | 'category' | 'smallorder' | 'address'
+  default_value?: string
+  source_category_id?: string
+}
+
+export interface FlatCategory {
+  id: string
+  system_id: string
+  parent_id?: string
+  name: string
+  depth: number
+}
+
+export interface ProductSlot {
+  id?: string
+  product_id?: string
+  start_time: string
+  end_time: string
+  capacity: number
+  created?: number
+}
+
+export interface ScheduleConfig {
+  krp_type: string
+  mode: 'slot' | 'product'
+  required: boolean
+  fields: ScheduleFieldDef[]
+}
+
 export interface Product {
   id: string
   name: string
@@ -64,6 +99,7 @@ export interface Product {
   category_path?: string
   category_system_id?: string | null
   custom_category_id?: string | null
+  custom_category_name_path?: string
   digital?: {
     type: 'file' | 'data' | 'api' | ''
     filled?: boolean
@@ -84,6 +120,7 @@ export interface Product {
     keywords?: string
     description?: string
   }
+  schedule_config?: ScheduleConfig | null
 }
 
 export interface Page {
@@ -174,6 +211,8 @@ export interface CartItem {
   variant_sku?: string
   variant_options?: Record<string, string>
   variant_price_surcharge?: number
+  schedule_data?: Record<string, unknown>
+  schedule_config?: ScheduleConfig | null
   image?: {
     id: string
     name: string
@@ -289,4 +328,16 @@ export interface Category {
   parent_id?: string | null
   name: string
   children?: Category[]
+}
+
+export interface ScheduleEvent {
+  cart_id: string
+  email: string
+  amount_total: number
+  currency: string
+  payment_status: string
+  event_time: string
+  event_end?: string
+  product_id: string
+  product_names: string[]
 }

@@ -4,7 +4,9 @@
   import AttributeValueCombobox from '$lib/components/product/AttributeValueCombobox.svelte'
   import AttributeSearchCombobox from '$lib/components/product/AttributeSearchCombobox.svelte'
   import VariantManager from '$lib/components/product/VariantManager.svelte'
-  import type { Product, ProductOption, ProductVariant, CategorySystem } from '$lib/types/models'
+  import ScheduleConfig from '$lib/components/product/ScheduleConfig.svelte'
+  import ProductSlots from '$lib/components/product/ProductSlots.svelte'
+  import type { Product, ProductOption, ProductVariant, CategorySystem, ScheduleConfig as ScheduleConfigType } from '$lib/types/models'
   import { loadData } from '$lib/utils/apiHelpers'
   import { apiPost, apiDelete } from '$lib/utils/api'
   import CustomCategorySelector from '$lib/components/product/CustomCategorySelector.svelte'
@@ -140,6 +142,10 @@
     formData.has_variants = data.hasVariants
     formData.options = data.options
     formData.variants = data.variants
+  }
+
+  function handleScheduleChange(cfg: ScheduleConfigType | null) {
+    formData.schedule_config = cfg
   }
 
   function handleEditorUpdate(value: string) {
@@ -339,6 +345,12 @@
             min="0"
             placeholder="0"
           />
+        {/if}
+
+        <ScheduleConfig value={formData.schedule_config} onchange={handleScheduleChange} />
+
+        {#if mode === 'edit' && product && formData.schedule_config?.mode === 'slot'}
+          <ProductSlots productId={product.id} />
         {/if}
 
         {#if mode === 'edit' && product}

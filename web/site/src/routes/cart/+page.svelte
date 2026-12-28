@@ -64,8 +64,8 @@
   let cart = $derived($cartStore)
   let currency = $derived($settingsStore?.main.currency || '')
 
-  // Calculate total cart amount in cents (amount * quantity for each item)
-  let cartTotal = $derived(cart.reduce((sum, item) => sum + (item.amount * item.quantity), 0))
+  // Calculate total cart amount in cents (amount * quantity for each item, plus any smallorder extras)
+  let cartTotal = $derived(cart.reduce((sum, item) => sum + (item.amount * item.quantity) + (item.schedule_extra_amount ?? 0), 0))
   let isFree = $derived(cartTotal === 0)
 
   // Handle payment provider based on cart state

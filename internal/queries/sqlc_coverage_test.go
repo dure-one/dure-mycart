@@ -22,7 +22,7 @@ import (
 var ported = map[string]string{
 	"auth.go":    "c60a32c917cd7caf4680304af0f9c1005ec3272a",
 	"session.go": "0e22780d4e7822ed4fee68523e6f651647be752c",
-	"install.go": "dc01c1b11d7521a829fda3d0810d0089b6b5f456",
+	"install.go": "167cba121fc7fd2bbd81ce24011b5e24c0beb967",
 	"seo.go":     "0a1a20fe444d613fd17a29c190c1e5d4bfc18a9f",
 	"pages.go":   "55dfe91a96c1171b6c91591e5b5d00f6cd408c6a",
 	"setting.go": "e06923a703aba61851ed1abf15f240e072fd2256",
@@ -38,13 +38,13 @@ var ported = map[string]string{
 
 	"products.go":                "e6fd6b759aa534e82a7c609012309e678ec0325e",
 	"products_digital.go":        "85d0f20d04eb7c8822077c597c7934ee601b4d01",
-	"products_get.go":            "56cecd1a80e983ae5edee9226ee122ade11db635",
+	"products_get.go":            "9186e582e0ff01129d508b7a3eb9b28f647379a4",
 	"products_get_variants.go":   "b008b86a60fffa595474c2503ddac8b747a5a6bc",
 	"products_images.go":         "3a6107fc0d2e66c5e95ebb961a5db0526f216a80",
-	"products_list.go":           "8467cb4c250fcc43a4343d1d9f04e4846223ea15",
+	"products_list.go":           "d920e7ab35d2601ec801bb915fa1394ef98baea7",
 	"products_variants_read.go":  "ff33eb4f0d54ed2a030bb5e8c5a96227fa2b88e0",
 	"products_variants_write.go": "4eb78fe1b98590114552df974ceb0ed16be1956a",
-	"products_write.go":          "6d0564c0f5e91fddcd5a7963f23375bb6a981fdd",
+	"products_write.go":          "8f2ec2ec6ae9d77790263b676b3304c65767cceb",
 	"product_image.go":           "a230ae02935eee307f672a24fe3cf54ebff9fbdf",
 }
 
@@ -103,7 +103,9 @@ func TestSQLCPortedFilesUnchanged(t *testing.T) {
 // put `//go:build !sqlc` on the plain file, record it in ported and delete its
 // name here.
 var unported = map[string]bool{
+	"cart_schedule.go":       true,
 	"category.go":            true,
+	"product_slots.go":       true,
 	"responder_archive.go":   true,
 	"responder_contacts.go":  true,
 	"responder_crontab.go":   true,

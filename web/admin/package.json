@@ -26,6 +26,7 @@
   },
   "dependencies": {
     "@crafter/mermaid": "^0.0.3",
+    "@event-calendar/core": "^5.24.4",
     "@tiptap/core": "^3.35.2",
     "@tiptap/extension-code-block-lowlight": "^3.35.2",
     "@tiptap/extension-image": "^3.35.3",

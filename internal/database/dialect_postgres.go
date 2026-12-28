@@ -1,5 +1,7 @@
 package database
 
+import "strings"
+
 // postgresDialect targets PostgreSQL. It is deliberately small: anything that
 // could be expressed in both dialects is expressed once, in the shared SQL.
 type postgresDialect struct{}
@@ -27,4 +29,16 @@ func (postgresDialect) JSONBool(column string) string { return column }
 
 func (postgresDialect) JSONArrayAttrFilter(col string) string {
 	return "(EXISTS (SELECT 1 FROM json_array_elements(" + col + "::json) AS _je WHERE json_typeof(_je) = 'object' AND (_je->>'handle') = ? AND (_je->>'value') = ?))"
+}
+
+func (postgresDialect) JSONArrayElements(col string) string {
+	return "jsonb_array_elements(" + col + "::jsonb)"
+}
+
+func (postgresDialect) JSONItemAttr(alias, path string) string {
+	parts := strings.SplitN(path, ".", 2)
+	if len(parts) == 1 {
+		return "(" + alias + " ->> '" + parts[0] + "')"
+	}
+	return "(" + alias + " -> '" + parts[0] + "' ->> '" + parts[1] + "')"
 }

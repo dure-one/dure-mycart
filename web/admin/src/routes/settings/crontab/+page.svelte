@@ -5,6 +5,8 @@
 	import { loadCrontabJobs, updateCrontabJob, checkCrontabStatus, installCrontab, uninstallCrontab } from '$lib/utils/responder'
 	import { translate } from '$lib/i18n'
 	import { showMessage } from '$lib/utils/message'
+	import { formatDate } from '$lib/utils'
+	import { mainSettingsStore } from '$lib/stores/main'
 
 	let t = $derived($translate)
 
@@ -104,7 +106,7 @@
 
 	function formatTimestamp(ts: number | null) {
 		if (!ts) return t('crontab.never')
-		return new Date(ts * 1000).toLocaleString()
+		return formatDate(ts, $mainSettingsStore.date_time_format)
 	}
 </script>
 

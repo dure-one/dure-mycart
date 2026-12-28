@@ -788,3 +788,189 @@ func TestValidateCartItems_LicenceKeysAreSoldInNumbers(t *testing.T) {
 		t.Errorf("corrected quantity = %d, want 3", result.CorrectedItems[0].Quantity)
 	}
 }
+
+func TestValidateCartItems_SlotIDRequired(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	product := &models.Product{
+		Core:   models.Core{ID: "slot-prod-1"},
+		Name:   "Slot Product",
+		Amount: 1000,
+		Quantity: 10,
+		Active: true,
+		Slug:   "slot-product-1",
+		Digital: models.Digital{Type: models.DigitalData},
+		ScheduleConfig: &models.ScheduleConfig{
+			KRPType:  models.KRPCourier,
+			Mode:     "slot",
+			Required: true,
+			Fields:   nil,
+		},
+	}
+	addTestProduct(t, db, ctx, product)
+
+	result, err := ValidateCartItems(ctx, db, []models.CartProduct{
+		{ProductID: product.ID, Quantity: 1, ScheduleData: nil},
+	}, "USD")
+	if err != nil {
+		t.Fatalf("ValidateCartItems error: %v", err)
+	}
+
+	if result.Valid {
+		t.Fatal("expected invalid: slot_id required but missing")
+	}
+	if len(result.Errors) == 0 || result.Errors[0].ErrorType != "slot_id_required" {
+		t.Errorf("errors = %+v, want slot_id_required", result.Errors)
+	}
+}
+
+func TestValidateCartItems_SlotNotFound(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	product := &models.Product{
+		Core:   models.Core{ID: "slot-prod-2"},
+		Name:   "Slot Product 2",
+		Amount: 1000,
+		Quantity: 10,
+		Active: true,
+		Slug:   "slot-product-2",
+		Digital: models.Digital{Type: models.DigitalData},
+		ScheduleConfig: &models.ScheduleConfig{
+			KRPType:  models.KRPCourier,
+			Mode:     "slot",
+			Required: true,
+			Fields:   nil,
+		},
+	}
+	addTestProduct(t, db, ctx, product)
+
+	result, err := ValidateCartItems(ctx, db, []models.CartProduct{
+		{ProductID: product.ID, Quantity: 1, ScheduleData: map[string]any{"slot_id": "nonexistent_xx"}},
+	}, "USD")
+	if err != nil {
+		t.Fatalf("ValidateCartItems error: %v", err)
+	}
+
+	if result.Valid {
+		t.Fatal("expected invalid: slot_id does not exist")
+	}
+	if len(result.Errors) == 0 || result.Errors[0].ErrorType != "slot_not_found" {
+		t.Errorf("errors = %+v, want slot_not_found", result.Errors)
+	}
+}
+
+func TestValidateCartItems_SlotValid(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	product := &models.Product{
+		Core:   models.Core{ID: "slot-prod-3"},
+		Name:   "Slot Product 3",
+		Amount: 1000,
+		Quantity: 10,
+		Active: true,
+		Slug:   "slot-product-3",
+		Digital: models.Digital{Type: models.DigitalData},
+		ScheduleConfig: &models.ScheduleConfig{
+			KRPType:  models.KRPCourier,
+			Mode:     "slot",
+			Required: true,
+			Fields:   nil,
+		},
+	}
+	addTestProduct(t, db, ctx, product)
+
+	slot, err := db.AddSlot(ctx, &models.ProductSlot{
+		ProductID: product.ID,
+		StartTime: "2027-11-01T10:00:00",
+		EndTime:   "2027-11-01T12:00:00",
+		Capacity:  5,
+	})
+	if err != nil {
+		t.Fatalf("AddSlot: %v", err)
+	}
+
+	result, err := ValidateCartItems(ctx, db, []models.CartProduct{
+		{ProductID: product.ID, Quantity: 1, ScheduleData: map[string]any{"slot_id": slot.ID}},
+	}, "USD")
+	if err != nil {
+		t.Fatalf("ValidateCartItems error: %v", err)
+	}
+
+	if !result.Valid {
+		t.Fatalf("expected valid cart with correct slot_id: %v", result.Errors)
+	}
+}
+
+func TestValidateCartItems_SlotExistsDBError(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	product := &models.Product{
+		Core:   models.Core{ID: "slot-err-1"},
+		Name:   "Slot DB Error Product",
+		Amount: 1000,
+		Quantity: 10,
+		Active: true,
+		Slug:   "slot-err-product-1",
+		Digital: models.Digital{Type: models.DigitalData},
+		ScheduleConfig: &models.ScheduleConfig{
+			KRPType:  models.KRPCourier,
+			Mode:     "slot",
+			Required: true,
+		},
+	}
+	addTestProduct(t, db, ctx, product)
+
+	// Drop the product_slot table to force a DB error from SlotExists
+	if _, err := db.ProductQueries.DB.ExecContext(ctx, "DROP TABLE product_slot"); err != nil {
+		t.Fatalf("failed to drop product_slot table: %v", err)
+	}
+
+	_, err := ValidateCartItems(ctx, db, []models.CartProduct{
+		{ProductID: product.ID, Quantity: 1, ScheduleData: map[string]any{"slot_id": "anyslotid12345"}},
+	}, "USD")
+	if err == nil {
+		t.Fatal("expected system error when product_slot table is missing, got nil")
+	}
+}
+
+func TestValidateCartItems_ScheduleFieldRequiredNamesField(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	product := &models.Product{
+		Core:   models.Core{ID: "field-err-1"},
+		Name:   "Field Req Product",
+		Amount: 1000,
+		Quantity: 10,
+		Active: true,
+		Slug:   "field-req-product-1",
+		Digital: models.Digital{Type: models.DigitalData},
+		ScheduleConfig: &models.ScheduleConfig{
+			KRPType:  models.KRPCourier,
+			Mode:     "product",
+			Required: true,
+			Fields: []models.ScheduleFieldDef{
+				{Key: "origin", Label: "출발지", Type: "text", Required: true},
+			},
+		},
+	}
+	addTestProduct(t, db, ctx, product)
+
+	result, err := ValidateCartItems(ctx, db, []models.CartProduct{
+		{ProductID: product.ID, Quantity: 1, ScheduleData: map[string]any{}},
+	}, "USD")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.Valid {
+		t.Fatal("expected invalid cart when required field missing")
+	}
+	if len(result.Errors) == 0 {
+		t.Fatal("expected at least one error")
+	}
+	if result.Errors[0].ErrorType != "schedule_field_required" {
+		t.Errorf("error type = %q, want schedule_field_required", result.Errors[0].ErrorType)
+	}
+	if result.Errors[0].ErrorField != "origin" {
+		t.Errorf("error field = %q, want origin", result.Errors[0].ErrorField)
+	}
+}

@@ -2,7 +2,8 @@
   "common": {
     "loading": "LOADING...",
     "poweredBy": "Powered by dure-mycart",
-    "backToHome": "BACK TO HOME"
+    "backToHome": "BACK TO HOME",
+    "cancel": "Cancel"
   },
   "languages": {
     "en": "English",
@@ -35,6 +36,8 @@
   "cart": {
     "yourCart": "YOUR CART",
     "inYourCart": "IN YOUR CART",
+    "itemOutdated": "OPTIONS CHANGED — PLEASE RESELECT",
+    "removeAndReselect": "REMOVE & RESELECT",
     "cartIsEmpty": "CART IS EMPTY",
     "emptyMessage": "Your cart is empty. Add some products to continue shopping.",
     "goToHome": "GO TO HOME",
@@ -85,6 +88,7 @@
     "inStock": "IN STOCK",
     "outOfStock": "OUT OF STOCK",
     "variantNotAvailable": "THIS COMBINATION IS NOT AVAILABLE",
+    "selectVariant": "SELECT AN OPTION",
     "selectOptions": "SELECT OPTIONS",
     "details": "DETAILS",
     "quantity": "QUANTITY",
@@ -92,7 +96,25 @@
     "downloadDelivery": "Nothing is shipped. The download link is sent to your email address as soon as the payment goes through.",
     "downloadInAccount": "It is also kept in your account, so you can download it again at any time.",
     "variant": "variant",
-    "variants": "variants"
+    "variants": "variants",
+    "scheduleTitle": "Schedule",
+    "scheduleDurationPlaceholder": "e.g. 2 hours",
+    "slotSelect": "Select a time slot",
+    "slotLoading": "Loading available slots...",
+    "slotNoAvailable": "No available slots",
+    "slotCapacity": "capacity",
+    "smallorderSelect": "Select item",
+    "smallorderDialogTitle": "Select item",
+    "smallorderSearch": "Search products…",
+    "smallorderLoading": "Loading products…",
+    "smallorderNoProducts": "No products found",
+    "smallorderUnit": "unit",
+    "smallorderQty": "Quantity",
+    "smallorderTotal": "Total",
+    "smallorderConfirm": "Confirm",
+    "smallorderSelectHint": "Select a product from the left",
+    "smallorderCartTitle": "Order",
+    "smallorderSubtotal": "Service subtotal"
   },
   "account": {
     "signIn": "SIGN IN",

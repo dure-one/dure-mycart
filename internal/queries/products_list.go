@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log"
 
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/pkg/errors"
@@ -193,7 +194,8 @@ func (q *ProductQueries) productListSelect(private bool) string {
 				(SELECT %s FROM product_variant WHERE product_id = product.id%s) as variants,
 				%s,
 				product.category_id,
-				product.category_path
+				product.category_path,
+				product.schedule_config
 			FROM product
 		`, imagesJSON, variantsJSON, variantsFilter, d.Epoch("created"))
 }
@@ -243,7 +245,7 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 
 // scanProductListRow reads one row of the product listing.
 func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
-	var image, variants, digitalType, categoryID, categoryPath sql.NullString
+	var image, variants, digitalType, categoryID, categoryPath, scheduleConfig sql.NullString
 	var digitalFilled, hasVariants sql.NullBool
 	product := models.Product{}
 	err := rows.Scan(
@@ -262,6 +264,7 @@ func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
 		&product.Created,
 		&categoryID,
 		&categoryPath,
+		&scheduleConfig,
 	)
 	if err != nil {
 		return models.Product{}, err
@@ -294,6 +297,15 @@ func scanProductListRow(rows *sql.Rows, private bool) (models.Product, error) {
 
 	product.CategoryID = categoryID.String
 	product.CategoryPath = categoryPath.String
+
+	if scheduleConfig.Valid && scheduleConfig.String != "" {
+		cfg := &models.ScheduleConfig{}
+		if err := json.Unmarshal([]byte(scheduleConfig.String), cfg); err != nil {
+			log.Printf("warn: decode schedule_config for product %s: %v", product.ID, err)
+		} else {
+			product.ScheduleConfig = cfg
+		}
+	}
 
 	return product, nil
 }

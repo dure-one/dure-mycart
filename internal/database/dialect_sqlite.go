@@ -26,3 +26,11 @@ func (sqliteDialect) JSONBool(column string) string {
 func (sqliteDialect) JSONArrayAttrFilter(col string) string {
 	return "(EXISTS (SELECT 1 FROM json_each(" + col + ") WHERE json_each.type = 'object' AND json_extract(json_each.value, '$.handle') = ? AND json_extract(json_each.value, '$.value') = ?))"
 }
+
+func (sqliteDialect) JSONArrayElements(col string) string {
+	return "json_each(" + col + ")"
+}
+
+func (sqliteDialect) JSONItemAttr(alias, path string) string {
+	return "json_extract(" + alias + ".value, '$." + path + "')"
+}

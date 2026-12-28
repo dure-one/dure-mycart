@@ -104,6 +104,10 @@ func ApiPrivateRoutes(c *fiber.App) {
 	product.Post("/:product_id<len(15)>/images/reorder", handlers.ReorderProductImages)
 	product.Post("/:product_id<len(15)>/images/:image_id<len(15)>/representative", handlers.SetProductRepresentativeImage)
 
+	product.Get("/:product_id<len(15)>/slots", handlers.ListProductSlots)
+	product.Post("/:product_id<len(15)>/slots", handlers.AddProductSlot)
+	product.Delete("/:product_id<len(15)>/slots/:slot_id<len(15)>", handlers.DeleteProductSlot)
+
 	// editor image upload — returns a URL for use in Tiptap content
 	c.Post("/api/_/image/upload", middleware.JWTProtected(), handlers.UploadEditorImage)
 
@@ -114,6 +118,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	// carts
 	carts := c.Group("/api/_/carts", middleware.JWTProtected())
 	carts.Get("/", handlers.Carts)
+	carts.Get("/schedule", handlers.CartsSchedule)
 	carts.Get("/:cart_id<len(15)>", handlers.Cart)
 	carts.Post("/:cart_id<len(15)>/mail", handlers.CartSendMail)
 
@@ -147,6 +152,7 @@ func ApiPrivateRoutes(c *fiber.App) {
 	catSys.Post("/", handlers.AddCategorySystem)
 	catSys.Delete("/:system_id<len(15)>", handlers.DeleteCategorySystem)
 	catSys.Get("/:system_id<len(15)>/categories", handlers.ListCategories)
+	catSys.Get("/:system_id<len(15)>/categories/flat", handlers.ListAllCategoriesFlat)
 	catSys.Post("/:system_id<len(15)>/categories", handlers.AddCategory)
 
 	cat := c.Group("/api/_/categories", middleware.JWTProtected())

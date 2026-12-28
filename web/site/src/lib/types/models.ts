@@ -59,6 +59,41 @@ export interface Digital {
   type: string
 }
 
+export interface ScheduleFieldDef {
+  key: string
+  label: string
+  type: 'text' | 'datetime' | 'duration' | 'number' | 'formula'
+  required: boolean
+  hide_from_customer?: boolean
+  role?: '' | 'product' | 'category' | 'smallorder' | 'address'
+  default_value?: string
+  source_category_id?: string
+}
+
+export interface FlatCategory {
+  id: string
+  system_id: string
+  parent_id?: string
+  name: string
+  depth: number
+}
+
+export interface ProductSlot {
+  id?: string
+  product_id?: string
+  start_time: string
+  end_time: string
+  capacity: number
+  created?: number
+}
+
+export interface ScheduleConfig {
+  krp_type: string
+  mode: 'slot' | 'product'
+  required: boolean
+  fields: ScheduleFieldDef[]
+}
+
 export interface Product {
   id: string
   name: string
@@ -82,6 +117,7 @@ export interface Product {
     keywords?: string
     description?: string
   }
+  schedule_config?: ScheduleConfig | null
 }
 
 export interface CartItem {
@@ -100,6 +136,9 @@ export interface CartItem {
   // was stored have none, and are read as goods the shop ships — which is what
   // they were shown as when they were added.
   digital?: Digital
+  schedule_data?: Record<string, unknown>
+  schedule_config?: ScheduleConfig | null
+  schedule_extra_amount?: number
 }
 
 export interface Settings {

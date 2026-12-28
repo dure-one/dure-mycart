@@ -531,7 +531,7 @@ func TestExportProductsHeaders(t *testing.T) {
 	}
 
 	lines := strings.Split(strings.TrimRight(string(raw), "\n"), "\n")
-	wantHeader := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active"
+	wantHeader := "name,slug,brief,description,images,attributes,amount,quantity,sku,variants,digital,active,category_path,schedule_config"
 	if lines[0] != wantHeader {
 		t.Fatalf("header = %q, want %q", lines[0], wantHeader)
 	}
