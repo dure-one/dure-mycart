@@ -137,6 +137,14 @@ jobs:
           go test -tags sqlc ./internal/queries/sqlcgen -run TestSQLiteSchemaCurrent -count=1
           $(go env GOPATH)/bin/sqlc diff
 
+      # Fast gate: catch unported plain-SQL files and stale ported-file hashes
+      # before the full test run (saves ~90s on failure).
+      - name: Sqlc coverage gates
+        run: |
+          go test -tags sqlc ./internal/queries/... \
+            -run 'TestSQLCCoverage|TestSQLCPortedFilesUnchanged' \
+            -count=1
+
       # Auto-fix stale sqlc code and commit (runs only if check failed)
       - name: Auto-fix stale sqlc code
         if: failure() && matrix.db == 'sqlite'
