@@ -1,11 +1,11 @@
 <script lang="ts">
   import { page } from '$app/state'
   import { apiGet } from '$lib/utils/api'
-  import type { Product } from '$lib/types/models'
+  import type { Product, CartItem } from '$lib/types/models'
   import { cartStore } from '$lib/stores/cart'
   import { formatCurrencyWithTruncation } from '$lib/utils/currency'
   import { settingsStore } from '$lib/stores/settings'
-  import { toggleCartItem } from '$lib/utils/cart'
+  import { addToCart, computeScheduleExtraAmount } from '$lib/utils/cart'
   import { chargesStock } from '$lib/utils/digital'
   import { updateSEOTags } from '$lib/utils/seo'
   import { isBrowser } from '$lib/utils/browser'
@@ -13,9 +13,9 @@
   import VariantSelector from '$lib/components/VariantSelector.svelte'
   import QuantityInput from '$lib/components/QuantityInput.svelte'
   import ProductGallery from '$lib/components/ProductGallery.svelte'
-  import ProductDownloadNotice from '$lib/components/ProductDownloadNotice.svelte'
   import ProductCartButton from '$lib/components/ProductCartButton.svelte'
   import CartItemCard from '$lib/components/CartItemCard.svelte'
+  import ScheduleForm from '$lib/components/ScheduleForm.svelte'
   import { translate, locale } from '$lib/i18n'
   import { sanitizeHTML } from '$lib/utils/sanitize'
   import type { ProductVariant } from '$lib/types/models'
@@ -29,7 +29,9 @@
   let notFound = $state(false)
   let loading = $state(true)
   let selectedVariant = $state<ProductVariant | null>(null)
+  let scheduleData = $state<Record<string, unknown> | undefined>(undefined)
   let selectedQuantity = $state(1)
+  let scheduleFormKey = $state(0)
 
   const breadcrumbLinks = $derived.by(() => {
     if (!product?.category_path) return []
@@ -60,18 +62,7 @@
   let cart = $derived($cartStore)
   let accountEnabled = $derived($settingsStore?.account?.enabled === true)
 
-  let cartItem = $derived.by(() => {
-    const p = product
-    if (!p) return null
-    if (p.has_variants) {
-      const v = selectedVariant
-      return v ? cart.find((item) => item.id === p.id && item.variant_id === v.id) : null
-    }
-    return cart.find((item) => item.id === p.id && !item.variant_id)
-  })
 
-  let inCart = $derived(!!cartItem)
-  let currentQuantity = $derived(cartItem?.quantity || 1)
 
   let productCartItems = $derived.by(() => {
     const p = product
@@ -85,10 +76,40 @@
       // The count on a download is not stock, so a zero there is not a sold-out
       // variant — the panel's form offers that zero by default. Refusing it
       // would put the shop's whole catalogue behind a choice nobody can make.
-      return !chargesStock(product) || selectedVariant.quantity > 0
+      if (chargesStock(product) && selectedVariant.quantity <= 0) return false
+    }
+    // Check required schedule fields
+    if (product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)) {
+      const requiredFields = (product.schedule_config.fields ?? []).filter(
+        (f) => f.required && !f.hide_from_customer && f.role !== 'product' && f.type !== 'formula'
+      )
+      if (requiredFields.some((f) => !scheduleData?.[f.key])) return false
     }
     return true
   })
+
+  let currentPrice = $derived(selectedVariant ? (product?.amount ?? 0) + selectedVariant.price_surcharge : (product?.amount ?? 0))
+  let scheduleExtraAmount = $derived(computeScheduleExtraAmount(scheduleData, product?.schedule_config, currentPrice))
+
+  let productLabel = $derived.by(() => {
+    if (!product) return undefined
+    if (!selectedVariant) return product.name
+    const variantPart = Object.values(selectedVariant.option_values).join('/')
+    return variantPart ? `${product.name} - ${variantPart}` : product.name
+  })
+
+  function isCartItemStale(item: CartItem, p: Product): boolean {
+    if (item.variant_id && p.has_variants && p.variants) {
+      if (!p.variants.some((v) => v.id === item.variant_id)) return true
+    }
+    if (p.schedule_config?.fields) {
+      const req = p.schedule_config.fields.filter(
+        (f) => f.required && !f.hide_from_customer && f.role !== 'product'
+      )
+      if (req.some((f) => !item.schedule_data?.[f.key])) return true
+    }
+    return false
+  }
 
   $effect(() => {
     const slug = page.params.slug
@@ -129,46 +150,25 @@
     selectedVariant = variant
   }
 
-  // Sync selectedQuantity with cart when item added/removed
-  $effect(() => {
-    if (cartItem) {
-      selectedQuantity = cartItem.quantity
-    } else {
-      selectedQuantity = 1
-    }
-  })
-
   function handleQuantityIncrement() {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.incrementQuantity(product!.id, variantId)
-    } else {
-      selectedQuantity++
-    }
+    selectedQuantity++
   }
 
   function handleQuantityDecrement() {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.decrementQuantity(product!.id, variantId)
-    } else {
-      selectedQuantity = Math.max(1, selectedQuantity - 1)
-    }
+    selectedQuantity = Math.max(1, selectedQuantity - 1)
   }
 
   function handleQuantityChange(newQty: number) {
-    if (inCart) {
-      const variantId = selectedVariant?.id
-      cartStore.updateQuantity(product!.id, variantId, newQty)
-    } else {
-      selectedQuantity = newQty
-    }
+    selectedQuantity = newQty
   }
 
-  function handleToggleCart() {
+  function handleAddToCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
-    toggleCartItem(product, cart, selectedVariant, selectedQuantity)
+    addToCart(product, selectedVariant, selectedQuantity, scheduleData)
+    selectedQuantity = 1
+    selectedVariant = null
+    scheduleFormKey++
   }
 </script>
 
@@ -266,13 +266,15 @@
 
             {#if product.has_variants && product.options && product.variants}
               <div class="mb-6">
-                <VariantSelector
-                  options={product.options}
-                  variants={product.variants}
-                  basePrice={product.amount}
-                  {currency}
-                  onVariantChange={handleVariantChange}
-                />
+                {#key scheduleFormKey}
+                  <VariantSelector
+                    options={product.options}
+                    variants={product.variants}
+                    basePrice={product.amount}
+                    {currency}
+                    onVariantChange={handleVariantChange}
+                  />
+                {/key}
               </div>
             {/if}
 
@@ -283,7 +285,7 @@
                 </label>
                 <div class="flex justify-center">
                   <QuantityInput
-                    quantity={inCart ? currentQuantity : selectedQuantity}
+                    quantity={selectedQuantity}
                     onIncrement={handleQuantityIncrement}
                     onDecrement={handleQuantityDecrement}
                     onChange={handleQuantityChange}
@@ -291,10 +293,33 @@
                 </div>
               </div>
             {:else}
-              <ProductDownloadNotice {accountEnabled} />
             {/if}
 
-            <ProductCartButton {inCart} disabled={!canAddToCart} onToggle={handleToggleCart} />
+            {#if product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length)}
+              {#key scheduleFormKey}
+                <ScheduleForm
+                  config={product.schedule_config}
+                  productSlug={product.slug}
+                  productLabel={productLabel}
+                  basePrice={currentPrice}
+                  currency={currency}
+                  onchange={(d) => { scheduleData = d }}
+                />
+              {/key}
+            {/if}
+
+            {#if scheduleExtraAmount > 0}
+              <div class="mb-4 border-4 border-black bg-yellow-100 px-4 py-3">
+                <div class="flex items-baseline justify-between">
+                  <span class="text-sm font-black uppercase tracking-wider">{t('product.smallorderSubtotal')}</span>
+                  <span class="text-xl font-black">
+                    {formatCurrencyWithTruncation(scheduleExtraAmount, currency || 'USD', 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)}
+                  </span>
+                </div>
+              </div>
+            {/if}
+
+            <ProductCartButton disabled={!canAddToCart} onToggle={handleAddToCart} />
           </div>
         </div>
       </div>
@@ -306,7 +331,7 @@
           </h2>
           <div class="space-y-4">
             {#each productCartItems as item (item.variant_id || 'base')}
-              <CartItemCard {item} />
+              <CartItemCard {item} outdated={isCartItemStale(item, product)} />
             {/each}
           </div>
         </div>

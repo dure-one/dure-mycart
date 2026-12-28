@@ -84,6 +84,7 @@
     "inStock": "AUF LAGER",
     "outOfStock": "NICHT AUF LAGER",
     "variantNotAvailable": "DIESE KOMBINATION IST NICHT VERFÜGBAR",
+    "selectVariant": "OPTION WÄHLEN",
     "selectOptions": "OPTIONEN WÄHLEN",
     "details": "DETAILS",
     "quantity": "MENGE",

@@ -218,3 +218,33 @@ func assertProductVariants(t *testing.T, got *models.Product) {
 		t.Errorf("the second variant is missing or wrong: %+v", got.Variants)
 	}
 }
+
+// TestProduct_CorruptScheduleConfig verifies a product with corrupted
+// schedule_config JSON is still returned (no error) and ScheduleConfig is nil.
+// Without the log.Printf guard the bad unmarshal was silently swallowed;
+// this ensures the row still surfaces without crashing the fetch.
+func TestProduct_CorruptScheduleConfig(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	p, err := db.AddProduct(ctx, validProductInput())
+	if err != nil {
+		t.Fatalf("add product: %v", err)
+	}
+
+	// Corrupt the schedule_config column directly.
+	_, err = db.ProductQueries.DB.ExecContext(ctx,
+		`UPDATE product SET schedule_config = ? WHERE id = ?`,
+		`{not valid json`, p.ID,
+	)
+	if err != nil {
+		t.Fatalf("corrupt schedule_config: %v", err)
+	}
+
+	got, err := db.Product(ctx, true, p.ID)
+	if err != nil {
+		t.Fatalf("Product must still return even with corrupt schedule_config: %v", err)
+	}
+	if got.ScheduleConfig != nil {
+		t.Errorf("expected ScheduleConfig nil on corrupt JSON, got %+v", got.ScheduleConfig)
+	}
+}

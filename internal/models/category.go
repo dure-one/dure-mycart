@@ -37,6 +37,15 @@ type CategorySystemWithCategories struct {
 	Categories []Category `json:"categories"`
 }
 
+// FlatCategory is a category with computed tree depth for flat dropdown listings.
+type FlatCategory struct {
+	ID       string  `json:"id"`
+	SystemID string  `json:"system_id"`
+	ParentID *string `json:"parent_id,omitempty"`
+	Name     string  `json:"name"`
+	Depth    int     `json:"depth"`
+}
+
 // Validate validates CategorySystem for creation.
 func (c CategorySystem) Validate() error {
 	return validation.ValidateStruct(&c,

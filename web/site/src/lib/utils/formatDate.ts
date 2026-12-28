@@ -30,6 +30,14 @@ function assembleParts(date: Date, code: string, locale: string, options: Intl.D
   }
 }
 
+export function formatScheduleDate(val: unknown, fieldType?: string): string {
+  if (fieldType !== 'datetime') return String(val ?? '')
+  if (!val) return ''
+  const date = typeof val === 'number' ? new Date(val * 1000) : new Date(String(val))
+  if (isNaN(date.getTime())) return String(val)
+  return formatDate(Math.floor(date.getTime() / 1000))
+}
+
 export function formatDate(unixSeconds: number, formatCode?: string): string {
   if (!unixSeconds) return ''
   const code = formatCode || get(settingsStore)?.main?.date_time_format || 'eu'

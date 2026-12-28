@@ -47,7 +47,8 @@ export function postStandardCheckout(email: string, provider: string, cart: any[
     products: cart.map((item) => ({
       id: item.id,
       variant_id: item.variant_id || undefined,
-      quantity: item.quantity
+      quantity: item.quantity,
+      schedule_data: item.schedule_data || undefined
     }))
   })
 }
@@ -113,7 +114,8 @@ async function createCartRecord(
       id: item.id,
       variant_id: item.variant_id || undefined,
       quantity: item.quantity,
-      unit_price: item.amount
+      unit_price: item.amount,
+      schedule_data: item.schedule_data || undefined
     }))
   })
   debugLog('Cart create response:', cartCreateRes)

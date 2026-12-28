@@ -161,6 +161,7 @@ type Product struct {
 	CustomCategoryID       sql.NullString
 	CustomCategoryPath     string
 	CustomCategoryNamePath string
+	ScheduleConfig         sql.NullString
 }
 
 type ProductImage struct {
@@ -187,6 +188,15 @@ type ProductOptionValue struct {
 	OptionID string
 	Value    string
 	Position sql.NullInt32
+}
+
+type ProductSlot struct {
+	ID        string
+	ProductID string
+	StartTime string
+	EndTime   string
+	Capacity  int32
+	Created   sql.NullTime
 }
 
 type ProductVariant struct {

@@ -24,7 +24,9 @@
     "extract-zip": "github:AIEpisteme/extract-zip"
   },
   "dependencies": {
+    "@nikescar/postcode-kr-core": "^0.0.1",
     "@portone/browser-sdk": "^0.2.3",
+    "bits-ui": "^2.24.3",
     "fuse.js": "^7.5.0",
     "go-captcha-svelte": "^1.0.6",
     "isomorphic-dompurify": "^4.10.0",

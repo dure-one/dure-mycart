@@ -28,11 +28,11 @@ func (p Policy) Header() string {
 		return strings.Join(parts, ", ")
 	}
 
-	if p.NoCache {
-		return "no-cache"
-	}
-
 	var parts []string
+
+	if p.NoCache {
+		parts = append(parts, "no-cache")
+	}
 
 	// Private and Public are mutually exclusive per RFC 7234
 	if p.Private {
@@ -157,11 +157,11 @@ var defaultRules = []policyRule{
 			Vary:    []string{"Cookie", "Authorization"},
 		},
 	},
-	// Catalog API - short browser cache, longer CDN cache
+	// Catalog API - CDN caches, browser must revalidate to pick up admin edits immediately
 	{
 		prefix: "/api/products",
 		policy: Policy{
-			MaxAge:  60,
+			NoCache: true,
 			SMaxAge: 300,
 			SWR:     86400,
 			Public:  true,
@@ -172,7 +172,6 @@ var defaultRules = []policyRule{
 	{
 		prefix: "/api/categories",
 		policy: Policy{
-			MaxAge:  60,
 			SMaxAge: 300,
 			SWR:     86400,
 			Public:  true,

@@ -32,11 +32,16 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		}
 	}
 
+	schedCfg, err := scheduleConfigOrNull(product.ScheduleConfig)
+	if err != nil {
+		return nil, err
+	}
+
 	query := fmt.Sprintf(`
 			INSERT INTO product (
 					id, name, amount, slug, metadata, attribute, brief, "desc", digital,
-					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, active
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+					quantity, sku, seo, category_id, category_path, category_system_id, custom_category_id, custom_category_path, custom_category_name_path, active, schedule_config
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			RETURNING %s
 	`, q.DB.Dialect().Epoch("created"))
 	stmt, err := q.DB.PrepareContext(ctx, query)
@@ -49,7 +54,7 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		product.ID, product.Name, product.Amount, product.Slug,
 		metadata, attributes, product.Brief, product.Description, product.Digital.Type,
 		product.Quantity, skuOrNull(product.SKU), seo, product.CategoryID, product.CategoryPath,
-		product.CategorySystemID, product.CustomCategoryID, product.CustomCategoryPath, product.CustomCategoryNamePath, product.Active,
+		product.CategorySystemID, product.CustomCategoryID, product.CustomCategoryPath, product.CustomCategoryNamePath, product.Active, schedCfg,
 	).Scan(&product.Created)
 	if err != nil {
 		return nil, err
@@ -138,8 +143,25 @@ func (q *ProductQueries) marshalProductJSON(product *models.Product) (metadata, 
 	return metadata, attributes, seo, nil
 }
 
+// scheduleConfigOrNull marshals ScheduleConfig to a JSON string pointer, or nil when unset.
+func scheduleConfigOrNull(cfg *models.ScheduleConfig) (any, error) {
+	if cfg == nil {
+		return nil, nil
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return nil, fmt.Errorf("marshal schedule_config: %w", err)
+	}
+	return string(b), nil
+}
+
 // updateProductMainFields executes the UPDATE statement for main product fields
 func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *database.Tx, product *models.Product, metadata, attributes, seo []byte) error {
+	schedCfg, err := scheduleConfigOrNull(product.ScheduleConfig)
+	if err != nil {
+		return fmt.Errorf("marshal schedule_config: %w", err)
+	}
+
 	stmt, err := tx.PrepareContext(ctx, `
 		UPDATE product SET
 			name = ?,
@@ -159,6 +181,7 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 			custom_category_id = ?,
 			custom_category_path = ?,
 			custom_category_name_path = ?,
+			schedule_config = ?,
 			updated = CURRENT_TIMESTAMP
 		WHERE id = ?
 	`)
@@ -185,6 +208,7 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 		product.CustomCategoryID,
 		product.CustomCategoryPath,
 		product.CustomCategoryNamePath,
+		schedCfg,
 		product.ID,
 	)
 	if err != nil {

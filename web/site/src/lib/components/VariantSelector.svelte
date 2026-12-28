@@ -24,19 +24,6 @@
   let selectedOptions = $state<Record<string, string>>({})
   let selectedVariant = $state<ProductVariant | null>(null)
 
-  // Initialize with first available option for each
-  $effect(() => {
-    if (options.length > 0 && Object.keys(selectedOptions).length === 0) {
-      const initial: Record<string, string> = {}
-      for (const option of options) {
-        if (option.values.length > 0) {
-          initial[option.name] = option.values[0].value
-        }
-      }
-      selectedOptions = initial
-      updateSelectedVariant()
-    }
-  })
 
   function selectOption(optionName: string, value: string) {
     selectedOptions = { ...selectedOptions, [optionName]: value }
@@ -154,6 +141,12 @@
           {/if}
         </div>
       </div>
+    </div>
+  {:else if Object.keys(selectedOptions).length === 0}
+    <div class="brutal-card bg-gray-50 p-4">
+      <p class="font-black text-gray-500 uppercase">
+        {t('product.selectVariant')}
+      </p>
     </div>
   {:else}
     <div class="brutal-card bg-red-50 p-4">

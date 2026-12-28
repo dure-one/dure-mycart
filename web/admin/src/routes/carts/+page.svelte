@@ -4,7 +4,8 @@
   import Drawer from '$lib/components/Drawer.svelte'
   import CartView from '$lib/components/cart/View.svelte'
   import Pagination from '$lib/components/Pagination.svelte'
-  import { PageHeader, PageState, Badge, IconButton } from '$lib/components'
+  import { PageHeader, PageState, Badge, IconButton, Chip } from '$lib/components'
+  import CalendarView from '$lib/components/schedule/CalendarView.svelte'
   import { loadData, handleApiCall } from '$lib/utils/apiHelpers'
   import { apiPost, paymentVariant } from '$lib/utils'
   import { formatCurrency, formatCurrencyWithTruncation } from '$lib/utils/currency'
@@ -42,6 +43,8 @@
   let currentPage = $state(1)
   let limit = $state(DEFAULT_PAGE_SIZE)
   let total = $state(0)
+  let viewMode = $state<'table' | 'calendar'>('table')
+  let detailLoading = $state(false)
 
   onMount(async () => {
     await loadCarts()
@@ -70,6 +73,16 @@
     drawerOpen = true
   }
 
+  async function openViewById(cartId: string) {
+    detailLoading = true
+    const result = await loadData<Cart>(`/api/_/carts/${cartId}`, t('carts.failedToLoad'))
+    detailLoading = false
+    if (result) {
+      drawerCart = { cart: result }
+      drawerOpen = true
+    }
+  }
+
   const resetDrawer = createDelayedReset(DRAWER_CLOSE_DELAY_MS)
 
   function closeDrawer() {
@@ -92,9 +105,25 @@
 </script>
 
 <Main>
-  <PageHeader title={t('carts.title')} />
+  <PageHeader title={t('carts.title')}>
+    {#snippet actions()}
+      <div class="flex gap-1">
+        <Chip active={viewMode === 'table'}    onclick={() => { viewMode = 'table' }}>≡ {t('carts.viewTable')}</Chip>
+        <Chip active={viewMode === 'calendar'} onclick={() => { viewMode = 'calendar' }}>◉ {t('carts.viewCalendar')}</Chip>
+      </div>
+    {/snippet}
+  </PageHeader>
 
-  {#if loading}
+  {#if viewMode === 'calendar'}
+    <div class="relative">
+      <CalendarView onevent={openViewById} />
+      {#if detailLoading}
+        <div class="absolute inset-0 flex items-center justify-center bg-white/60">
+          <PageState kind="loading" />
+        </div>
+      {/if}
+    </div>
+  {:else if loading}
     <PageState kind="loading" />
   {:else if carts.length === 0}
     <PageState kind="empty" message={t('carts.noCarts')} />

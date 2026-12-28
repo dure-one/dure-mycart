@@ -1,6 +1,7 @@
 package csvimport
 
 import (
+	"encoding/json"
 	"fmt"
 	"strconv"
 	"strings"
@@ -86,6 +87,35 @@ func (c *CSVImporter) parseOptionalFields(product *models.Product, record []stri
 		product.Active = record[idx] == "true" || record[idx] == "1"
 	} else {
 		product.Active = true
+	}
+
+	if idx, ok := headerMap["category_path"]; ok && idx < len(record) && record[idx] != "" {
+		val := record[idx]
+		// New format: "SYSTEM_NAME > category > path". Split on the first " > " so the
+		// rest of the path (which may itself contain " > ") is kept intact.
+		if parts := strings.SplitN(val, " > ", 2); len(parts) == 2 {
+			sysName := parts[0]
+			product.CategorySystemID = &sysName
+			product.CategoryPath = parts[1]
+		} else {
+			product.CategoryPath = val
+		}
+	}
+
+	// category_system column: backward compat with old CSV format (overrides only when not
+	// already set by the combined category_path above).
+	if idx, ok := headerMap["category_system"]; ok && idx < len(record) && record[idx] != "" {
+		if product.CategorySystemID == nil {
+			v := record[idx]
+			product.CategorySystemID = &v
+		}
+	}
+
+	if idx, ok := headerMap["schedule_config"]; ok && idx < len(record) && record[idx] != "" {
+		var sc models.ScheduleConfig
+		if err := json.Unmarshal([]byte(record[idx]), &sc); err == nil {
+			product.ScheduleConfig = &sc
+		}
 	}
 }
 

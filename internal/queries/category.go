@@ -128,6 +128,57 @@ func (q *CategoryQueries) ListSubcategories(ctx context.Context, parentID string
 	return scanCategories(rows)
 }
 
+// ListAllCategoriesFlat fetches all categories for a system and returns them flat with depth (BFS order).
+func (q *CategoryQueries) ListAllCategoriesFlat(ctx context.Context, systemID string) ([]models.FlatCategory, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT id, system_id, parent_id, name FROM category WHERE system_id = ? ORDER BY name`,
+		systemID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+
+	all, err := scanCategories(rows)
+	if err != nil {
+		return nil, err
+	}
+
+	childrenOf := make(map[string][]models.Category, len(all))
+	for _, c := range all {
+		if c.ParentID != nil {
+			childrenOf[*c.ParentID] = append(childrenOf[*c.ParentID], c)
+		}
+	}
+
+	type qitem struct {
+		cat   models.Category
+		depth int
+	}
+	var result []models.FlatCategory
+	queue := make([]qitem, 0, len(all))
+	for _, c := range all {
+		if c.ParentID == nil {
+			queue = append(queue, qitem{c, 0})
+		}
+	}
+	for len(queue) > 0 {
+		item := queue[0]
+		queue = queue[1:]
+		result = append(result, models.FlatCategory{
+			ID:       item.cat.ID,
+			SystemID: item.cat.SystemID,
+			ParentID: item.cat.ParentID,
+			Name:     item.cat.Name,
+			Depth:    item.depth,
+		})
+		for _, child := range childrenOf[item.cat.ID] {
+			queue = append(queue, qitem{child, item.depth + 1})
+		}
+	}
+	return result, nil
+}
+
 // AddCategory creates a new category node.
 func (q *CategoryQueries) AddCategory(ctx context.Context, systemID string, parentID *string, name string) (*models.Category, error) {
 	id := security.RandomString()

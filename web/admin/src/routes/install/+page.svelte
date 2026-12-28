@@ -74,6 +74,8 @@
     try {
       const res = await apiPost(`/api/install`, body)
       if (res?.success) {
+        // Clear cached install status so the layout doesn't redirect back here
+        localStorage.removeItem('mycart:install_status')
         showMessage(t('install.installedSuccessfully'), 'connextSuccess')
         // Redirect to signin page after successful installation
         redirectTimer = setTimeout(() => {

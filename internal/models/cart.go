@@ -19,7 +19,8 @@ type CartProduct struct {
 	ProductID string  `json:"id"`
 	VariantID *string `json:"variant_id,omitempty"`
 	Quantity  int     `json:"quantity"`
-	UnitPrice int     `json:"unit_price,omitempty"` // Expected price from client for validation
+	UnitPrice    int            `json:"unit_price,omitempty"`    // Expected price from client for validation
+	ScheduleData map[string]any `json:"schedule_data,omitempty"`
 }
 
 // CartPayment is ...
@@ -42,6 +43,7 @@ type CartValidationError struct {
 	ProductID          string  `json:"product_id"`
 	VariantID          *string `json:"variant_id,omitempty"`
 	ErrorType          string  `json:"error_type"`
+	ErrorField         string  `json:"error_field,omitempty"`
 	RequestedQty       int     `json:"requested_qty"`
 	AvailableQty       int     `json:"available_qty"`
 	RequestedUnitPrice int     `json:"requested_unit_price"`

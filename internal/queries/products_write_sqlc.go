@@ -35,6 +35,11 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		}
 	}
 
+	schedCfg, err := scheduleConfigNullStr(product.ScheduleConfig)
+	if err != nil {
+		return nil, err
+	}
+
 	params := pggen.InsertProductParams{
 		ID:                     product.ID,
 		Name:                   product.Name,
@@ -55,6 +60,7 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 		CustomCategoryID:       ptrNullStr(product.CustomCategoryID),
 		CustomCategoryPath:     product.CustomCategoryPath,
 		CustomCategoryNamePath: product.CustomCategoryNamePath,
+		ScheduleConfig:         schedCfg,
 	}
 	created, err := pick(q.DB, q.DB,
 		func(g *pggen.Queries) (int64, error) { return g.InsertProduct(ctx, params) },
@@ -74,6 +80,18 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 // empty string — otherwise the second one would collide with the first.
 func skuOrNull(sku string) sql.NullString {
 	return sql.NullString{String: sku, Valid: sku != ""}
+}
+
+// scheduleConfigNullStr marshals ScheduleConfig to a NullString for sqlcgen params.
+func scheduleConfigNullStr(cfg *models.ScheduleConfig) (sql.NullString, error) {
+	if cfg == nil {
+		return sql.NullString{}, nil
+	}
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return sql.NullString{}, fmt.Errorf("marshal schedule_config: %w", err)
+	}
+	return sql.NullString{String: string(b), Valid: true}, nil
 }
 
 // digitalType passes the delivery type through as the plain build does: an
@@ -154,6 +172,11 @@ func (q *ProductQueries) marshalProductJSON(product *models.Product) (metadata, 
 
 // updateProductMainFields executes the UPDATE statement for main product fields
 func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *database.Tx, product *models.Product, metadata, attributes, seo []byte) error {
+	schedCfg, err := scheduleConfigNullStr(product.ScheduleConfig)
+	if err != nil {
+		return fmt.Errorf("marshal schedule_config: %w", err)
+	}
+
 	params := pggen.UpdateProductFieldsParams{
 		Name:                   product.Name,
 		Brief:                  product.Brief,
@@ -172,6 +195,7 @@ func (q *ProductQueries) updateProductMainFields(ctx context.Context, tx *databa
 		CustomCategoryID:       ptrNullStr(product.CustomCategoryID),
 		CustomCategoryPath:     product.CustomCategoryPath,
 		CustomCategoryNamePath: product.CustomCategoryNamePath,
+		ScheduleConfig:         schedCfg,
 		ID:                     product.ID,
 	}
 	if err := run(q.DB, tx,

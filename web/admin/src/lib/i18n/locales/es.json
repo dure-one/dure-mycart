@@ -394,7 +394,13 @@
     "subtotalColumn": "Subtotal",
     "mailSentSuccessfully": "Correo enviado correctamente",
     "failedToSendMailMessage": "No se pudo enviar el correo",
-    "sendMail": "Enviar correo"
+    "sendMail": "Enviar correo",
+    "viewTable": "Tabla",
+    "viewCalendar": "Calendario",
+    "calendarList": "Lista",
+    "calendarResources": "Recursos",
+    "calendarTimeline": "Línea de tiempo",
+    "calendarLoading": "Cargando…"
   },
   "customers": {
     "title": "Clientes",

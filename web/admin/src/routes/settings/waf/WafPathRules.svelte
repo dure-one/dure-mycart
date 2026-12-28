@@ -2,6 +2,7 @@
   import { onMount } from 'svelte'
   import { ActionLink, Badge, FormButton, FormInput, IconButton, PageState } from '$lib/components'
   import { apiGet, apiPost, confirmAction, deleteData, formatDate, handleApiCall, showMessage } from '$lib/utils'
+  import { mainSettingsStore } from '$lib/stores/main'
   import { translate } from '$lib/i18n'
 
   let t = $derived($translate)
@@ -161,7 +162,7 @@
                   {/if}
                 </td>
                 <td>{rule.entries}</td>
-                <td>{rule.last_ok ? formatDate(rule.last_ok) : t('waf.never')}</td>
+                <td>{rule.last_ok ? formatDate(rule.last_ok, $mainSettingsStore.date_time_format) : t('waf.never')}</td>
                 <td>
                   <IconButton ico="trash" label={t('common.delete')} variant="danger" onclick={() => remove(rule)} />
                 </td>

@@ -3,7 +3,86 @@
  */
 
 import { cartStore } from '$lib/stores/cart'
-import type { Product, CartItem, ProductVariant } from '$lib/types/models'
+import type { Product, CartItem, ProductVariant, ScheduleConfig } from '$lib/types/models'
+
+export function evalFormula(expr: string, vars: Record<string, number>): number {
+  let sanitized = expr.replace(/[a-zA-Z_][a-zA-Z0-9_]*/g, (name) => String(vars[name] ?? 0))
+  if (!/^[\d\s+\-*/().]+$/.test(sanitized)) return 0
+  try {
+    const result = Number(new Function('return ' + sanitized)())
+    if (!isFinite(result) || isNaN(result)) return 0
+    return Math.round(result * 10000) / 10000
+  } catch {
+    return 0
+  }
+}
+
+export function computeScheduleExtraAmount(
+  scheduleData?: Record<string, unknown>,
+  scheduleConfig?: ScheduleConfig | null,
+  basePrice?: number
+): number {
+  if (!scheduleData || !scheduleConfig?.fields) return 0
+  let extra = 0
+  for (const field of scheduleConfig.fields) {
+    if (field.role === 'smallorder' || field.role === 'category') {
+      const val = scheduleData[field.key]
+      if (Array.isArray(val)) {
+        for (const it of val as any[]) {
+          extra += (it.unit_price ?? 0) * (it.quantity ?? 0)
+        }
+      }
+    } else if (field.type === 'formula' && field.default_value) {
+      const numVars: Record<string, number> = { price: basePrice ?? 0 }
+      for (const f of scheduleConfig.fields) {
+        if (f.type === 'number') {
+          numVars[f.key] = Number(scheduleData[f.key] ?? 0)
+        }
+      }
+      extra += evalFormula(field.default_value, numVars)
+    }
+  }
+  return extra
+}
+
+/**
+ * Always adds to cart (never removes). For schedule products without real variants,
+ * uses a UUID variant_id so each schedule selection is a separate cart entry.
+ */
+export function addToCart(
+  product: Product,
+  selectedVariant?: ProductVariant | null,
+  quantity: number = 1,
+  scheduleData?: Record<string, unknown>
+): void {
+  const image = product.images?.[0] ? { name: product.images[0].name, ext: product.images[0].ext } : null
+  const finalAmount = selectedVariant
+    ? product.amount + selectedVariant.price_surcharge
+    : product.amount
+  const variantName = selectedVariant
+    ? Object.entries(selectedVariant.option_values).map(([k, v]) => `${k}: ${v}`).join(', ')
+    : undefined
+  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount)
+
+  // Schedule products without real variants: UUID = each selection → separate cart entry.
+  const hasScheduleFields = !!(product.schedule_config?.fields?.length)
+  const variant_id = selectedVariant?.id ?? (hasScheduleFields ? crypto.randomUUID() : undefined)
+
+  cartStore.add({
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    amount: finalAmount,
+    quantity,
+    image,
+    variant_id,
+    variant_name: variantName,
+    digital: product.digital,
+    schedule_data: scheduleData,
+    schedule_config: product.schedule_config,
+    schedule_extra_amount: scheduleExtra || undefined,
+  })
+}
 
 /**
  * Toggles product in cart (adds or removes)
@@ -16,7 +95,8 @@ export function toggleCartItem(
   product: Product,
   cartItems: CartItem[],
   selectedVariant?: ProductVariant | null,
-  quantity: number = 1
+  quantity: number = 1,
+  scheduleData?: Record<string, unknown>
 ): void {
   // For products with variants, check if this specific variant is in cart
   const inCart = selectedVariant
@@ -45,6 +125,7 @@ export function toggleCartItem(
           .join(', ')
       : undefined
 
+    const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount)
     const cartItem: CartItem = {
       id: product.id,
       name: product.name,
@@ -54,7 +135,10 @@ export function toggleCartItem(
       image,
       variant_id: selectedVariant?.id,
       variant_name: variantName,
-      digital: product.digital
+      digital: product.digital,
+      schedule_data: scheduleData,
+      schedule_config: product.schedule_config,
+      schedule_extra_amount: scheduleExtra || undefined,
     }
 
     cartStore.add(cartItem)
