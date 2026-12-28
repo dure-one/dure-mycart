@@ -85,6 +85,15 @@ func serveCertWaitPage(w http.ResponseWriter, r *http.Request, startTime time.Ti
 	)
 }
 
+// acmeProvisioningHandler returns an http.Handler that shows a certificate
+// provisioning status page for non-challenge HTTP requests.
+func acmeProvisioningHandler() http.Handler {
+	start := time.Now()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveCertWaitPage(w, r, start)
+	})
+}
+
 // getACMEClient returns a configured ACME client based on environment variables.
 // Supports Let's Encrypt (default), Google Trust Services, and ZeroSSL.
 func getACMEClient() (*acme.Client, error) {
@@ -290,7 +299,7 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 		}
 		httpSrv := &http.Server{
 			Addr:    httpAddr,
-			Handler: manager.HTTPHandler(nil),
+			Handler: manager.HTTPHandler(acmeProvisioningHandler()),
 		}
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			errCh <- fmt.Errorf("HTTP server error: %w", err)
