@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  packages: read
 
 jobs:
   check-changes:
@@ -55,6 +56,8 @@ jobs:
       # Swagger docs (docs/swagger) and the admin/site SPA builds (web/*/build)
       # are git-ignored artifacts; generate them so `go vet`/`go build` compile.
       - name: Build frontends (embedded via go:embed)
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           for app in admin site; do
             (cd web/$app && bun install && bun run build)
@@ -206,6 +209,8 @@ jobs:
 
       - name: Install dependencies
         working-directory: web/${{ matrix.app }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bun install --frozen-lockfile
 
       - name: Build
