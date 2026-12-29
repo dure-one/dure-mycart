@@ -20,13 +20,13 @@ import (
 // Fiber app also listens on plain HTTP at that address. Returns an error immediately
 // if the cert file is missing, the key pair is invalid, or the certificate is expired.
 func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr string) error {
-	certPEM := []byte(os.Getenv("MYCART_TLS_CERT"))
-	keyPEM := []byte(os.Getenv("MYCART_TLS_KEY"))
-	if len(certPEM) == 0 {
-		return fmt.Errorf("MYCART_TLS_CERT is not set or empty")
+	certPEM, err := loadPEM("MYCART_TLS_CERT", "/certs/fullchain.pem")
+	if err != nil {
+		return err
 	}
-	if len(keyPEM) == 0 {
-		return fmt.Errorf("MYCART_TLS_KEY is not set or empty")
+	keyPEM, err := loadPEM("MYCART_TLS_KEY", "/certs/privkey.pem")
+	if err != nil {
+		return err
 	}
 
 	tlsCert, err := tls.X509KeyPair(certPEM, keyPEM)
@@ -92,6 +92,25 @@ func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr string) error {
 	}()
 
 	return <-errCh
+}
+
+// loadPEM resolves TLS PEM data from env var envKey.
+// If the value starts with "-----BEGIN", it is used as PEM content directly.
+// Otherwise it is treated as a file path; if unset, defaultPath is used.
+func loadPEM(envKey, defaultPath string) ([]byte, error) {
+	val := os.Getenv(envKey)
+	if strings.HasPrefix(val, "-----BEGIN") {
+		return []byte(val), nil
+	}
+	path := val
+	if path == "" {
+		path = defaultPath
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s: cannot read %s: %w", envKey, path, err)
+	}
+	return data, nil
 }
 
 func extractHostOnly(addr string) string {
