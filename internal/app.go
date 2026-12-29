@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"encoding/base64"
 	"fmt"
 	"io"
 	"os"
@@ -95,37 +94,14 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 
 	// Start both HTTP and HTTPS servers when both are provided
 	if httpsAddr != "" && httpAddr != "" {
-		return startBothServers(app, httpAddr, httpsAddr)
+		return startTLSWithCert(app, httpAddr, httpsAddr)
 	}
 
 	if schema == "https" {
-		return startHTTPS(app, mainAddr, httpsAddr)
+		return startTLSWithCert(app, "", httpsAddr)
 	}
 
 	return startHTTP(mainAddr, app)
-}
-
-// validateEABKey validates an unpadded base64url external-account key.
-func validateEABKey(key string) error {
-	if key == "" {
-		return fmt.Errorf("key is empty")
-	}
-
-	for _, r := range key {
-		if (r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') ||
-			(r >= '0' && r <= '9') || r == '-' || r == '_' {
-			continue
-		}
-		return fmt.Errorf("illegal character %q", r)
-	}
-
-	if len(key)%4 == 1 {
-		return fmt.Errorf("invalid base64 length %d", len(key))
-	}
-	if _, err := base64.RawURLEncoding.DecodeString(key); err != nil {
-		return fmt.Errorf("invalid base64url key: %w", err)
-	}
-	return nil
 }
 
 // startWAF creates the process-wide WAF manager, applies the stored settings and

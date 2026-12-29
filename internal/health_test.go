@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -13,9 +12,8 @@ import (
 func TestHealthServerHealthy(t *testing.T) {
 	t.Parallel()
 
-	state := &HealthState{}
 	addr := freeHealthAddr(t)
-	go StartHealthServer(addr, state)
+	go StartHealthServer(addr, nil)
 	waitHealthServer(t, addr)
 
 	resp, err := http.Get("http://" + addr + "/health")
@@ -30,53 +28,6 @@ func TestHealthServerHealthy(t *testing.T) {
 	body, _ := io.ReadAll(resp.Body)
 	if !strings.Contains(string(body), `"ok"`) {
 		t.Fatalf("body %q does not contain \"ok\"", body)
-	}
-}
-
-func TestHealthServerACMEError(t *testing.T) {
-	t.Parallel()
-
-	state := &HealthState{}
-	addr := freeHealthAddr(t)
-	go StartHealthServer(addr, state)
-	waitHealthServer(t, addr)
-
-	state.SetACMEError(fmt.Errorf("urn:ietf:params:acme:error:rateLimited: too many certificates"))
-
-	resp, err := http.Get("http://" + addr + "/health")
-	if err != nil {
-		t.Fatalf("GET /health: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusServiceUnavailable {
-		t.Fatalf("status = %d, want 503", resp.StatusCode)
-	}
-	body, _ := io.ReadAll(resp.Body)
-	if !strings.Contains(string(body), "acme_error") {
-		t.Fatalf("body %q does not contain \"acme_error\"", body)
-	}
-}
-
-func TestHealthServerClearError(t *testing.T) {
-	t.Parallel()
-
-	state := &HealthState{}
-	addr := freeHealthAddr(t)
-	go StartHealthServer(addr, state)
-	waitHealthServer(t, addr)
-
-	state.SetACMEError(fmt.Errorf("rateLimited"))
-	state.ClearACMEError()
-
-	resp, err := http.Get("http://" + addr + "/health")
-	if err != nil {
-		t.Fatalf("GET /health: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
 	}
 }
 
