@@ -14,18 +14,20 @@ import (
 // cmdServe creates and returns the serve command.
 func cmdServe() *cobra.Command {
 	var noSite, devMode bool
-	var httpAddr, httpsAddr string
+	var httpAddr, httpsAddr, tlsCert, tlsKey string
 
 	cmd := &cobra.Command{
 		Use:   "serve [flags]",
 		Short: "Starts the web server (default to 0.0.0.0:8080)",
 		Run: func(_ *cobra.Command, _ []string) {
-			handleCommandError(app.NewApp(resolveDB(), httpAddr, httpsAddr, noSite, devMode, "sqlc"))
+			handleCommandError(app.NewApp(resolveDB(), httpAddr, httpsAddr, noSite, devMode, "sqlc", tlsCert, tlsKey))
 		},
 	}
 
 	cmd.PersistentFlags().StringVar(&httpAddr, "http", "0.0.0.0:8080", "server address")
 	cmd.PersistentFlags().StringVar(&httpsAddr, "https", "", "https server address (auto TLS)")
+	cmd.PersistentFlags().StringVar(&tlsCert, "tls-cert", "", "TLS certificate: PEM content or file path (overrides MYCART_TLS_CERT)")
+	cmd.PersistentFlags().StringVar(&tlsKey, "tls-key", "", "TLS private key: PEM content or file path (overrides MYCART_TLS_KEY)")
 	cmd.PersistentFlags().BoolVar(&noSite, "no-site", false, "disable create site")
 	cmd.PersistentFlags().BoolVar(&devMode, "dev", false, "develop mode")
 

@@ -15,16 +15,16 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-// startTLSWithCert loads a TLS certificate from MYCART_TLS_CERT / MYCART_TLS_KEY,
+// startTLSWithCert loads a TLS certificate from flags, env vars, or default paths,
 // validates the pair at startup, and runs the HTTPS server. If httpAddr is set, the
 // Fiber app also listens on plain HTTP at that address. Returns an error immediately
 // if the cert file is missing, the key pair is invalid, or the certificate is expired.
-func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr string) error {
-	certPEM, err := loadPEM("MYCART_TLS_CERT", "/certs/fullchain.pem")
+func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr, certFlag, keyFlag string) error {
+	certPEM, err := loadPEM("MYCART_TLS_CERT", certFlag, "/certs/fullchain.pem")
 	if err != nil {
 		return err
 	}
-	keyPEM, err := loadPEM("MYCART_TLS_KEY", "/certs/privkey.pem")
+	keyPEM, err := loadPEM("MYCART_TLS_KEY", keyFlag, "/certs/privkey.pem")
 	if err != nil {
 		return err
 	}
@@ -94,11 +94,13 @@ func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr string) error {
 	return <-errCh
 }
 
-// loadPEM resolves TLS PEM data from env var envKey.
-// Priority: (1) PEM content — raw or \n-escaped single line (contains "-----BEGIN"),
-// (2) file path; if unset, defaultPath is used.
-func loadPEM(envKey, defaultPath string) ([]byte, error) {
-	val := os.Getenv(envKey)
+// loadPEM resolves TLS PEM data from flagVal, env var envKey, or defaultPath (in that order).
+// A value containing "-----BEGIN" is treated as PEM content (\n-escaped or raw); otherwise it's a file path.
+func loadPEM(envKey, flagVal, defaultPath string) ([]byte, error) {
+	val := flagVal
+	if val == "" {
+		val = os.Getenv(envKey)
+	}
 	if strings.Contains(val, "-----BEGIN") {
 		return []byte(strings.ReplaceAll(val, `\n`, "\n")), nil
 	}

@@ -60,7 +60,7 @@ func logger() *logging.Log { return appLog.Load() }
 func setLogger(l *logging.Log) { appLog.Store(l) }
 
 // NewApp initializes and starts the web application
-func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bool, backend string) error {
+func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bool, backend, tlsCert, tlsKey string) error {
 	lg := logging.New()
 	setDevMode(appDev)
 	setLogger(lg)
@@ -94,11 +94,11 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 
 	// Start both HTTP and HTTPS servers when both are provided
 	if httpsAddr != "" && httpAddr != "" {
-		return startTLSWithCert(app, httpAddr, httpsAddr)
+		return startTLSWithCert(app, httpAddr, httpsAddr, tlsCert, tlsKey)
 	}
 
 	if schema == "https" {
-		return startTLSWithCert(app, "", httpsAddr)
+		return startTLSWithCert(app, "", httpsAddr, tlsCert, tlsKey)
 	}
 
 	return startHTTP(mainAddr, app)

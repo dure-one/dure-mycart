@@ -393,7 +393,7 @@ func TestNewApp(t *testing.T) {
 
 	var err2 error
 	out := captureStdout(t, func() {
-		err2 = NewApp(cfg, ln.Addr().String(), "", true, true, "raw-sql")
+		err2 = NewApp(cfg, ln.Addr().String(), "", true, true, "raw-sql", "", "")
 	})
 
 	if err2 == nil {
