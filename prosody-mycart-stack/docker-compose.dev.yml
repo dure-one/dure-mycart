@@ -199,8 +199,8 @@ services:
     env_file: .env
     environment:
       MYCART_DOMAIN: ${MYCART_DOMAIN}
-      MYCART_TLS_CERT: ${MYCART_TLS_CERT:-/certs/fullchain.pem}
-      MYCART_TLS_KEY: ${MYCART_TLS_KEY:-/certs/privkey.pem}
+      MYCART_TLS_CERT: ${MYCART_TLS_CERT}
+      MYCART_TLS_KEY: ${MYCART_TLS_KEY}
     volumes:
       - ${DATA_DIR:-/srv/data}/certs:/certs
       - ${DATA_DIR:-/srv/data}/logs:/logs
