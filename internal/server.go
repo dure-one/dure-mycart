@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"net"
@@ -95,20 +96,27 @@ func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr string) error {
 }
 
 // loadPEM resolves TLS PEM data from env var envKey.
-// If the value starts with "-----BEGIN", it is used as PEM content directly.
-// Otherwise it is treated as a file path; if unset, defaultPath is used.
+// Priority: (1) raw PEM content (starts with "-----BEGIN"), (2) base64-encoded
+// PEM (decodes to PEM), (3) file path; if unset, defaultPath is used.
 func loadPEM(envKey, defaultPath string) ([]byte, error) {
 	val := os.Getenv(envKey)
 	if strings.HasPrefix(val, "-----BEGIN") {
 		return []byte(val), nil
 	}
-	path := val
-	if path == "" {
-		path = defaultPath
+	if val != "" {
+		if dec, err := base64.StdEncoding.DecodeString(val); err == nil && strings.HasPrefix(string(dec), "-----BEGIN") {
+			return dec, nil
+		}
+		// treat as file path
+		data, err := os.ReadFile(val)
+		if err != nil {
+			return nil, fmt.Errorf("%s: cannot read %s: %w", envKey, val, err)
+		}
+		return data, nil
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(defaultPath)
 	if err != nil {
-		return nil, fmt.Errorf("%s: cannot read %s: %w", envKey, path, err)
+		return nil, fmt.Errorf("%s: cannot read %s: %w", envKey, defaultPath, err)
 	}
 	return data, nil
 }
