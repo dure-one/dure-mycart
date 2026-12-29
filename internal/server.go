@@ -142,42 +142,61 @@ func getACMEClient() (*acme.Client, error) {
 func getEAB() (*acme.ExternalAccountBinding, error) {
 	provider := strings.ToLower(os.Getenv("ACME_PROVIDER"))
 
-	// Only Google Trust Services requires EAB
-	if provider != "google" && provider != "gts" {
+	switch provider {
+	case "google", "gts":
+		kid := os.Getenv("GTS_EAB_KID")
+		b64HmacKey := os.Getenv("GTS_EAB_HMAC_KEY")
+
+		if kid == "" || b64HmacKey == "" {
+			return nil, fmt.Errorf("GTS_EAB_KID and GTS_EAB_HMAC_KEY required for Google Trust Services")
+		}
+
+		if err := validateEABKey(b64HmacKey); err != nil {
+			return nil, fmt.Errorf("invalid GTS_EAB_HMAC_KEY: %w (check gcloud output - key may be truncated or malformed)", err)
+		}
+
+		hmacKey, err := base64.RawURLEncoding.DecodeString(b64HmacKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode GTS_EAB_HMAC_KEY: %w", err)
+		}
+
+		kidPrefix := kid
+		if len(kid) > 8 {
+			kidPrefix = kid[:8] + "..."
+		}
+		if lg := logger(); lg != nil {
+			lg.Info().Msgf("Using External Account Binding (KID: %s)", kidPrefix)
+		}
+
+		return &acme.ExternalAccountBinding{KID: kid, Key: hmacKey}, nil
+
+	case "zerossl":
+		kid := os.Getenv("ZEROSSL_EAB_KID")
+		b64HmacKey := os.Getenv("ZEROSSL_EAB_HMAC_KEY")
+
+		if kid == "" || b64HmacKey == "" {
+			return nil, fmt.Errorf("ZEROSSL_EAB_KID and ZEROSSL_EAB_HMAC_KEY required for ZeroSSL")
+		}
+
+		// HMAC key from ZeroSSL dashboard is Base64URL-encoded — decode to []byte
+		hmacKey, err := base64.RawURLEncoding.DecodeString(b64HmacKey)
+		if err != nil {
+			return nil, fmt.Errorf("failed to decode ZEROSSL_EAB_HMAC_KEY: %w", err)
+		}
+
+		kidPrefix := kid
+		if len(kid) > 8 {
+			kidPrefix = kid[:8] + "..."
+		}
+		if lg := logger(); lg != nil {
+			lg.Info().Msgf("Using External Account Binding (KID: %s)", kidPrefix)
+		}
+
+		return &acme.ExternalAccountBinding{KID: kid, Key: hmacKey}, nil
+
+	default:
 		return nil, nil
 	}
-
-	kid := os.Getenv("GTS_EAB_KID")
-	b64HmacKey := os.Getenv("GTS_EAB_HMAC_KEY")
-
-	if kid == "" || b64HmacKey == "" {
-		return nil, fmt.Errorf("GTS_EAB_KID and GTS_EAB_HMAC_KEY required for Google Trust Services")
-	}
-
-	// Validate HMAC key before attempting to decode
-	if err := validateEABKey(b64HmacKey); err != nil {
-		return nil, fmt.Errorf("invalid GTS_EAB_HMAC_KEY: %w (check gcloud output - key may be truncated or malformed)", err)
-	}
-
-	// Decode HMAC key (GTS uses base64 URL encoding without padding)
-	hmacKey, err := base64.RawURLEncoding.DecodeString(b64HmacKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode GTS_EAB_HMAC_KEY: %w", err)
-	}
-
-	// Log KID prefix for debugging (don't log full key)
-	kidPrefix := kid
-	if len(kid) > 8 {
-		kidPrefix = kid[:8] + "..."
-	}
-	if lg := logger(); lg != nil {
-		lg.Info().Msgf("Using External Account Binding (KID: %s)", kidPrefix)
-	}
-
-	return &acme.ExternalAccountBinding{
-		KID: kid,
-		Key: hmacKey,
-	}, nil
 }
 
 // probeACMEDirectory verifies the ACME provider is reachable by fetching its
@@ -273,9 +292,15 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 		email = "admin@" + domains[0]
 	}
 
+	domainWhitelist := autocert.HostWhitelist(domains...)
 	manager := &autocert.Manager{
-		Prompt:                 autocert.AcceptTOS,
-		HostPolicy:             autocert.HostWhitelist(domains...),
+		Prompt: autocert.AcceptTOS,
+		HostPolicy: func(ctx context.Context, host string) error {
+			if host == "" {
+				return fmt.Errorf("autocert: empty server name rejected")
+			}
+			return domainWhitelist(ctx, host)
+		},
 		Cache:                  autocert.DirCache("./lc_certs"),
 		Email:                  email,
 		Client:                 acmeClient,
@@ -311,12 +336,17 @@ func startBothServers(app *fiber.App, httpAddr, httpsAddr string) error {
 		if lg := logger(); lg != nil {
 			lg.Info().Msgf("Starting HTTPS server on %s", httpsAddr)
 		}
+		httpsNextProtos := []string{
+			"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
+			"acme-tls/1", // ACME TLS-ALPN-01 challenge
+		}
+		if strings.ToLower(os.Getenv("ACME_PROVIDER")) == "zerossl" {
+			// ZeroSSL uses HTTP-01 only; acme-tls/1 not needed and can interfere
+			httpsNextProtos = []string{"http/1.1"}
+		}
 		cfgTLS := &tls.Config{
 			GetCertificate: wrappedGetCert,
-			NextProtos: []string{
-				"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
-				"acme-tls/1", // ACME TLS-ALPN-01 challenge
-			},
+			NextProtos:     httpsNextProtos,
 		}
 
 		ln, err := tls.Listen("tcp", httpsAddr, cfgTLS)
@@ -369,9 +399,15 @@ func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
 		email = "admin@" + domains[0]
 	}
 
+	domainWhitelist2 := autocert.HostWhitelist(domains...)
 	manager := &autocert.Manager{
-		Prompt:                 autocert.AcceptTOS,
-		HostPolicy:             autocert.HostWhitelist(domains...),
+		Prompt: autocert.AcceptTOS,
+		HostPolicy: func(ctx context.Context, host string) error {
+			if host == "" {
+				return fmt.Errorf("autocert: empty server name rejected")
+			}
+			return domainWhitelist2(ctx, host)
+		},
 		Cache:                  autocert.DirCache("./lc_certs"),
 		Email:                  email,
 		Client:                 acmeClient,
@@ -384,12 +420,17 @@ func startHTTPS(app *fiber.App, mainAddr, httpsAddr string) error {
 	// Start internal health server (not exposed externally) for Docker healthcheck.
 	go StartHealthServer(":9090", nil)
 
+	tlsNextProtos := []string{
+		"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
+		"acme-tls/1", // ACME TLS-ALPN-01 challenge
+	}
+	if strings.ToLower(os.Getenv("ACME_PROVIDER")) == "zerossl" {
+		// ZeroSSL uses HTTP-01 only; acme-tls/1 not needed and can interfere
+		tlsNextProtos = []string{"http/1.1"}
+	}
 	cfgTLS := &tls.Config{
 		GetCertificate: wrapGetCertificate(manager),
-		NextProtos: []string{
-			"http/1.1",   // HTTP/1.1 (h2 removed: Fiber v3 via custom listener doesn't support HTTP/2)
-			"acme-tls/1", // ACME TLS-ALPN-01 challenge
-		},
+		NextProtos:     tlsNextProtos,
 	}
 
 	listenAddr := DefaultHTTPSPort
