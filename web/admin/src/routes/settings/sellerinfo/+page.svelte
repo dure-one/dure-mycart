@@ -99,7 +99,7 @@
       }
     }
     const pr = await loadData<ProductsResponse>('/api/_/products?limit=200', 'Failed to load products')
-    if (pr) allProducts = pr.products
+    if (pr) allProducts = pr.products ?? []
     loading = false
   })
 

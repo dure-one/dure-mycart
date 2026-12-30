@@ -24,6 +24,7 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 
 	products := &models.Products{
 		Currency: currency["currency"].Value.(string),
+		Products: []models.Product{},
 	}
 
 	resolvedCatPath := customCatID

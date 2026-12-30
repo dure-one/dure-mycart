@@ -3,13 +3,10 @@ package app
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -396,7 +393,7 @@ func TestNewApp(t *testing.T) {
 
 	var err2 error
 	out := captureStdout(t, func() {
-		err2 = NewApp(cfg, ln.Addr().String(), "", true, true, "raw-sql")
+		err2 = NewApp(cfg, ln.Addr().String(), "", true, true, "raw-sql", "", "")
 	})
 
 	if err2 == nil {
@@ -411,48 +408,6 @@ func TestNewApp(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Errorf("NewApp did not create %s: %v", path, err)
 		}
-	}
-}
-
-// startHTTPS exits the process when it cannot listen, so that path is only
-// observable in a child process. This test is that child when the environment
-// says so, and a no-op otherwise.
-func TestStartHTTPSHelperProcess(t *testing.T) {
-	if os.Getenv("MYCART_TEST_START_HTTPS_CHILD") == "" {
-		t.Skip("only runs as the child process of TestStartHTTPS")
-	}
-
-	setLogger(logging.New())
-
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "child could not take a port: %v\n", err)
-		os.Exit(3)
-	}
-
-	// The port is already held, so tls.Listen must fail — and startHTTPS must
-	// exit the process rather than return.
-	_ = startHTTPS(fiber.New(), ln.Addr().String(), ln.Addr().String())
-
-	fmt.Fprintln(os.Stderr, "startHTTPS returned instead of exiting")
-	os.Exit(4)
-}
-
-func TestStartHTTPS(t *testing.T) {
-	cmd := exec.Command(os.Args[0], "-test.run=TestStartHTTPSHelperProcess")
-	cmd.Env = append(os.Environ(), "MYCART_TEST_START_HTTPS_CHILD=1")
-
-	out, err := cmd.CombinedOutput()
-
-	var exit *exec.ExitError
-	if !errors.As(err, &exit) {
-		t.Fatalf("startHTTPS did not exit when it could not listen: err=%v, output: %s", err, out)
-	}
-	if exit.ExitCode() != 1 {
-		t.Errorf("exit code = %d, want 1; output: %s", exit.ExitCode(), out)
-	}
-	if strings.Contains(string(out), "returned instead of exiting") {
-		t.Error("startHTTPS returned after a failed listen; it must exit")
 	}
 }
 

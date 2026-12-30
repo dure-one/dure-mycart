@@ -188,8 +188,8 @@ services:
     container_name: dure-mycart
     restart: unless-stopped
     ports:
-      - "80:80/tcp"        # HTTP (ACME challenge + web traffic)
-      - "443:443/tcp"      # HTTPS (mycart web + ACME TLS-ALPN)
+      - "80:80/tcp"        # HTTP
+      - "443:443/tcp"      # HTTPS
       - "443:443/udp"      # XMPP QUIC (XEP-0467)
       - "5222:5222/tcp"    # XMPP C2S Direct TLS
       - "5223:5223/tcp"    # XMPP C2S Legacy SSL
@@ -199,6 +199,15 @@ services:
     env_file: .env
     environment:
       MYCART_DOMAIN: ${MYCART_DOMAIN}
+      MYCART_HTTP_ADDR: ${MYCART_HTTP_ADDR:-0.0.0.0:80}
+      MYCART_HTTPS_ADDR: ${MYCART_HTTPS_ADDR:-0.0.0.0:443}
+      MYCART_DEV_MODE: ${MYCART_DEV_MODE:-false}
+      MYCART_DB_DRIVER: ${MYCART_DB_DRIVER:-}
+      MYCART_DB_DSN: ${MYCART_DB_DSN:-}
+      MYCART_INITIAL_ADMIN_ID: ${MYCART_INITIAL_ADMIN_ID:-}
+      MYCART_INITIAL_ADMIN_PW: ${MYCART_INITIAL_ADMIN_PW:-}
+      MYCART_TLS_CERT: ${MYCART_TLS_CERT}
+      MYCART_TLS_KEY: ${MYCART_TLS_KEY}
     volumes:
       - ${DATA_DIR:-/srv/data}/certs:/certs
       - ${DATA_DIR:-/srv/data}/logs:/logs

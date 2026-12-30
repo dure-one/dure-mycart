@@ -88,7 +88,7 @@ WORKDIR /app
 
 # Copy the binary with proper ownership
 # The binary and its workdir are owned by nonroot so the app can create its
-# runtime-writable directories (lc_base, lc_uploads, lc_digitals, lc_certs).
+# runtime-writable directories (lc_base, lc_uploads, lc_digitals).
 COPY --from=backend-builder --chown=nonroot:nonroot /go/bin/dure-mycart /app/dure-mycart
 
 # Copy busybox for crontab support and entrypoint wrapper
