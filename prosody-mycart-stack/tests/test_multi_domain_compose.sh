@@ -184,6 +184,9 @@ assert ".env.instance: has MYCART_INITIAL_ADMIN_ID" "grep -q '^MYCART_INITIAL_AD
 assert ".env.instance: has CADDY_ACME_DIR"          "grep -q '^CADDY_ACME_DIR' '$ENV_INSTANCE'"
 assert ".env.instance: has @section annotations"    "grep -q '# @section:' '$ENV_INSTANCE'"
 assert ".env.instance: has @control annotations"    "grep -q '# @control:' '$ENV_INSTANCE'"
+assert ".env.infra: has CUSTOM_CERTS_DIR"           "grep -q '^CUSTOM_CERTS_DIR' '$ENV_INFRA'"
+assert ".env.instance: has CUSTOM_TLS_CERT"         "grep -q '^CUSTOM_TLS_CERT' '$ENV_INSTANCE'"
+assert ".env.instance: has CUSTOM_TLS_KEY"          "grep -q '^CUSTOM_TLS_KEY' '$ENV_INSTANCE'"
 
 # ── Summary ───────────────────────────────────────────────────────────────────
 

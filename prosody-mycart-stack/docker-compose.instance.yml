@@ -19,6 +19,7 @@
 
 services:
   # Copies Caddy ACME certs to ${DATA_DIR}/cert/ for xmpp-proxy inside mycart.
+  # Custom TLS mode: skip cert-sync; place fullchain.pem + privkey.pem in ${DATA_DIR}/cert/ directly.
   # Caddy cert path: /caddy-data/caddy/certificates/${CADDY_ACME_DIR}/{domain}/{domain}.{crt,key}
   cert-sync:
     image: alpine:latest
@@ -71,6 +72,8 @@ services:
     labels:
       caddy: ${MYCART_DOMAIN}
       caddy.reverse_proxy: "{{upstreams 8080}}"
+      # Custom TLS: uncomment when CUSTOM_TLS_CERT + CUSTOM_TLS_KEY are set in .env.instance
+      # caddy.tls: ${CUSTOM_TLS_CERT} ${CUSTOM_TLS_KEY}
     volumes:
       - ${DATA_DIR:-/srv/data/mycart}/cert:/certs
       - ${DATA_DIR:-/srv/data/mycart}/logs:/logs
