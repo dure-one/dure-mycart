@@ -111,9 +111,8 @@ services:
       - "443:443/udp"    # HTTP/3
     environment:
       CADDY_INGRESS_NETWORKS: caddy_net
-      # ACME CA URL — empty string uses Let's Encrypt production (default).
-      # Staging: https://acme-staging-v02.api.letsencrypt.org/directory
-      CADDY_ACME_CA: ${CADDY_ACME_CA:-}
+      # Uncomment for staging ACME (avoids Let's Encrypt rate limits):
+      # CADDY_ACME_CA: https://acme-staging-v02.api.letsencrypt.org/directory
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - caddy_data:/data

@@ -36,8 +36,10 @@ services:
         while true; do
           src="$CADDY_CERT_DIR/$DOMAIN/$DOMAIN"
           if [ -f "$src.crt" ] && [ -f "$src.key" ]; then
-            cp "$src.crt" "$DEST_DIR/fullchain.pem"
-            cp "$src.key" "$DEST_DIR/privkey.pem"
+            cp "$src.crt" "$DEST_DIR/fullchain.pem.tmp" &&
+            cp "$src.key" "$DEST_DIR/privkey.pem.tmp" &&
+            mv "$DEST_DIR/fullchain.pem.tmp" "$DEST_DIR/fullchain.pem" &&
+            mv "$DEST_DIR/privkey.pem.tmp" "$DEST_DIR/privkey.pem"
             echo "cert-sync: updated certs for $DOMAIN"
           else
             echo "cert-sync: waiting for Caddy to issue cert for $DOMAIN"
