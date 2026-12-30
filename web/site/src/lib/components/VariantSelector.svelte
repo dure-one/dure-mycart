@@ -13,9 +13,10 @@
     basePrice: number
     currency: string
     onVariantChange: (variant: ProductVariant | null) => void
+    hasSchedule?: boolean
   }
 
-  let { options, variants, basePrice, currency, onVariantChange }: Props = $props()
+  let { options, variants, basePrice, currency, onVariantChange, hasSchedule = false }: Props = $props()
 
   let truncationSettings = $derived($settingsStore?.payment?.truncation)
   let numberFormat = $derived($settingsStore?.payment?.number_format)
@@ -100,60 +101,62 @@
     </div>
   {/each}
 
-  <!-- Selected Variant Info -->
-  {#if selectedVariant}
-    <div class="brutal-card bg-blue-50 p-4">
-      <div class="flex items-baseline justify-between">
-        <div>
-          <p class="text-sm font-black tracking-wider text-gray-700 uppercase">
-            {t('product.selectedVariant')}
-          </p>
-          <p class="mt-1 text-lg font-bold text-black">
-            {Object.entries(selectedVariant.option_values)
-              .map(([k, v]) => `${k}: ${v}`)
-              .join(', ')}
-          </p>
-        </div>
-        <div class="text-right">
-          <p class="text-3xl font-black text-black">
-            {formatCurrencyWithTruncation(
-              getVariantPrice(),
-              currency || 'USD',
-              'storefront',
-              truncationSettings,
-              currentLocale,
-              numberFormat,
-              symbolMode
-            )}
-          </p>
-          {#if selectedVariant.price_surcharge !== 0}
-            <p class="text-xs text-gray-600">
-              (+{formatCurrencyWithTruncation(
-                selectedVariant.price_surcharge,
+  <!-- Selected Variant Info (hidden when schedule is active) -->
+  {#if !hasSchedule}
+    {#if selectedVariant}
+      <div class="brutal-card bg-blue-50 p-4">
+        <div class="flex items-baseline justify-between">
+          <div>
+            <p class="text-sm font-black tracking-wider text-gray-700 uppercase">
+              {t('product.selectedVariant')}
+            </p>
+            <p class="mt-1 text-lg font-bold text-black">
+              {Object.entries(selectedVariant.option_values)
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(', ')}
+            </p>
+          </div>
+          <div class="text-right">
+            <p class="text-3xl font-black text-black">
+              {formatCurrencyWithTruncation(
+                getVariantPrice(),
                 currency || 'USD',
                 'storefront',
                 truncationSettings,
                 currentLocale,
                 numberFormat,
                 symbolMode
-              )})
+              )}
             </p>
-          {/if}
+            {#if selectedVariant.price_surcharge !== 0}
+              <p class="text-xs text-gray-600">
+                (+{formatCurrencyWithTruncation(
+                  selectedVariant.price_surcharge,
+                  currency || 'USD',
+                  'storefront',
+                  truncationSettings,
+                  currentLocale,
+                  numberFormat,
+                  symbolMode
+                )})
+              </p>
+            {/if}
+          </div>
         </div>
       </div>
-    </div>
-  {:else if Object.keys(selectedOptions).length === 0}
-    <div class="brutal-card bg-gray-50 p-4">
-      <p class="font-black text-gray-500 uppercase">
-        {t('product.selectVariant')}
-      </p>
-    </div>
-  {:else}
-    <div class="brutal-card bg-red-50 p-4">
-      <p class="font-black text-red-600 uppercase">
-        {t('product.variantNotAvailable')}
-      </p>
-    </div>
+    {:else if Object.keys(selectedOptions).length === 0}
+      <div class="brutal-card bg-gray-50 p-4">
+        <p class="font-black text-gray-500 uppercase">
+          {t('product.selectVariant')}
+        </p>
+      </div>
+    {:else}
+      <div class="brutal-card bg-red-50 p-4">
+        <p class="font-black text-red-600 uppercase">
+          {t('product.variantNotAvailable')}
+        </p>
+      </div>
+    {/if}
   {/if}
 </div>
 

@@ -273,6 +273,7 @@
                     basePrice={product.amount}
                     {currency}
                     onVariantChange={handleVariantChange}
+                    hasSchedule={!!(product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length))}
                   />
                 {/key}
               </div>
