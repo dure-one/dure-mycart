@@ -117,109 +117,142 @@ MYCART_IMAGE_TAG=test docker compose up -d
 
 ## Multi-Domain Deployment
 
-Run two or more isolated shop instances on separate domains behind a shared Caddy reverse proxy. Each domain gets its own database, admin account, and TLS certificate. A single Prosody instance handles XMPP for all domains.
+Run N isolated shop instances on N domains behind a shared Caddy reverse proxy. Each domain gets its own database, admin account, and TLS certificate. A single Prosody instance handles XMPP for all domains.
 
-> **XMPP limitation**: only domain-a binds XMPP ports (5222/5223/5269). Domain-b XMPP requires SNI-based port routing — out of scope for this compose.
+> **XMPP limitation**: XMPP ports (5222/5223/5269) can only bind once per host. Only the primary domain instance binds XMPP ports. Additional domains' XMPP requires SNI-based port routing — out of scope for this compose.
 
 ### Architecture
 
 ```
 Internet
-  ├─ 80/443/tcp, 443/udp ──► caddy-docker-proxy
-  │                            reads Docker labels
-  │                            ├─ caddy: shop-a.example.com → mycart-a:8080
-  │                            └─ caddy: shop-b.example.com → mycart-b:8080
+  ├─ 80/443/tcp, 443/udp ──► caddy (infra stack)
+  │                            reads Docker labels from all mycart containers
+  │                            ├─ caddy: shop-a.example.com → mycart (project: mycart_shop-a_example_com)
+  │                            ├─ caddy: shop-b.example.com → mycart (project: mycart_shop-b_example_com)
+  │                            └─ caddy: shop-N.example.com → mycart (project: mycart_shop-N_example_com)
   │
-  ├─ 5222/5223/5269/tcp ──► mycart-a (xmpp-proxy for domain-a)
-  │
-  └─ [domain-b XMPP needs SNI proxy — out of scope]
+  └─ [XMPP ports bound by primary domain instance only — see .env.infra XMPP_PRIMARY_DOMAIN]
 
-cert-sync-a/b: sleep-loop copies caddy_data PEMs → per-domain /certs/
-Prosody: single instance, PROSODY_VIRTUAL_HOSTS="shop-a.example.com shop-b.example.com"
+cert-sync (per instance): sleep-loop copies caddy_data PEMs → ${DATA_DIR}/cert/
+Prosody (infra): PROSODY_VIRTUAL_HOSTS="shop-a.example.com shop-b.example.com ..."
 ```
+
+Two compose files:
+
+| File | Purpose | Runs |
+|---|---|---|
+| `docker-compose.infra.yml` | Caddy + Prosody + init services | Once, shared |
+| `docker-compose.instance.yml` | One mycart + cert-sync per domain | Once per domain, separate project |
 
 ### Quick Start
 
 ```bash
 cd prosody-mycart-stack
-cp .env.multi.example .env.multi
-# Edit .env.multi — set MYCART_DOMAIN_A/B, XMPP_DOMAIN_A/B, DB DSNs, DATA_DIR_A/B
 
-# Create data directories
-export DATA_DIR_A=/srv/data/shop-a DATA_DIR_B=/srv/data/shop-b DATA_DIR_PROSODY=/srv/data/prosody
-sudo mkdir -p ${DATA_DIR_A}/{certs,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
-sudo mkdir -p ${DATA_DIR_B}/{certs,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
-sudo mkdir -p ${DATA_DIR_PROSODY}/{prosody,logs/prosody}
+# 1. Configure infra (caddy + prosody)
+cp .env.infra.example .env.infra
+# Edit .env.infra: set XMPP_PRIMARY_DOMAIN, PROSODY_VIRTUAL_HOSTS, DATA_DIR_PROSODY
 
-# Render Prosody config (uses XMPP_DOMAIN_A as primary domain)
-XMPP_DOMAIN_A=shop-a.example.com sh render-multi-prosody-config.sh
+# Create prosody directories
+export DATA_DIR_PROSODY=/srv/data/prosody
+sudo mkdir -p ${DATA_DIR_PROSODY}/{prosody,logs/prosody,cert}
 
-# Start
-docker compose -f docker-compose.multi.yml --env-file .env.multi up -d
+# Render Prosody config
+sh render-multi-prosody-config.sh
+
+# Start infra
+docker compose -f docker-compose.infra.yml --env-file .env.infra up -d
+
+# 2. Deploy first domain instance
+cp .env.instance.example .env.instance
+# Edit .env.instance: set MYCART_DOMAIN, XMPP_DOMAIN, DATA_DIR, MYCART_INITIAL_ADMIN_ID/PW
+
+export DATA_DIR=/srv/data/shop-a
+sudo mkdir -p ${DATA_DIR}/{cert,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
+
+DOMAIN=shop-a.example.com sh deploy-domain.sh up
+
+# 3. Deploy more domains (repeat step 2 with different .env.instance + DOMAIN)
+# Also add each new domain to PROSODY_VIRTUAL_HOSTS in .env.infra:
+#   docker compose -f docker-compose.infra.yml --env-file .env.infra up -d prosody
 ```
 
 ### Key Differences from Single-Domain
 
-| Setting | Single-domain | Multi-domain |
+| Setting | Single-domain | N-domain |
 |---|---|---|
-| Compose file | `docker-compose.yml` | `docker-compose.multi.yml` |
-| Env file | `.env` | `.env.multi` |
+| Compose files | `docker-compose.yml` | `docker-compose.infra.yml` + `docker-compose.instance.yml` |
+| Env files | `.env` | `.env.infra` (shared) + `.env.instance` (per domain) |
 | TLS | mycart handles ACME | Caddy handles ACME via labels |
 | `MYCART_HTTPS_ADDR` | `0.0.0.0:443` | `""` (empty — Caddy owns TLS) |
-| Ports 80/443 | bound to `dure-mycart` | bound to `caddy` |
-| Domains | one | N (one container per domain) |
+| Ports 80/443 | bound to `dure-mycart` | bound to `caddy` (infra) |
+| Domains | one | N (one compose project per domain) |
 
-### Env Variables (Multi-Domain)
+### Env Variables
 
-Variables follow the `_A` / `_B` suffix pattern per instance:
+**Infra env** (`.env.infra`):
 
 | Variable | Description |
 |---|---|
-| `MYCART_DOMAIN_A` / `_B` | Shop domain (must equal `XMPP_DOMAIN_A/B`) |
-| `XMPP_DOMAIN_A` / `_B` | XMPP domain (must equal `MYCART_DOMAIN_A/B`) |
-| `MYCART_DB_DRIVER_A` / `_B` | Database driver |
-| `MYCART_DB_DSN_A` / `_B` | Database DSN |
-| `MYCART_INITIAL_ADMIN_ID_A` / `_B` | Admin email (triggers auto-install on first start) |
-| `MYCART_INITIAL_ADMIN_PW_A` / `_B` | Admin password |
-| `DATA_DIR_A` / `_B` | Host data directory (certs, uploads, DB) |
-| `DATA_DIR_PROSODY` | Shared Prosody data directory |
-| `CADDY_ACME_DIR` | ACME directory slug in Caddy cert storage. Change to `acme-staging-v02.api.letsencrypt.org-directory` when using staging |
+| `XMPP_PRIMARY_DOMAIN` | Primary domain for Prosody config and xmpp-proxy |
+| `PROSODY_VIRTUAL_HOSTS` | Space-separated list of ALL XMPP domains |
+| `DATA_DIR_PROSODY` | Host path for Prosody data, logs, and certs |
+| `CADDY_ACME_CA` | ACME CA URL; empty = Let's Encrypt production |
+| `CADDY_ACME_DIR` | ACME directory slug — must match value in `.env.instance` |
 
-### Adding a Third Domain
+**Instance env** (`.env.instance`, one file, deployed N times):
 
-No compose or Caddy config changes required:
+| Variable | Description |
+|---|---|
+| `MYCART_DOMAIN` | Shop domain (must equal `XMPP_DOMAIN`) |
+| `XMPP_DOMAIN` | XMPP domain (must equal `MYCART_DOMAIN`) |
+| `MYCART_DB_DRIVER` | Database driver |
+| `MYCART_DB_DSN` | Database DSN |
+| `MYCART_INITIAL_ADMIN_ID` | Admin email (triggers auto-install on first start) |
+| `MYCART_INITIAL_ADMIN_PW` | Admin password |
+| `DATA_DIR` | Host data directory for this domain (certs, uploads, DB) |
+| `CADDY_ACME_DIR` | ACME directory slug — must match value in `.env.infra` |
+
+### Adding a Domain
 
 ```bash
-# Start a new instance with its own compose file or extend docker-compose.multi.yml
-# with a mycart-c service carrying the right labels:
-#   caddy: shop-c.example.com
-#   caddy.reverse_proxy: "{{upstreams 8080}}"
-# caddy-docker-proxy detects the new labels and hot-reloads Caddy automatically.
-# Add shop-c.example.com to PROSODY_VIRTUAL_HOSTS in the Prosody service env.
+# 1. Update .env.instance for the new domain
+# 2. Create data directory
+export DATA_DIR=/srv/data/shop-b
+sudo mkdir -p ${DATA_DIR}/{cert,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
+
+# 3. Deploy
+DOMAIN=shop-b.example.com sh deploy-domain.sh up
+
+# 4. Add shop-b.example.com to PROSODY_VIRTUAL_HOSTS in .env.infra, then:
+docker compose -f docker-compose.infra.yml --env-file .env.infra up -d prosody
 ```
+
+caddy-docker-proxy detects the new mycart container's labels and hot-reloads Caddy automatically — no Caddy restart needed.
 
 ### Operational Commands
 
 ```bash
-# Logs
-docker logs mycart-a
-docker logs mycart-b
-docker logs caddy-multi
+# Instance lifecycle
+DOMAIN=shop-a.example.com sh deploy-domain.sh ps
+DOMAIN=shop-a.example.com sh deploy-domain.sh logs
+DOMAIN=shop-a.example.com sh deploy-domain.sh restart
+DOMAIN=shop-a.example.com sh deploy-domain.sh down
 
 # Caddy cert paths (verify ACME issued correctly)
-docker exec caddy-multi ls /data/caddy/certificates/
+docker exec caddy ls /data/caddy/certificates/
 
-# Register Prosody admin for domain-b
-docker exec prosody-multi prosodyctl register admin shop-b.example.com StrongPW
+# Register Prosody admin for a domain
+docker exec prosody prosodyctl register admin shop-b.example.com StrongPW
 
 # Reload Prosody after domain changes
-docker exec prosody-multi prosodyctl reload
+docker exec prosody prosodyctl reload
 ```
 
 ### Security Notes
 
 - `/var/run/docker.sock:ro` grants the `caddy` container root-equivalent host access. Keep the caddy container isolated; never expose its management port.
-- `CADDY_ACME_CA` staging env avoids Let's Encrypt rate limits during testing. Set `CADDY_ACME_DIR` to the matching staging directory slug or `cert-sync` will silently fail to find certs.
+- Set `CADDY_ACME_CA` to the staging URL in `.env.infra` to avoid Let's Encrypt rate limits during testing. Set `CADDY_ACME_DIR` to the matching staging directory slug in both `.env.infra` and `.env.instance`, or `cert-sync` will silently fail to find certs.
 - Pin `lucaslorentz/caddy-docker-proxy:ci-alpine` to a specific release tag in production (e.g. `2.9.1-alpine`).
 
 ---

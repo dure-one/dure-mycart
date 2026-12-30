@@ -1,0 +1,103 @@
+# dure-mycart Instance Template — one mycart shop per domain
+#
+# Deploy as a separate compose project per domain:
+#   DOMAIN=shop-a.example.com sh deploy-domain.sh up
+# Or manually:
+#   docker compose -p mycart_shop-a_example_com \
+#     -f docker-compose.instance.yml --env-file .env.instance up -d
+#
+# Prerequisites: infra stack (docker-compose.infra.yml) must be running first.
+#   caddy_net, xmpp-internal, and caddy_data are created by the infra stack.
+#
+# TLS: cert-sync copies Caddy ACME certs from caddy_data to ${DATA_DIR}/cert/.
+#      mycart mounts ${DATA_DIR}/cert:/certs for xmpp-proxy to read.
+#
+# XMPP ports (5222/5223/5269): NOT bound here — handled by the infra stack.
+#   Only the primary domain (set in .env.infra) binds XMPP ports via xmpp-proxy.
+#
+# MYCART_HTTPS_ADDR must be "" (empty string) — Caddy owns TLS.
+
+services:
+  # Copies Caddy ACME certs to ${DATA_DIR}/cert/ for xmpp-proxy inside mycart.
+  # Caddy cert path: /caddy-data/caddy/certificates/${CADDY_ACME_DIR}/{domain}/{domain}.{crt,key}
+  cert-sync:
+    image: alpine:latest
+    container_name: cert-sync-${MYCART_DOMAIN}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${MYCART_DOMAIN}
+      CADDY_CERT_DIR: /caddy-data/caddy/certificates/${CADDY_ACME_DIR:-acme-v02.api.letsencrypt.org-directory}
+      DEST_DIR: /dest-certs
+    volumes:
+      - caddy_data:/caddy-data:ro
+      - ${DATA_DIR:-/srv/data/mycart}/cert:/dest-certs
+    command: >
+      sh -c '
+        while true; do
+          src="$CADDY_CERT_DIR/$DOMAIN/$DOMAIN"
+          if [ -f "$src.crt" ] && [ -f "$src.key" ]; then
+            cp "$src.crt" "$DEST_DIR/fullchain.pem"
+            cp "$src.key" "$DEST_DIR/privkey.pem"
+            echo "cert-sync: updated certs for $DOMAIN"
+          else
+            echo "cert-sync: waiting for Caddy to issue cert for $DOMAIN"
+          fi
+          sleep 3600
+        done
+      '
+
+  mycart:
+    image: ghcr.io/dure-one/prosody-mycart:${MYCART_IMAGE_TAG:-latest}
+    container_name: mycart-${MYCART_DOMAIN}
+    restart: unless-stopped
+    # NO port bindings — Caddy owns 80/443; XMPP ports bound by primary instance only
+    cap_add:
+      - NET_ADMIN
+    environment:
+      MYCART_DOMAIN: ${MYCART_DOMAIN}
+      XMPP_DOMAIN: ${XMPP_DOMAIN}
+      MYCART_HTTP_ADDR: 0.0.0.0:8080
+      MYCART_HTTPS_ADDR: ""       # Caddy handles TLS; empty string disables internal TLS bind
+      MYCART_DEV_MODE: "false"
+      MYCART_DB_DRIVER: ${MYCART_DB_DRIVER:-}
+      MYCART_DB_DSN: ${MYCART_DB_DSN:-}
+      MYCART_INITIAL_ADMIN_ID: ${MYCART_INITIAL_ADMIN_ID:-}
+      MYCART_INITIAL_ADMIN_PW: ${MYCART_INITIAL_ADMIN_PW:-}
+      REVERSE_PROXY_BINDINGS: ${REVERSE_PROXY_BINDINGS}
+      GIN_MODE: ${GIN_MODE:-release}
+      # MYCART_TLS_CERT/KEY intentionally unset: loadPEM falls back to /certs/fullchain.pem
+    labels:
+      caddy: ${MYCART_DOMAIN}
+      caddy.reverse_proxy: "{{upstreams 8080}}"
+    volumes:
+      - ${DATA_DIR:-/srv/data/mycart}/cert:/certs
+      - ${DATA_DIR:-/srv/data/mycart}/logs:/logs
+      - ${DATA_DIR:-/srv/data/mycart}/logs/xmpp-proxy:/var/log/xmpp-proxy
+      - ${DATA_DIR:-/srv/data/mycart}/fail2ban:/var/lib/fail2ban-rs
+      - ${DATA_DIR:-/srv/data/mycart}/mycart/lc_base:/app/lc_base
+      - ${DATA_DIR:-/srv/data/mycart}/mycart/lc_uploads:/app/lc_uploads
+      - ${DATA_DIR:-/srv/data/mycart}/mycart/lc_digitals:/app/lc_digitals
+      - ../generated/xmpp-proxy.toml:/etc/xmpp-proxy/xmpp-proxy.toml:ro
+      - ./dure-mycart/fail2ban-rs-config.toml:/etc/fail2ban-rs/config.toml:ro
+    networks:
+      - caddy_net
+      - xmpp-internal
+    healthcheck:
+      test: ["CMD", "/bin/busybox", "sh", "-c", "/bin/busybox wget -qO- http://localhost:9090/health | /usr/bin/grep -q ok"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    depends_on:
+      cert-sync:
+        condition: service_started
+
+volumes:
+  caddy_data:
+    external: true
+
+networks:
+  caddy_net:
+    external: true
+  xmpp-internal:
+    external: true
