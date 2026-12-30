@@ -127,7 +127,7 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${MYCART_DOMAIN_A}
-      CADDY_CERT_DIR: /caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory
+      CADDY_CERT_DIR: /caddy-data/caddy/certificates/${CADDY_ACME_DIR:-acme-v02.api.letsencrypt.org-directory}
       DEST_DIR: /dest-certs
     volumes:
       - caddy_data:/caddy-data:ro
@@ -155,7 +155,7 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${MYCART_DOMAIN_B}
-      CADDY_CERT_DIR: /caddy-data/caddy/certificates/acme-v02.api.letsencrypt.org-directory
+      CADDY_CERT_DIR: /caddy-data/caddy/certificates/${CADDY_ACME_DIR:-acme-v02.api.letsencrypt.org-directory}
       DEST_DIR: /dest-certs
     volumes:
       - caddy_data:/caddy-data:ro

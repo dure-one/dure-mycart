@@ -115,6 +115,115 @@ MYCART_IMAGE_TAG=test docker compose up -d
 
 ---
 
+## Multi-Domain Deployment
+
+Run two or more isolated shop instances on separate domains behind a shared Caddy reverse proxy. Each domain gets its own database, admin account, and TLS certificate. A single Prosody instance handles XMPP for all domains.
+
+> **XMPP limitation**: only domain-a binds XMPP ports (5222/5223/5269). Domain-b XMPP requires SNI-based port routing — out of scope for this compose.
+
+### Architecture
+
+```
+Internet
+  ├─ 80/443/tcp, 443/udp ──► caddy-docker-proxy
+  │                            reads Docker labels
+  │                            ├─ caddy: shop-a.example.com → mycart-a:8080
+  │                            └─ caddy: shop-b.example.com → mycart-b:8080
+  │
+  ├─ 5222/5223/5269/tcp ──► mycart-a (xmpp-proxy for domain-a)
+  │
+  └─ [domain-b XMPP needs SNI proxy — out of scope]
+
+cert-sync-a/b: sleep-loop copies caddy_data PEMs → per-domain /certs/
+Prosody: single instance, PROSODY_VIRTUAL_HOSTS="shop-a.example.com shop-b.example.com"
+```
+
+### Quick Start
+
+```bash
+cd prosody-mycart-stack
+cp .env.multi.example .env.multi
+# Edit .env.multi — set MYCART_DOMAIN_A/B, XMPP_DOMAIN_A/B, DB DSNs, DATA_DIR_A/B
+
+# Create data directories
+export DATA_DIR_A=/srv/data/shop-a DATA_DIR_B=/srv/data/shop-b DATA_DIR_PROSODY=/srv/data/prosody
+sudo mkdir -p ${DATA_DIR_A}/{certs,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
+sudo mkdir -p ${DATA_DIR_B}/{certs,logs,fail2ban,mycart/{lc_base,lc_uploads,lc_digitals}}
+sudo mkdir -p ${DATA_DIR_PROSODY}/{prosody,logs/prosody}
+
+# Render Prosody config (uses XMPP_DOMAIN_A as primary domain)
+XMPP_DOMAIN_A=shop-a.example.com sh render-multi-prosody-config.sh
+
+# Start
+docker compose -f docker-compose.multi.yml --env-file .env.multi up -d
+```
+
+### Key Differences from Single-Domain
+
+| Setting | Single-domain | Multi-domain |
+|---|---|---|
+| Compose file | `docker-compose.yml` | `docker-compose.multi.yml` |
+| Env file | `.env` | `.env.multi` |
+| TLS | mycart handles ACME | Caddy handles ACME via labels |
+| `MYCART_HTTPS_ADDR` | `0.0.0.0:443` | `""` (empty — Caddy owns TLS) |
+| Ports 80/443 | bound to `dure-mycart` | bound to `caddy` |
+| Domains | one | N (one container per domain) |
+
+### Env Variables (Multi-Domain)
+
+Variables follow the `_A` / `_B` suffix pattern per instance:
+
+| Variable | Description |
+|---|---|
+| `MYCART_DOMAIN_A` / `_B` | Shop domain (must equal `XMPP_DOMAIN_A/B`) |
+| `XMPP_DOMAIN_A` / `_B` | XMPP domain (must equal `MYCART_DOMAIN_A/B`) |
+| `MYCART_DB_DRIVER_A` / `_B` | Database driver |
+| `MYCART_DB_DSN_A` / `_B` | Database DSN |
+| `MYCART_INITIAL_ADMIN_ID_A` / `_B` | Admin email (triggers auto-install on first start) |
+| `MYCART_INITIAL_ADMIN_PW_A` / `_B` | Admin password |
+| `DATA_DIR_A` / `_B` | Host data directory (certs, uploads, DB) |
+| `DATA_DIR_PROSODY` | Shared Prosody data directory |
+| `CADDY_ACME_DIR` | ACME directory slug in Caddy cert storage. Change to `acme-staging-v02.api.letsencrypt.org-directory` when using staging |
+
+### Adding a Third Domain
+
+No compose or Caddy config changes required:
+
+```bash
+# Start a new instance with its own compose file or extend docker-compose.multi.yml
+# with a mycart-c service carrying the right labels:
+#   caddy: shop-c.example.com
+#   caddy.reverse_proxy: "{{upstreams 8080}}"
+# caddy-docker-proxy detects the new labels and hot-reloads Caddy automatically.
+# Add shop-c.example.com to PROSODY_VIRTUAL_HOSTS in the Prosody service env.
+```
+
+### Operational Commands
+
+```bash
+# Logs
+docker logs mycart-a
+docker logs mycart-b
+docker logs caddy-multi
+
+# Caddy cert paths (verify ACME issued correctly)
+docker exec caddy-multi ls /data/caddy/certificates/
+
+# Register Prosody admin for domain-b
+docker exec prosody-multi prosodyctl register admin shop-b.example.com StrongPW
+
+# Reload Prosody after domain changes
+docker exec prosody-multi prosodyctl reload
+```
+
+### Security Notes
+
+- `/var/run/docker.sock:ro` grants the `caddy` container root-equivalent host access. Keep the caddy container isolated; never expose its management port.
+- `CADDY_ACME_CA` staging env avoids Let's Encrypt rate limits during testing. Set `CADDY_ACME_DIR` to the matching staging directory slug or `cert-sync` will silently fail to find certs.
+- Pin `lucaslorentz/caddy-docker-proxy:ci-alpine` to a specific release tag in production (e.g. `2.9.1-alpine`).
+
+---
+
 ## Environment Variables
 
 | Variable | Description | Required | Default |
