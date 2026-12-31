@@ -331,6 +331,8 @@ type ReviewData struct {
 	CRSSetup         string             `json:"crs_setup"`
 	CustomConf       string             `json:"custom_conf"`
 	CRSFiles         []string           `json:"crs_files"`
+	CRSSetupFile     string             `json:"crs_setup_file"`
+	CRSGitHubBase    string             `json:"crs_github_base"`
 }
 
 // Review returns a full audit snapshot: running status, persisted settings,
@@ -379,8 +381,12 @@ func (m *Manager) Review(ctx context.Context) (ReviewData, error) {
 	}
 
 	setupFile, crsDir := "@crs-setup.conf.example", "@owasp_crs"
+	crsSetupFile := "crs-setup.conf.example"
+	crsGitHubBase := "https://github.com/coreruleset/coreruleset/blob/main/rules"
 	if s.CRS == models.WAFCRSLTS {
 		setupFile, crsDir = "@crs-setup-lts.conf.example", "@owasp_crs_lts"
+		crsSetupFile = "crs-setup-lts.conf.example"
+		crsGitHubBase = "https://github.com/coreruleset/coreruleset/blob/v3.3/rules"
 	}
 
 	return ReviewData{
@@ -394,6 +400,8 @@ func (m *Manager) Review(ctx context.Context) (ReviewData, error) {
 		CRSSetup:         readBundle(setupFile),
 		CustomConf:       readList(customFile),
 		CRSFiles:         listDir(crsDir),
+		CRSSetupFile:     crsSetupFile,
+		CRSGitHubBase:    crsGitHubBase,
 	}, nil
 }
 
