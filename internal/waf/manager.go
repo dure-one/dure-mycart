@@ -440,9 +440,9 @@ func (m *Manager) AddPathRule(ctx context.Context, path, rawURL, msg, clientIP s
 	if err != nil {
 		return nil, err
 	}
-	id := SourceID(rawURL)
+	id := SourceID(rawURL + path)
 	for _, r := range lists.PathRules {
-		if r.ID == id && r.Path == path {
+		if r.ID == id {
 			return nil, ErrSourceExists
 		}
 	}
