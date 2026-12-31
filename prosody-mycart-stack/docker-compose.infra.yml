@@ -209,13 +209,17 @@ services:
 
 volumes:
   caddy_data:
+    name: caddy_data
   caddy_config:
+    name: caddy_config
 
 networks:
   caddy_net:
     driver: bridge
+    name: caddy_net
   xmpp-internal:
     driver: bridge
+    name: xmpp-internal
     ipam:
       config:
         - subnet: 172.19.0.0/16
