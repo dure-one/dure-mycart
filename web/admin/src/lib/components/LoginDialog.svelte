@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { Dialog as DialogPrimitive } from 'bits-ui';
-	import { invalidateAll } from '$app/navigation';
-	import { tokenExpired, accessToken, reloadTrigger } from '$lib/stores/auth';
+	import { tokenExpired, accessToken } from '$lib/stores/auth';
 	import { apiPost } from '$lib/utils/api';
 	import { showMessage } from '$lib/utils/message';
 	import FormInput from '$lib/components/form/Input.svelte';
@@ -45,8 +44,7 @@
 				email = '';
 				password = '';
 				loginError = '';
-				reloadTrigger.update((n) => n + 1);
-				await invalidateAll();
+				window.location.reload();
 			} else {
 				loginError = res?.message || t('auth.loginFailed');
 			}
