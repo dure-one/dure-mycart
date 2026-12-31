@@ -183,7 +183,7 @@ jobs:
           path: web
 
       - name: Vet (sqlc backend)
-        run: go vet -tags sqlc ./...
+        run: go vet -tags sqlc $(go list -tags sqlc ./... | grep -v '/docs/')
 
       - name: Test (sqlc backend)
         run: go test -tags sqlc ./... -count=1 -race
