@@ -61,8 +61,8 @@ services:
     environment:
       MYCART_DOMAIN: ${MYCART_DOMAIN}
       XMPP_DOMAIN: ${XMPP_DOMAIN}
-      MYCART_HTTP_ADDR: 0.0.0.0:8080
-      MYCART_HTTPS_ADDR: ""       # Caddy handles TLS; empty string disables internal TLS bind
+      MYCART_HTTP_ADDR: ""          # Caddy handles HTTP→HTTPS redirect; app does not bind HTTP
+      MYCART_HTTPS_ADDR: 0.0.0.0:443
       MYCART_DEV_MODE: "false"
       MYCART_DB_DRIVER: ${MYCART_DB_DRIVER:-}
       MYCART_DB_DSN: ${MYCART_DB_DSN:-}
