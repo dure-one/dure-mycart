@@ -73,7 +73,9 @@ services:
       # MYCART_TLS_CERT/KEY intentionally unset: loadPEM reads /certs/fullchain.pem (custom-cert path)
     labels:
       caddy: ${MYCART_DOMAIN}
-      caddy.reverse_proxy: "{{upstreams 8080}}"
+      caddy.reverse_proxy: "{{upstreams 443}}"
+      caddy.reverse_proxy.transport: "http"
+      caddy.reverse_proxy.transport.tls_insecure_skip_verify: ""
       caddy.tls: "${CUSTOM_TLS_CERT} ${CUSTOM_TLS_KEY}"
     volumes:
       - ${DATA_DIR:-/srv/data/mycart}/cert:/certs
