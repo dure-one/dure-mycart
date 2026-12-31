@@ -72,11 +72,13 @@ services:
       GIN_MODE: ${GIN_MODE:-release}
       # MYCART_TLS_CERT/KEY intentionally unset: loadPEM reads /certs/fullchain.pem (custom-cert path)
     labels:
-      caddy: ${MYCART_DOMAIN}
-      caddy.reverse_proxy: "{{upstreams 443}}"
-      caddy.reverse_proxy.transport: "http"
-      caddy.reverse_proxy.transport.tls_insecure_skip_verify: ""
-      caddy.tls: "${CUSTOM_TLS_CERT} ${CUSTOM_TLS_KEY}"
+      caddy_0: ${MYCART_DOMAIN}
+      caddy_0.reverse_proxy: "{{upstreams 443}}"
+      caddy_0.reverse_proxy.transport: "http"
+      caddy_0.reverse_proxy.transport.tls_insecure_skip_verify: ""
+      caddy_0.tls: "${CUSTOM_TLS_CERT} ${CUSTOM_TLS_KEY}"
+      caddy_1: "http://${MYCART_DOMAIN}"
+      caddy_1.redir: "https://${MYCART_DOMAIN}{uri} permanent"
     volumes:
       - ${DATA_DIR:-/srv/data/mycart}/cert:/certs
       - ${DATA_DIR:-/srv/data/mycart}/logs:/logs
