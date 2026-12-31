@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { FormButton, FormInput, FormSelect, FormToggle, PageState } from '$lib/components'
+  import { FormButton, FormInput, FormSelect, PageState } from '$lib/components'
   import { apiGet, loadSettings, saveSettings } from '$lib/utils'
   import { translate } from '$lib/i18n'
 
@@ -88,8 +88,6 @@
     }}
     class="max-w-2xl space-y-4"
   >
-    <FormToggle id="waf-enabled" bind:value={enabled} label={t('waf.enabled')} />
-
     <FormSelect id="waf-mode" title={t('waf.mode')} options={modeOptions} bind:value={mode} />
     {#if mode === 'block'}
       <div class="notice notice-warning">{t('waf.blockWarning')}</div>
