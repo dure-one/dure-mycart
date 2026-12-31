@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Editor, PageState } from '$lib/components'
+  import { Editor, FormToggle, PageState } from '$lib/components'
   import { apiGet, formatDate } from '$lib/utils'
   import { translate } from '$lib/i18n'
 
@@ -58,6 +58,28 @@
 
   let data = $state<ReviewData | null>(null)
   let loading = $state(true)
+  let hideCorazaComments = $state(false)
+  let hideCrsSetupComments = $state(false)
+  let hideCustomComments = $state(false)
+
+  function filterComments(text: string): string {
+    return text
+      .split('\n')
+      .filter(line => !line.trimStart().startsWith('#'))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+
+  let corazaConfContent = $derived(
+    data ? (hideCorazaComments ? filterComments(data.coraza_conf) : data.coraza_conf) : ''
+  )
+  let crsSetupContent = $derived(
+    data ? (hideCrsSetupComments ? filterComments(data.crs_setup) : data.crs_setup) : ''
+  )
+  let customConfContent = $derived(
+    data ? (hideCustomComments ? filterComments(data.custom_conf) : data.custom_conf) : ''
+  )
 
   async function load() {
     loading = true
@@ -138,24 +160,33 @@
 
     <!-- Coraza base config -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCorazaConf')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.coraza_conf)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">{t('waf.reviewCorazaConf')}</h2>
+        <FormToggle id="coraza-comments" bind:value={hideCorazaComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(corazaConfContent)} />
     </section>
 
     <hr />
 
     <!-- CRS setup -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCRSSetup')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.crs_setup)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">{t('waf.reviewCRSSetup')}</h2>
+        <FormToggle id="crs-setup-comments" bind:value={hideCrsSetupComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(crsSetupContent)} />
     </section>
 
     <hr />
 
     <!-- Custom rules -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCustomConf')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.custom_conf)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">{t('waf.reviewCustomConf')}</h2>
+        <FormToggle id="custom-comments" bind:value={hideCustomComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(customConfContent)} />
     </section>
 
     <hr />
