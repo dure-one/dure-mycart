@@ -357,6 +357,7 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "limpiar",
     "categoryNoSubcategories": "Sin subcategorías",
+    "hiddenFromSite": "Ocultar del sitio público",
     "categorySystemShopify": "Categoría de taxonomía de Shopify",
     "categorySelectPlaceholder": "Seleccionar una categoría...",
     "scheduleKRPCourier": "Mensajería",

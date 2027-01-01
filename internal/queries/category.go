@@ -10,6 +10,36 @@ import (
 	"github.com/dure-one/dure-mycart/pkg/security"
 )
 
+// GetHiddenCategories returns all category IDs marked as hidden from the public site.
+func (q *CategoryQueries) GetHiddenCategories(ctx context.Context) ([]string, error) {
+	rows, err := q.DB.QueryContext(ctx, `SELECT category_id FROM hidden_category ORDER BY category_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// SetCategoryHidden adds or removes a category ID from the hidden_category table.
+func (q *CategoryQueries) SetCategoryHidden(ctx context.Context, categoryID string, hidden bool) error {
+	if hidden {
+		_, err := q.DB.ExecContext(ctx,
+			`INSERT INTO hidden_category (category_id) VALUES (?) ON CONFLICT (category_id) DO NOTHING`,
+			categoryID)
+		return err
+	}
+	_, err := q.DB.ExecContext(ctx, `DELETE FROM hidden_category WHERE category_id = ?`, categoryID)
+	return err
+}
+
 // CategoryQueries holds a dialect-aware database handle for category operations.
 type CategoryQueries struct {
 	DB *database.Conn
@@ -67,7 +97,7 @@ func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id string) (
 // ListSiteCustomCategorySystems returns all non-Shopify systems with their full category tree.
 func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]models.CategorySystemWithCategories, error) {
 	rows, err := q.DB.QueryContext(ctx,
-		`SELECT id, name FROM category_system WHERE is_shopify = FALSE ORDER BY id`,
+		`SELECT id, name FROM category_system WHERE is_shopify = FALSE AND id NOT IN (SELECT category_id FROM hidden_category) ORDER BY id`,
 	)
 	if err != nil {
 		return nil, err

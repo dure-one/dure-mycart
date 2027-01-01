@@ -65,7 +65,6 @@
       { key: 'destination', label: '도착지', type: 'text', required: true, role: 'address' },
       { key: 'prep_time', label: '준비시간', type: 'duration', required: false, hide_from_customer: true },
       { key: 'depart_time', label: '출발시간', type: 'datetime', required: true },
-      { key: 'duration', label: '소요시간', type: 'duration', required: true },
     ],
     KRP_DEVELOP: [
       { key: 'dev_type', label: '개발종류', type: 'text', required: true, role: 'product' },
@@ -85,7 +84,6 @@
       { key: 'destination', label: '도착지', type: 'text', required: true, role: 'address' },
       { key: 'prep_time', label: '준비시간', type: 'duration', required: false, hide_from_customer: true },
       { key: 'depart_time', label: '출발시간', type: 'datetime', required: true },
-      { key: 'duration', label: '소요시간', type: 'duration', required: true },
     ],
     KRP_LODGING: [
       { key: 'room_type', label: '방종류', type: 'text', required: true, role: 'product' },
@@ -114,11 +112,12 @@
   interface Props {
     value: ScheduleConfig | null | undefined
     onchange: (cfg: ScheduleConfig | null) => void
+    lockedKrpType?: string
   }
 
-  let { value, onchange }: Props = $props()
+  let { value, onchange, lockedKrpType = '' }: Props = $props()
 
-  let enabled = $state(value != null && value.krp_type !== '')
+  let enabled = $state(!!lockedKrpType || (value != null && value.krp_type !== ''))
   let cfg = $state<ScheduleConfig>(
     value ?? { krp_type: '', mode: 'product', required: false, fields: [] }
   )
@@ -138,7 +137,18 @@
     if (enabled) onchange(JSON.parse(JSON.stringify(cfg)))
   })
 
+  // When a KRP category is selected, force-enable and lock the schedule type.
+  $effect(() => {
+    if (lockedKrpType) {
+      enabled = true
+      if (cfg.krp_type !== lockedKrpType) {
+        handleTypeChange(lockedKrpType)
+      }
+    }
+  })
+
   function toggleEnabled() {
+    if (lockedKrpType) return
     enabled = !enabled
     if (!enabled) onchange(null)
   }
@@ -169,7 +179,7 @@
 <div class="flex items-center gap-3">
   <p class="font-semibold">{t('products.scheduleConfig')}</p>
   <label class="flex items-center gap-1 text-sm text-zinc-600 dark:text-zinc-400 cursor-pointer">
-    <input type="checkbox" checked={enabled} onchange={toggleEnabled} />
+    <input type="checkbox" checked={enabled} onchange={toggleEnabled} disabled={!!lockedKrpType} />
     {t('products.scheduleEnable')}
   </label>
 </div>
@@ -184,6 +194,7 @@
         bind:value={cfg.krp_type}
         onchange={(e) => handleTypeChange((e.currentTarget as HTMLSelectElement).value)}
         ico="cube"
+        disabled={!!lockedKrpType}
       />
     </div>
 

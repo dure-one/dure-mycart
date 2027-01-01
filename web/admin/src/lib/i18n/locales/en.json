@@ -388,6 +388,7 @@
     "optionNameExists": "Option name \"{{name}}\" already exists. Please use a unique name.",
     "categoryClear": "clear",
     "categoryNoSubcategories": "No subcategories",
+    "hiddenFromSite": "Hide from public site",
     "categorySystemShopify": "Shopify taxonomy category",
     "categorySelectPlaceholder": "Select a category...",
     "scheduleConfig": "Schedule Config",

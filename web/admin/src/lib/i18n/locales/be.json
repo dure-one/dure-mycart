@@ -356,6 +356,7 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "очистить",
     "categoryNoSubcategories": "Нет подкатегорий",
+    "hiddenFromSite": "Скрыть с публичного сайта",
     "categorySystemShopify": "Категорія таксономії Shopify",
     "categorySelectPlaceholder": "Виберіть категорію...",
     "scheduleKRPCourier": "Экспрэс-дастаўка",

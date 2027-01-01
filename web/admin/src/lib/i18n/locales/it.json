@@ -356,6 +356,7 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "cancella",
     "categoryNoSubcategories": "Nessuna sottocategoria",
+    "hiddenFromSite": "Nascondi dal sito pubblico",
     "categorySystemShopify": "Categoria di tassonomia Shopify",
     "categorySelectPlaceholder": "Seleziona una categoria...",
     "scheduleKRPCourier": "Consegna espressa",

@@ -356,6 +356,7 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "清除",
     "categoryNoSubcategories": "无子分类",
+    "hiddenFromSite": "在网站上隐藏",
     "categorySystemShopify": "Shopify 分类法类别",
     "categorySelectPlaceholder": "选择类别...",
     "scheduleKRPCourier": "快递配送",
