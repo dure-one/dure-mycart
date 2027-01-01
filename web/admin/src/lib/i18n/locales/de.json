@@ -356,8 +356,17 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "löschen",
     "categoryNoSubcategories": "Keine Unterkategorien",
+    "hiddenFromSite": "Auf der Website ausblenden",
     "categorySystemShopify": "Shopify-Taxonomiekategorie",
-    "categorySelectPlaceholder": "Kategorie auswählen..."
+    "categorySelectPlaceholder": "Kategorie auswählen...",
+    "scheduleKRPCourier": "Expresslieferung",
+    "scheduleKRPDevelop": "Softwareentwicklung",
+    "scheduleKRPFood": "Gastronomie",
+    "scheduleKRPFreight": "Fracht",
+    "scheduleKRPLodging": "Unterkunft",
+    "scheduleKRPMoving": "Umzugsdienst",
+    "scheduleKRPPublishing": "Verlag",
+    "scheduleKRPTaxi": "Taxi"
   },
   "carts": {
     "title": "Warenkörbe",

@@ -96,7 +96,7 @@ func TestDigital_Validate(t *testing.T) {
 		{"type file", Digital{Type: "file"}, false},
 		{"type data", Digital{Type: "data"}, false},
 		{"type api", Digital{Type: "api"}, false},
-		{"empty type", Digital{}, true},
+		{"empty type", Digital{}, false},
 		{"bad type", Digital{Type: "bogus"}, true},
 	}
 	for _, tc := range tests {

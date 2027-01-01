@@ -6,14 +6,28 @@
 
   let t = $derived($translate)
 
-  const SCHEDULE_TYPE_OPTIONS: Record<string, string> = {
-    KRP_COURIER: '늘찬배달업',
-    KRP_DEVELOP: '소프트웨어개발',
-    KRP_FOOD: '요식업',
-    KRP_FREIGHT: '화물업',
-    KRP_LODGING: '숙박업',
-    KRP_MOVING: '이사업',
-    KRP_TAXI: '택시업',
+  const KRP_I18N_KEYS: Record<string, string> = {
+    KRP_COURIER: 'scheduleKRPCourier',
+    KRP_DEVELOP: 'scheduleKRPDevelop',
+    KRP_FOOD: 'scheduleKRPFood',
+    KRP_FREIGHT: 'scheduleKRPFreight',
+    KRP_LODGING: 'scheduleKRPLodging',
+    KRP_MOVING: 'scheduleKRPMoving',
+    KRP_PUBLISHING: 'scheduleKRPPublishing',
+    KRP_TAXI: 'scheduleKRPTaxi',
+  }
+
+  let scheduleTypeOptions = $derived(
+    Object.fromEntries(
+      Object.entries(KRP_I18N_KEYS).map(([k, i18nKey]) => [k, t(`products.${i18nKey}`)])
+    )
+  )
+
+  const ISO8601_RE = /^P(?:\d+Y)?(?:\d+M)?(?:\d+W)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+(?:\.\d+)?S)?)?$/
+
+  function isDurationValid(v: string): boolean {
+    if (!v) return true
+    return ISO8601_RE.test(v) && v !== 'P' && v !== 'PT'
   }
 
   const COMBINED_ROLE_OPTIONS = [
@@ -51,7 +65,6 @@
       { key: 'destination', label: '도착지', type: 'text', required: true, role: 'address' },
       { key: 'prep_time', label: '준비시간', type: 'duration', required: false, hide_from_customer: true },
       { key: 'depart_time', label: '출발시간', type: 'datetime', required: true },
-      { key: 'duration', label: '소요시간', type: 'duration', required: true },
     ],
     KRP_DEVELOP: [
       { key: 'dev_type', label: '개발종류', type: 'text', required: true, role: 'product' },
@@ -71,7 +84,6 @@
       { key: 'destination', label: '도착지', type: 'text', required: true, role: 'address' },
       { key: 'prep_time', label: '준비시간', type: 'duration', required: false, hide_from_customer: true },
       { key: 'depart_time', label: '출발시간', type: 'datetime', required: true },
-      { key: 'duration', label: '소요시간', type: 'duration', required: true },
     ],
     KRP_LODGING: [
       { key: 'room_type', label: '방종류', type: 'text', required: true, role: 'product' },
@@ -87,6 +99,7 @@
       { key: 'destination', label: '도착지', type: 'text', required: true, role: 'address' },
       { key: 'start_time', label: '시작시간', type: 'datetime', required: true },
     ],
+    KRP_PUBLISHING: [],
     KRP_TAXI: [
       { key: 'vehicle_type', label: '운송차종류', type: 'text', required: true, role: 'product' },
       { key: 'origin', label: '출발지', type: 'text', required: true, role: 'address' },
@@ -99,11 +112,12 @@
   interface Props {
     value: ScheduleConfig | null | undefined
     onchange: (cfg: ScheduleConfig | null) => void
+    lockedKrpType?: string
   }
 
-  let { value, onchange }: Props = $props()
+  let { value, onchange, lockedKrpType = '' }: Props = $props()
 
-  let enabled = $state(value != null && value.krp_type !== '')
+  let enabled = $state(!!lockedKrpType || (value != null && value.krp_type !== ''))
   let cfg = $state<ScheduleConfig>(
     value ?? { krp_type: '', mode: 'product', required: false, fields: [] }
   )
@@ -123,7 +137,18 @@
     if (enabled) onchange(JSON.parse(JSON.stringify(cfg)))
   })
 
+  // When a KRP category is selected, force-enable and lock the schedule type.
+  $effect(() => {
+    if (lockedKrpType) {
+      enabled = true
+      if (cfg.krp_type !== lockedKrpType) {
+        handleTypeChange(lockedKrpType)
+      }
+    }
+  })
+
   function toggleEnabled() {
+    if (lockedKrpType) return
     enabled = !enabled
     if (!enabled) onchange(null)
   }
@@ -154,7 +179,7 @@
 <div class="flex items-center gap-3">
   <p class="font-semibold">{t('products.scheduleConfig')}</p>
   <label class="flex items-center gap-1 text-sm text-zinc-600 dark:text-zinc-400 cursor-pointer">
-    <input type="checkbox" checked={enabled} onchange={toggleEnabled} />
+    <input type="checkbox" checked={enabled} onchange={toggleEnabled} disabled={!!lockedKrpType} />
     {t('products.scheduleEnable')}
   </label>
 </div>
@@ -165,10 +190,11 @@
       <FormSelect
         id="schedule_krp_type"
         title={t('products.scheduleType')}
-        options={SCHEDULE_TYPE_OPTIONS}
+        options={scheduleTypeOptions}
         bind:value={cfg.krp_type}
         onchange={(e) => handleTypeChange((e.currentTarget as HTMLSelectElement).value)}
         ico="cube"
+        disabled={!!lockedKrpType}
       />
     </div>
 
@@ -217,12 +243,17 @@
           hide
         </label>
         <!-- default value -->
-        <input
-          class="w-24 rounded border border-gray-300 px-1.5 py-1 text-xs dark:border-gray-600 dark:bg-gray-800"
-          placeholder={field.type === 'formula' ? 'e.g. distance * price' : t('products.scheduleFieldDefaultValue')}
-          value={field.default_value ?? ''}
-          oninput={(e) => { field.default_value = (e.target as HTMLInputElement).value }}
-        />
+        <div class="flex flex-col gap-0.5">
+          <input
+            class="w-24 rounded border px-1.5 py-1 text-xs dark:bg-gray-800 {field.type === 'duration' && !isDurationValid(field.default_value ?? '') ? 'border-red-400' : 'border-gray-300 dark:border-gray-600'}"
+            placeholder={field.type === 'formula' ? 'e.g. distance * price' : t('products.scheduleFieldDefaultValue')}
+            value={field.default_value ?? ''}
+            oninput={(e) => { field.default_value = (e.target as HTMLInputElement).value }}
+          />
+          {#if field.type === 'duration' && !isDurationValid(field.default_value ?? '')}
+            <span class="text-xs text-red-500">ISO 8601 (e.g. PT30M)</span>
+          {/if}
+        </div>
         <!-- smallorder: category selector -->
         {#if field.role === 'smallorder'}
           <SmallorderCategoryCombobox

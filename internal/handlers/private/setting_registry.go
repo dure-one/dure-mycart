@@ -37,6 +37,7 @@ var settingRegistry = map[string]settingFactory{
 	"seo":         func() any { return &models.SEO{} },
 	"waf":         func() any { return &models.WAF{} },
 	"storage":     func() any { return &models.S3{} },
+	"routing":     func() any { return &models.Routing{} },
 }
 
 // settingModelFor returns a fresh zero-valued model for the given key, or

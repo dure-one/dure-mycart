@@ -94,10 +94,10 @@ func scheduleConfigNullStr(cfg *models.ScheduleConfig) (sql.NullString, error) {
 	return sql.NullString{String: string(b), Valid: true}, nil
 }
 
-// digitalType passes the delivery type through as the plain build does: an
-// empty type is stored as “ rather than NULL.
+// digitalType stores NULL for an empty type (passes the CHECK constraint) and
+// the value unchanged otherwise.
 func digitalType(t string) sql.NullString {
-	return sql.NullString{String: t, Valid: true}
+	return sql.NullString{String: t, Valid: t != ""}
 }
 
 // ptrNullStr converts a *string to sql.NullString.

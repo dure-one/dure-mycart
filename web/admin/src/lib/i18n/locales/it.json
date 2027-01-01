@@ -356,8 +356,17 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "cancella",
     "categoryNoSubcategories": "Nessuna sottocategoria",
+    "hiddenFromSite": "Nascondi dal sito pubblico",
     "categorySystemShopify": "Categoria di tassonomia Shopify",
-    "categorySelectPlaceholder": "Seleziona una categoria..."
+    "categorySelectPlaceholder": "Seleziona una categoria...",
+    "scheduleKRPCourier": "Consegna espressa",
+    "scheduleKRPDevelop": "Sviluppo software",
+    "scheduleKRPFood": "Ristorazione",
+    "scheduleKRPFreight": "Trasporto merci",
+    "scheduleKRPLodging": "Alloggio",
+    "scheduleKRPMoving": "Servizio traslochi",
+    "scheduleKRPPublishing": "Editoria",
+    "scheduleKRPTaxi": "Taxi"
   },
   "carts": {
     "title": "Carrelli",

@@ -69,9 +69,13 @@ func startTLSWithCert(app *fiber.App, httpAddr, httpsAddr, certFlag, keyFlag str
 	if httpAddr != "" {
 		go func() {
 			if lg := logger(); lg != nil {
-				lg.Info().Msgf("Starting HTTP server on %s", httpAddr)
+				lg.Info().Msgf("Starting HTTP→HTTPS redirect on %s", httpAddr)
 			}
-			if err := startHTTP(httpAddr, app); err != nil {
+			redirect := fiber.New()
+			redirect.Use(func(c fiber.Ctx) error {
+				return c.Redirect().Status(fiber.StatusMovedPermanently).To("https://" + c.Hostname() + c.OriginalURL())
+			})
+			if err := startHTTP(httpAddr, redirect); err != nil {
 				errCh <- err
 			}
 		}()

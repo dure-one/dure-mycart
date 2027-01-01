@@ -10,6 +10,7 @@
   import { loadData } from '$lib/utils/apiHelpers'
   import { apiPost, apiDelete } from '$lib/utils/api'
   import CustomCategorySelector from '$lib/components/product/CustomCategorySelector.svelte'
+  import KRPCategorySearch from '$lib/components/product/KRPCategorySearch.svelte'
   import { translate } from '$lib/i18n'
   import { generateSlug } from '$lib/utils/slugGenerator'
   import ProductImages from './ProductImages.svelte'
@@ -53,8 +54,23 @@
   // Display value for price (in regular units, not cents)
   let amountDisplay = $state(String(formData.amount))
 
+  const SYSTEM_TO_KRP: Record<string, string> = {
+    krp_courier_001: 'KRP_COURIER',
+    krp_develop_001: 'KRP_DEVELOP',
+    krp_food_sys001: 'KRP_FOOD',
+    krp_freight_001: 'KRP_FREIGHT',
+    krp_lodging_001: 'KRP_LODGING',
+    krp_moving_0001: 'KRP_MOVING',
+    krp_publish_001: 'KRP_PUBLISHING',
+    krp_taxi_sys001: 'KRP_TAXI',
+  }
+
   let categorySystems = $state<CategorySystem[]>([])
   let newSystemName = $state('')
+
+  let krpScheduleType = $derived(
+    formData.category_system_id ? (SYSTEM_TO_KRP[formData.category_system_id] ?? '') : ''
+  )
 
   $effect(() => {
     loadData<{ systems: CategorySystem[] }>('/api/_/category-systems').then((data) => {
@@ -115,6 +131,29 @@
 
   function deleteMetadataRecord(index: number) {
     formData.metadata = (formData.metadata || []).filter((_, i) => i !== index)
+  }
+
+  let hiddenCategories = $state<string[]>([])
+
+  $effect(() => {
+    loadData<{ hidden: string[] }>('/api/_/hidden-categories').then((data) => {
+      if (data?.hidden) hiddenCategories = data.hidden
+    })
+  })
+
+  let activeCategoryForHide = $derived(formData.category_system_id ?? formData.category_id ?? '')
+
+  let isHiddenFromSite = $derived(
+    activeCategoryForHide !== '' && hiddenCategories.includes(activeCategoryForHide)
+  )
+
+  async function toggleHiddenFromSite(checked: boolean) {
+    const id = activeCategoryForHide
+    if (!id) return
+    await apiPost('/api/_/hidden-categories', { category_id: id, hidden: checked })
+    hiddenCategories = checked
+      ? [...hiddenCategories.filter((x) => x !== id), id]
+      : hiddenCategories.filter((x) => x !== id)
   }
 
   function handleCategorySelect(id: string, path: string, attrs: Array<{handle: string; title: string}>) {
@@ -221,7 +260,7 @@
               <FormSelect
                 id="digital_type"
                 title={t('products.digitalType')}
-                options={['file', 'data', 'api']}
+                options={{ '': 'None', file: 'file', data: 'data', api: 'api' }}
                 bind:value={formData.digital.type}
                 error={formErrors.digital_type}
                 ico="cube"
@@ -262,7 +301,7 @@
                     type="button"
                     class="px-3 py-1 text-sm"
                     onclick={() => { formData.category_system_id = sys.id; formData.category_id = ''; formData.category_path = ''; formData.custom_category_id = null }}
-                  >{sys.name}</button>
+                  >{sys.name.startsWith('KRP ') ? sys.name.slice(4) : sys.name}</button>
                   <button
                     type="button"
                     class="px-1 py-1 text-sm opacity-60 hover:opacity-100"
@@ -293,11 +332,28 @@
               bind:categoryPath={formData.category_path}
               onCategorySelect={handleCategorySelect}
             />
+          {:else if formData.category_system_id?.startsWith('krp_')}
+            <KRPCategorySearch
+              systemId={formData.category_system_id!}
+              bind:categoryId={formData.category_id}
+              bind:categoryPath={formData.category_path}
+            />
           {:else}
             <CustomCategorySelector
               systemId={formData.category_system_id!}
               bind:value={formData.custom_category_id}
             />
+          {/if}
+          {#if formData.category_system_id || formData.category_id || formData.custom_category_id}
+            <label class="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isHiddenFromSite}
+                onchange={(e) => toggleHiddenFromSite((e.target as HTMLInputElement).checked)}
+                class="rounded"
+              />
+              {t('products.hiddenFromSite')}
+            </label>
           {/if}
         </div>
 
@@ -347,7 +403,7 @@
           />
         {/if}
 
-        <ScheduleConfig value={formData.schedule_config} onchange={handleScheduleChange} />
+        <ScheduleConfig value={formData.schedule_config} onchange={handleScheduleChange} lockedKrpType={krpScheduleType} />
 
         {#if mode === 'edit' && product && formData.schedule_config?.mode === 'slot'}
           <ProductSlots productId={product.id} />

@@ -33,6 +33,64 @@
   let selectedQuantity = $state(1)
   let scheduleFormKey = $state(0)
 
+  interface DirectionEstimate {
+    distance_m: number
+    duration_s: number
+    taxi_fare?: number
+    provider: string
+  }
+  let directionEstimate = $state<DirectionEstimate | null>(null)
+  let directionLoading = $state(false)
+  let directionError = $state<string | null>(null)
+
+  let directionDebounceTimer: ReturnType<typeof setTimeout> | undefined
+
+  function formatDurationS(s: number): string {
+    if (s < 60) return `${s}s`
+    const m = Math.round(s / 60)
+    if (m < 60) return `${m}min`
+    const h = Math.floor(m / 60)
+    const rem = m % 60
+    return rem ? `${h}h ${rem}min` : `${h}h`
+  }
+
+  function hasAddressFields(cfg: typeof product.schedule_config): boolean {
+    if (!cfg?.fields) return false
+    return cfg.fields.some((f) => f.role === 'address' && (f.key === 'origin' || f.key === 'destination'))
+  }
+
+  async function fetchDirection(origin: string, destination: string) {
+    directionLoading = true
+    directionError = null
+    try {
+      const res = await apiGet<DirectionEstimate>(`/api/direction?origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`)
+      if (res.success && res.result) {
+        directionEstimate = res.result
+      } else {
+        directionEstimate = null
+        directionError = res.message === 'No routing configured' ? null : 'Route estimation unavailable'
+      }
+    } catch {
+      directionEstimate = null
+      directionError = 'Route estimation unavailable'
+    } finally {
+      directionLoading = false
+    }
+  }
+
+  $effect(() => {
+    if (!product?.schedule_config || !hasAddressFields(product.schedule_config)) return
+    const origin = scheduleData?.['origin'] as string | undefined
+    const destination = scheduleData?.['destination'] as string | undefined
+    if (!origin || !destination) {
+      directionEstimate = null
+      directionError = null
+      return
+    }
+    clearTimeout(directionDebounceTimer)
+    directionDebounceTimer = setTimeout(() => fetchDirection(origin, destination), 500)
+  })
+
   const breadcrumbLinks = $derived.by(() => {
     if (!product?.category_path) return []
     const parts = product.category_path.split(' > ')
@@ -89,7 +147,14 @@
   })
 
   let currentPrice = $derived(selectedVariant ? (product?.amount ?? 0) + selectedVariant.price_surcharge : (product?.amount ?? 0))
-  let scheduleExtraAmount = $derived(computeScheduleExtraAmount(scheduleData, product?.schedule_config, currentPrice))
+  let scheduleExtraAmount = $derived(
+    computeScheduleExtraAmount(
+      scheduleData,
+      product?.schedule_config,
+      currentPrice,
+      directionEstimate ? { distance: directionEstimate.distance_m / 1000 } : undefined
+    )
+  )
 
   let productLabel = $derived.by(() => {
     if (!product) return undefined
@@ -165,7 +230,7 @@
   function handleAddToCart() {
     if (!product) return
     if (product.has_variants && !selectedVariant) return
-    addToCart(product, selectedVariant, selectedQuantity, scheduleData)
+    addToCart(product, selectedVariant, selectedQuantity, scheduleData, directionEstimate ? { distance: directionEstimate.distance_m / 1000 } : undefined)
     selectedQuantity = 1
     selectedVariant = null
     scheduleFormKey++
@@ -273,13 +338,12 @@
                     basePrice={product.amount}
                     {currency}
                     onVariantChange={handleVariantChange}
-                    hasSchedule={!!(product.schedule_config && (product.schedule_config.mode === 'slot' || product.schedule_config.fields?.length))}
                   />
                 {/key}
               </div>
             {/if}
 
-            {#if chargesStock(product)}
+            {#if chargesStock(product) && !product.schedule_config?.fields?.length}
               <div class="mb-6">
                 <label class="mb-2 block text-sm font-black uppercase tracking-wider text-black">
                   {t('product.quantity')}
@@ -309,7 +373,27 @@
               {/key}
             {/if}
 
-            {#if scheduleExtraAmount > 0}
+            {#if directionLoading}
+              <div class="mb-2 text-xs text-gray-400">Estimating route…</div>
+            {:else if directionError}
+              <div class="mb-2 text-xs text-red-500">{directionError}</div>
+            {:else if directionEstimate}
+              <div class="mb-4 rounded border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <p class="font-semibold text-zinc-700 dark:text-zinc-300">Route estimate</p>
+                <p class="text-zinc-600 dark:text-zinc-400">Duration: {formatDurationS(directionEstimate.duration_s)}</p>
+                <p class="text-zinc-600 dark:text-zinc-400">Distance: {(directionEstimate.distance_m / 1000).toFixed(1)} km</p>
+                {#if directionEstimate.taxi_fare}
+                  <p class="text-zinc-600 dark:text-zinc-400">Est. fare: {directionEstimate.taxi_fare.toLocaleString()} KRW</p>
+                {/if}
+                {#if scheduleExtraAmount > 0}
+                  <p class="mt-1 font-semibold text-zinc-800 dark:text-zinc-100">
+                    Subtotal: {formatCurrencyWithTruncation(scheduleExtraAmount, currency || 'USD', 'storefront', truncationSettings, currentLocale, numberFormat, symbolMode)}
+                  </p>
+                {/if}
+              </div>
+            {/if}
+
+            {#if scheduleExtraAmount > 0 && !directionEstimate}
               <div class="mb-4 border-4 border-black bg-yellow-100 px-4 py-3">
                 <div class="flex items-baseline justify-between">
                   <span class="text-sm font-black uppercase tracking-wider">{t('product.smallorderSubtotal')}</span>

@@ -47,6 +47,8 @@ func (q *SettingQueries) GroupFieldMap(settings any) map[string]any {
 		return wafFields(s)
 	case *models.S3:
 		return s3Fields(s)
+	case *models.Routing:
+		return routingFields(s)
 	default:
 		return nil
 	}
@@ -264,5 +266,17 @@ func wafFields(s *models.WAF) map[string]any {
 		"waf_crs":           &s.CRS,
 		"waf_paranoia":      &s.Paranoia,
 		"waf_refresh_hours": &s.RefreshHours,
+	}
+}
+
+// routingFields maps the keys of the Routing setting group to its fields.
+func routingFields(s *models.Routing) map[string]any {
+	return map[string]any{
+		"routing_default_provider":    &s.DefaultProvider,
+		"routing_fallback_order":      &s.FallbackOrder,
+		"routing_naver_client_id":     &s.NaverClientID,
+		"routing_naver_client_secret": &s.NaverClientSecret,
+		"routing_kakao_rest_api_key":  &s.KakaoRestAPIKey,
+		"routing_google_api_key":      &s.GoogleAPIKey,
 	}
 }

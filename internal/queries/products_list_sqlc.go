@@ -83,7 +83,8 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 // ListProductCategoryIDs returns distinct category_ids of active products.
 func (q *ProductQueries) ListProductCategoryIDs(ctx context.Context) ([]string, error) {
 	rows, err := q.DB.QueryContext(ctx,
-		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''`)
+		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''
+		AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id OR hc.category_id = product.category_id)`)
 	if err != nil {
 		return nil, fmt.Errorf("list product category ids: %w", err)
 	}

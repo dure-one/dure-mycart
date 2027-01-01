@@ -72,6 +72,10 @@ func parseSettingValue(value string, fieldPtr any) error {
 		return unmarshalJSONToPointer(value, ptr)
 	case **models.SymbolDisplaySettings:
 		return unmarshalJSONToPointer(value, ptr)
+	case *models.RoutingProvider:
+		*ptr = models.RoutingProvider(value)
+	case **models.RoutingFallback:
+		return unmarshalJSONToPointer(value, ptr)
 	}
 	return nil
 }
@@ -135,6 +139,11 @@ func serializeSettingValue(valuePtr any) (string, bool, error) {
 		return strconv.FormatBool(*v), true, nil
 	case *int:
 		return strconv.Itoa(*v), true, nil
+	case *models.RoutingProvider:
+		return string(*v), true, nil
+	case **models.RoutingFallback:
+		value, err := marshalJSONFromPointer(*v)
+		return value, true, err
 	case **models.TruncationSettings:
 		value, err := marshalJSONFromPointer(*v)
 		return value, true, err

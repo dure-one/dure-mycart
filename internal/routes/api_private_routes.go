@@ -158,4 +158,8 @@ func ApiPrivateRoutes(c *fiber.App) {
 	cat := c.Group("/api/_/categories", middleware.JWTProtected())
 	cat.Get("/:category_id<len(15)>/subcategories", handlers.ListSubcategories)
 	cat.Delete("/:category_id<len(15)>", handlers.DeleteCategory)
+
+	hiddenCat := c.Group("/api/_/hidden-categories", middleware.JWTProtected())
+	hiddenCat.Get("/", handlers.HiddenCategories)
+	hiddenCat.Post("/", handlers.SetHiddenCategory)
 }

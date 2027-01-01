@@ -192,7 +192,18 @@
     "catSubTitle": "하위 카테고리",
     "representativeProducts": "대표 상품",
     "representativeProductsHint": "dure.one에 표시할 대표 상품을 최대 3개 선택하세요",
-    "searchProductPlaceholder": "상품 검색…"
+    "searchProductPlaceholder": "상품 검색…",
+    "routingSettings": "길찾기 설정",
+    "routingProvider": "기본 제공업체",
+    "routingFallbackOrder": "대체 순서",
+    "routingNaverClientID": "네이버 클라이언트 ID",
+    "routingNaverClientSecret": "네이버 클라이언트 시크릿",
+    "routingKakaoKey": "카카오 REST API 키",
+    "routingGoogleKey": "Google Maps API 키",
+    "routingProviderNone": "없음",
+    "routingProviderNaver": "네이버",
+    "routingProviderKakao": "카카오",
+    "routingProviderGoogle": "구글"
   },
   "branding": {
     "title": "브랜딩",
@@ -376,6 +387,7 @@
     "categoryLoadError": "Failed to load categories",
     "categoryClear": "지우기",
     "categoryNoSubcategories": "하위 카테고리 없음",
+    "hiddenFromSite": "사이트에서 숨기기",
     "categorySystemShopify": "Shopify 분류법 카테고리",
     "categorySelectPlaceholder": "카테고리 선택...",
     "scheduleConfig": "일정 설정",
@@ -401,7 +413,15 @@
     "slotDeleted": "슬롯 삭제됨",
     "slotFailedToAdd": "슬롯 추가 실패",
     "slotFailedToDelete": "슬롯 삭제 실패",
-    "scheduleFieldHideFromCustomer": "고객에게 숨기기"
+    "scheduleFieldHideFromCustomer": "고객에게 숨기기",
+    "scheduleKRPCourier": "늘찬배달업",
+    "scheduleKRPDevelop": "소프트웨어개발",
+    "scheduleKRPFood": "요식업",
+    "scheduleKRPFreight": "화물업",
+    "scheduleKRPLodging": "숙박업",
+    "scheduleKRPMoving": "이사업",
+    "scheduleKRPPublishing": "출판업",
+    "scheduleKRPTaxi": "택시업"
   },
   "carts": {
     "title": "장바구니",
@@ -682,7 +702,8 @@
     "pathRulesRefreshed": "경로 규칙 새로고침됨",
     "pathRulesNoRules": "추가된 경로 규칙 없음",
     "settingsDesc": "OWASP Core Rule Set으로 요청을 검사합니다. 보기",
-    "statusUpdated": "방화벽 상태 업데이트됨"
+    "statusUpdated": "방화벽 상태 업데이트됨",
+    "hideComments": "주석 숨기기"
   },
   "responder": {
     "title": "응답기",

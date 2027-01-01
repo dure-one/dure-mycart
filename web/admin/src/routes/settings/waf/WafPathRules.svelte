@@ -152,7 +152,7 @@
             </tr>
           </thead>
           <tbody>
-            {#each rules as rule (rule.id)}
+            {#each rules as rule (rule.rule_id)}
               <tr>
                 <td>{rule.path}</td>
                 <td class="break-all">

@@ -59,7 +59,7 @@ SELECT id, key, value FROM setting WHERE key IN (?)
 					AND digital_data.cart_id = ?
 				)
 			)
-		 ORDER BY product.created DESC, product.id LIMIT ?
+		AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id OR hc.category_id = product.category_id)  ORDER BY product.created DESC, product.id LIMIT ?
 ---
 SELECT COUNT(DISTINCT product.id) FROM product
 			WHERE product.deleted = FALSE AND (
@@ -70,7 +70,7 @@ SELECT COUNT(DISTINCT product.id) FROM product
 					AND digital_data.cart_id = ?
 				)
 			)
-		
+		AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id OR hc.category_id = product.category_id) 
 ---
 
 			SELECT

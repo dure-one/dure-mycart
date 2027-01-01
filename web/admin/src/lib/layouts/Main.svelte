@@ -107,7 +107,8 @@
         { name: 'settingsMail', path: resolve('/settings/mail'), meta: { ico: 'at-symbol', title: () => t('settings.mail') } },
         { name: 'settingsResponder', path: resolve('/settings/responder'), meta: { ico: 'chat', title: () => t('menu.responder') } },
         { name: 'settingsCrontab', path: resolve('/settings/crontab'), meta: { ico: 'clock', title: () => t('menu.crontab') } },
-        { name: 'settingsStorage', path: resolve('/settings/s3'), meta: { ico: 'photo', title: () => t('settings.s3') } }
+        { name: 'settingsStorage', path: resolve('/settings/s3'), meta: { ico: 'photo', title: () => t('settings.s3') } },
+        { name: 'settingsRouting', path: resolve('/settings/routing'), meta: { ico: 'map', title: () => t('settings.routingSettings') } }
       ]
     }
     return []
