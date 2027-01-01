@@ -98,6 +98,10 @@ CREATE TABLE digital_file (
 	FOREIGN KEY (product_id) REFERENCES product(id) ON UPDATE CASCADE ON DELETE CASCADE
 );
 
+CREATE TABLE hidden_category (
+  category_id TEXT NOT NULL PRIMARY KEY
+);
+
 CREATE TABLE message (
     id              TEXT PRIMARY KEY NOT NULL,
     contact_id      TEXT NOT NULL,
