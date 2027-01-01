@@ -111,3 +111,4 @@ _site/
 .bundle/
 Gemfile.lock
 .claude/
+settings-backup*.json
