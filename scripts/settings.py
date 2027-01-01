@@ -117,8 +117,12 @@ def backup(out_path):
         resp = request("GET", f"/api/_/settings/{key}", token=token)
         if resp.get("success") and resp.get("result"):
             result = resp["result"]
-            # result is {key: {id, key, value}} or {key: {...group...}}
-            backup_data["settings"][key] = result
+            inner = result.get(key, result)
+            # strip DB row metadata — keep only the value (or group dict minus id)
+            if isinstance(inner, dict) and "value" in inner and set(inner.keys()) <= {"id", "key", "value"}:
+                backup_data["settings"][key] = inner["value"]
+            else:
+                backup_data["settings"][key] = {k: v for k, v in inner.items() if k != "id"}
         elif resp.get("status") == 404:
             pass  # key doesn't exist yet, skip
         else:
@@ -155,13 +159,11 @@ def restore(in_path, dry_run=False):
             skipped += 1
             continue
 
-        # Extract value from the result structure
-        inner = result.get(key, {})
-        if isinstance(inner, dict) and "value" in inner:
-            body = {"value": inner["value"]}
+        # result is now a plain string (simple key) or a dict (group setting)
+        if isinstance(result, str):
+            body = {"value": result}
         else:
-            # Group-shaped setting — use the inner dict directly
-            body = inner
+            body = result
 
         if dry_run:
             print(f"  dry   PATCH /api/_/settings/{key}  {body}")
