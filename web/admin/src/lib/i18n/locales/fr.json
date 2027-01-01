@@ -358,7 +358,15 @@
     "categoryClear": "effacer",
     "categoryNoSubcategories": "Aucune sous-catégorie",
     "categorySystemShopify": "Catégorie de taxonomie Shopify",
-    "categorySelectPlaceholder": "Sélectionner une catégorie..."
+    "categorySelectPlaceholder": "Sélectionner une catégorie...",
+    "scheduleKRPCourier": "Livraison express",
+    "scheduleKRPDevelop": "Développement logiciel",
+    "scheduleKRPFood": "Restauration",
+    "scheduleKRPFreight": "Fret",
+    "scheduleKRPLodging": "Hébergement",
+    "scheduleKRPMoving": "Déménagement",
+    "scheduleKRPPublishing": "Édition",
+    "scheduleKRPTaxi": "Taxi"
   },
   "carts": {
     "title": "Paniers",

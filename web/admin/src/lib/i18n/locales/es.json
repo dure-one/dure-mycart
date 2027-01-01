@@ -358,7 +358,15 @@
     "categoryClear": "limpiar",
     "categoryNoSubcategories": "Sin subcategorías",
     "categorySystemShopify": "Categoría de taxonomía de Shopify",
-    "categorySelectPlaceholder": "Seleccionar una categoría..."
+    "categorySelectPlaceholder": "Seleccionar una categoría...",
+    "scheduleKRPCourier": "Mensajería",
+    "scheduleKRPDevelop": "Desarrollo de software",
+    "scheduleKRPFood": "Restauración",
+    "scheduleKRPFreight": "Transporte de carga",
+    "scheduleKRPLodging": "Alojamiento",
+    "scheduleKRPMoving": "Mudanzas",
+    "scheduleKRPPublishing": "Editorial",
+    "scheduleKRPTaxi": "Taxi"
   },
   "carts": {
     "title": "Carritos",

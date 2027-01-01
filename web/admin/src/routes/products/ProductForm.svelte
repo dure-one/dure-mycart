@@ -10,6 +10,7 @@
   import { loadData } from '$lib/utils/apiHelpers'
   import { apiPost, apiDelete } from '$lib/utils/api'
   import CustomCategorySelector from '$lib/components/product/CustomCategorySelector.svelte'
+  import KRPCategorySearch from '$lib/components/product/KRPCategorySearch.svelte'
   import { translate } from '$lib/i18n'
   import { generateSlug } from '$lib/utils/slugGenerator'
   import ProductImages from './ProductImages.svelte'
@@ -221,7 +222,7 @@
               <FormSelect
                 id="digital_type"
                 title={t('products.digitalType')}
-                options={['file', 'data', 'api']}
+                options={{ '': 'None', file: 'file', data: 'data', api: 'api' }}
                 bind:value={formData.digital.type}
                 error={formErrors.digital_type}
                 ico="cube"
@@ -292,6 +293,12 @@
               bind:categoryId={formData.category_id}
               bind:categoryPath={formData.category_path}
               onCategorySelect={handleCategorySelect}
+            />
+          {:else if formData.category_system_id?.startsWith('krp_')}
+            <KRPCategorySearch
+              systemId={formData.category_system_id!}
+              bind:categoryId={formData.category_id}
+              bind:categoryPath={formData.category_path}
             />
           {:else}
             <CustomCategorySelector

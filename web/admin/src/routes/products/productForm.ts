@@ -102,10 +102,6 @@ export function validateProductForm(formData: ProductFormData, drawerMode: strin
     errors.amount = ERROR_MESSAGES.AMOUNT_INVALID
   }
 
-  if (drawerMode === 'add' && (!formData.digital?.type || formData.digital.type.trim() === '')) {
-    errors.digital_type = ERROR_MESSAGES.DIGITAL_TYPE_REQUIRED
-  }
-
   return errors
 }
 
@@ -119,8 +115,8 @@ export function prepareSubmitData(formData: ProductFormData): Partial<Product> {
     ...formData,
     amount: amountInCents,
     quantity: Number(formData.quantity) || 0,
-    options: formData.options ? JSON.parse(JSON.stringify(formData.options)) : [],
-    variants: formData.variants ? JSON.parse(JSON.stringify(formData.variants)) : [],
+    options: formData.has_variants ? (formData.options ? JSON.parse(JSON.stringify(formData.options)) : []) : [],
+    variants: formData.has_variants ? (formData.variants ? JSON.parse(JSON.stringify(formData.variants)) : []) : [],
     schedule_config: formData.schedule_config ? JSON.parse(JSON.stringify(formData.schedule_config)) : null
   }
 }

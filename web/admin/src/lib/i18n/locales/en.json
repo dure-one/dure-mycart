@@ -193,7 +193,18 @@
     "catSubTitle": "Subcategories",
     "representativeProducts": "Representative Products",
     "representativeProductsHint": "Select up to 3 products to feature on dure.one",
-    "searchProductPlaceholder": "Search products…"
+    "searchProductPlaceholder": "Search products…",
+    "routingSettings": "Routing Settings",
+    "routingProvider": "Default Provider",
+    "routingFallbackOrder": "Fallback Order",
+    "routingNaverClientID": "Naver Client ID",
+    "routingNaverClientSecret": "Naver Client Secret",
+    "routingKakaoKey": "Kakao REST API Key",
+    "routingGoogleKey": "Google Maps API Key",
+    "routingProviderNone": "None",
+    "routingProviderNaver": "Naver",
+    "routingProviderKakao": "Kakao",
+    "routingProviderGoogle": "Google"
   },
   "branding": {
     "title": "Branding",
@@ -402,7 +413,15 @@
     "slotDeleted": "Slot deleted",
     "slotFailedToAdd": "Failed to add slot",
     "slotFailedToDelete": "Failed to delete slot",
-    "scheduleFieldHideFromCustomer": "Hide from customer"
+    "scheduleFieldHideFromCustomer": "Hide from customer",
+    "scheduleKRPCourier": "Express Delivery",
+    "scheduleKRPDevelop": "Software Development",
+    "scheduleKRPFood": "Food & Restaurant",
+    "scheduleKRPFreight": "Freight",
+    "scheduleKRPLodging": "Lodging",
+    "scheduleKRPMoving": "Moving Service",
+    "scheduleKRPPublishing": "Publishing",
+    "scheduleKRPTaxi": "Taxi"
   },
   "carts": {
     "title": "Carts",

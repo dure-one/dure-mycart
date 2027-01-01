@@ -357,7 +357,15 @@
     "categoryClear": "очистить",
     "categoryNoSubcategories": "Нет подкатегорий",
     "categorySystemShopify": "Категорія таксономії Shopify",
-    "categorySelectPlaceholder": "Виберіть категорію..."
+    "categorySelectPlaceholder": "Виберіть категорію...",
+    "scheduleKRPCourier": "Экспрэс-дастаўка",
+    "scheduleKRPDevelop": "Распрацоўка ПЗ",
+    "scheduleKRPFood": "Рэстаранны бізнес",
+    "scheduleKRPFreight": "Перавозкі",
+    "scheduleKRPLodging": "Пражыванне",
+    "scheduleKRPMoving": "Паслугі пераезду",
+    "scheduleKRPPublishing": "Выдавецтва",
+    "scheduleKRPTaxi": "Таксі"
   },
   "carts": {
     "title": "Кошыкі",

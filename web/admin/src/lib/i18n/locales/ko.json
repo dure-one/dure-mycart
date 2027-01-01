@@ -192,7 +192,18 @@
     "catSubTitle": "하위 카테고리",
     "representativeProducts": "대표 상품",
     "representativeProductsHint": "dure.one에 표시할 대표 상품을 최대 3개 선택하세요",
-    "searchProductPlaceholder": "상품 검색…"
+    "searchProductPlaceholder": "상품 검색…",
+    "routingSettings": "라우팅 설정",
+    "routingProvider": "기본 제공업체",
+    "routingFallbackOrder": "대체 순서",
+    "routingNaverClientID": "네이버 클라이언트 ID",
+    "routingNaverClientSecret": "네이버 클라이언트 시크릿",
+    "routingKakaoKey": "카카오 REST API 키",
+    "routingGoogleKey": "Google Maps API 키",
+    "routingProviderNone": "없음",
+    "routingProviderNaver": "네이버",
+    "routingProviderKakao": "카카오",
+    "routingProviderGoogle": "구글"
   },
   "branding": {
     "title": "브랜딩",
@@ -401,7 +412,15 @@
     "slotDeleted": "슬롯 삭제됨",
     "slotFailedToAdd": "슬롯 추가 실패",
     "slotFailedToDelete": "슬롯 삭제 실패",
-    "scheduleFieldHideFromCustomer": "고객에게 숨기기"
+    "scheduleFieldHideFromCustomer": "고객에게 숨기기",
+    "scheduleKRPCourier": "늘찬배달업",
+    "scheduleKRPDevelop": "소프트웨어개발",
+    "scheduleKRPFood": "요식업",
+    "scheduleKRPFreight": "화물업",
+    "scheduleKRPLodging": "숙박업",
+    "scheduleKRPMoving": "이사업",
+    "scheduleKRPPublishing": "출판업",
+    "scheduleKRPTaxi": "택시업"
   },
   "carts": {
     "title": "장바구니",

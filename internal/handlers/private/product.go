@@ -100,11 +100,6 @@ func AddProduct(c fiber.Ctx) error {
 
 	assignProductIDs(request)
 
-	// Validation: digital.type field is required when creating a product
-	if request.Digital.Type == "" {
-		return webutil.StatusBadRequest(c, "digital type is required")
-	}
-
 	// Validate model
 	if err := request.Validate(); err != nil {
 		log.ErrorStack(err)

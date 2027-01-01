@@ -357,7 +357,15 @@
     "categoryClear": "清除",
     "categoryNoSubcategories": "无子分类",
     "categorySystemShopify": "Shopify 分类法类别",
-    "categorySelectPlaceholder": "选择类别..."
+    "categorySelectPlaceholder": "选择类别...",
+    "scheduleKRPCourier": "快递配送",
+    "scheduleKRPDevelop": "软件开发",
+    "scheduleKRPFood": "餐饮业",
+    "scheduleKRPFreight": "货运",
+    "scheduleKRPLodging": "住宿",
+    "scheduleKRPMoving": "搬家服务",
+    "scheduleKRPPublishing": "出版业",
+    "scheduleKRPTaxi": "出租车"
   },
   "carts": {
     "title": "购物车",
