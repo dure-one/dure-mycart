@@ -192,7 +192,31 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
     chmod +x /usr/local/bin/horust
 
 ##
-## Stage 6: tools-builder (Debian)
+## Stage 6: jq-builder (Debian)
+##
+FROM --platform=$BUILDPLATFORM debian:13-slim AS jq-builder
+
+ARG TARGETARCH
+ARG JQ_VERSION=1.7.1
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+RUN if [ "$TARGETARCH" = "amd64" ]; then \
+        JQ_ARCH="amd64"; \
+    elif [ "$TARGETARCH" = "arm64" ]; then \
+        JQ_ARCH="arm64"; \
+    else \
+        echo "Unsupported architecture: $TARGETARCH" >&2; exit 1; \
+    fi && \
+    curl -fsSL \
+      "https://github.com/jqlang/jq/releases/download/jq-${JQ_VERSION}/jq-linux-${JQ_ARCH}" \
+      -o /usr/local/bin/jq && \
+    chmod +x /usr/local/bin/jq
+
+##
+## Stage 7: tools-builder (Debian)
 ##
 FROM debian:13-slim AS tools-builder
 
@@ -219,6 +243,9 @@ RUN mkdir -p /etc/fail2ban-rs && \
     cp /bin/busybox /bin/busybox-static
 
 COPY prosody-mycart-stack/dure-mycart/fail2ban-rs-config.toml /etc/fail2ban-rs/config.toml
+
+COPY reference/dure-mycart-terms/setup_preset.sh /usr/local/bin/setup_preset.sh
+RUN chmod +x /usr/local/bin/setup_preset.sh
 
 ##
 ## Final Stage: distroless
@@ -252,6 +279,23 @@ COPY --from=tools-builder /usr/bin/openssl /usr/bin/openssl
 COPY --from=tools-builder /usr/bin/curl /usr/bin/curl
 COPY --from=tools-builder /usr/bin/envsubst /usr/bin/envsubst
 COPY --from=tools-builder /usr/sbin/nft /usr/sbin/nft
+
+# Copy jq for preset setup script
+COPY --from=jq-builder /usr/local/bin/jq /usr/local/bin/jq
+
+# Copy preset setup script (via tools-builder to preserve executable bit)
+COPY --from=tools-builder /usr/local/bin/setup_preset.sh /app/preset/setup_preset.sh
+
+# Copy preset directories
+COPY reference/dure-mycart-terms/courier /app/preset/courier
+COPY reference/dure-mycart-terms/develop /app/preset/develop
+COPY reference/dure-mycart-terms/food /app/preset/food
+COPY reference/dure-mycart-terms/freight /app/preset/freight
+COPY reference/dure-mycart-terms/lodging /app/preset/lodging
+COPY reference/dure-mycart-terms/moving /app/preset/moving
+COPY reference/dure-mycart-terms/publishing /app/preset/publishing
+COPY reference/dure-mycart-terms/retails /app/preset/retails
+COPY reference/dure-mycart-terms/taxi /app/preset/taxi
 
 # Copy libraries - use architecture-specific paths
 # amd64 -> x86_64-linux-gnu, arm64 -> aarch64-linux-gnu
