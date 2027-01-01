@@ -33,6 +33,12 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
 
+      - name: Check out dure-mycart-terms
+        uses: actions/checkout@v7
+        with:
+          repository: dure-one/dure-mycart-terms
+          path: reference/dure-mycart-terms
+
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4
         with:
