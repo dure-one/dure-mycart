@@ -21,7 +21,9 @@
   "overrides": {
     "cookie": "^2.0.1",
     "cross-spawn": "^7.1.2",
-    "extract-zip": "github:AIEpisteme/extract-zip"
+    "extract-zip": "github:AIEpisteme/extract-zip",
+    "ws": ">=8.23.4",
+    "minimatch": ">=11.0.25"
   },
   "dependencies": {
     "@nikescar/postcode-kr-core": "^0.0.1",
