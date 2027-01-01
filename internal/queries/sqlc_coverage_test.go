@@ -25,7 +25,7 @@ var ported = map[string]string{
 	"install.go": "167cba121fc7fd2bbd81ce24011b5e24c0beb967",
 	"seo.go":     "0a1a20fe444d613fd17a29c190c1e5d4bfc18a9f",
 	"pages.go":   "55dfe91a96c1171b6c91591e5b5d00f6cd408c6a",
-	"setting.go": "e06923a703aba61851ed1abf15f240e072fd2256",
+	"setting.go": "202bbd349adde788345d2123841dd84d35e5e9ed",
 
 	"customer.go":               "cf55dcc154c2143991da89286ad4f4d13bf74aae",
 	"customer_account.go":       "b5b73ea228187092fd096bccfdadd6519db0d780",
@@ -41,10 +41,10 @@ var ported = map[string]string{
 	"products_get.go":            "9186e582e0ff01129d508b7a3eb9b28f647379a4",
 	"products_get_variants.go":   "b008b86a60fffa595474c2503ddac8b747a5a6bc",
 	"products_images.go":         "3a6107fc0d2e66c5e95ebb961a5db0526f216a80",
-	"products_list.go":           "d920e7ab35d2601ec801bb915fa1394ef98baea7",
+	"products_list.go":           "4f615ace833dfe22d342571cb2d3c81970a58bf5",
 	"products_variants_read.go":  "ff33eb4f0d54ed2a030bb5e8c5a96227fa2b88e0",
 	"products_variants_write.go": "4eb78fe1b98590114552df974ceb0ed16be1956a",
-	"products_write.go":          "8f2ec2ec6ae9d77790263b676b3304c65767cceb",
+	"products_write.go":          "7b1ba51e50cbe7f77b8bda6f412caf95042a51a8",
 	"product_image.go":           "a230ae02935eee307f672a24fe3cf54ebff9fbdf",
 }
 
