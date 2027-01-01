@@ -172,6 +172,42 @@ func ListSubcategories(c fiber.Ctx) error {
 	})
 }
 
+// HiddenCategories returns all category IDs hidden from the public site.
+func HiddenCategories(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	ids, err := db.GetHiddenCategories(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if ids == nil {
+		ids = []string{}
+	}
+	return webutil.StatusOK(c, "Hidden categories", map[string]any{"hidden": ids})
+}
+
+// SetHiddenCategory adds or removes a category from the hidden list.
+func SetHiddenCategory(c fiber.Ctx) error {
+	db := queries.DB()
+	log := logging.New()
+
+	var body struct {
+		CategoryID string `json:"category_id"`
+		Hidden     bool   `json:"hidden"`
+	}
+	if err := c.Bind().JSON(&body); err != nil || body.CategoryID == "" {
+		return webutil.StatusBadRequest(c, "category_id required")
+	}
+
+	if err := db.SetCategoryHidden(c.Context(), body.CategoryID, body.Hidden); err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	return webutil.StatusOK(c, "Updated", nil)
+}
+
 // DeleteCategory deletes a category and its descendants.
 func DeleteCategory(c fiber.Ctx) error {
 	db := queries.DB()

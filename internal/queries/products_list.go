@@ -76,7 +76,8 @@ func (q *ProductQueries) ListProducts(ctx context.Context, private bool, limit, 
 // ListProductCategoryIDs returns distinct category_ids of active products.
 func (q *ProductQueries) ListProductCategoryIDs(ctx context.Context) ([]string, error) {
 	rows, err := q.DB.QueryContext(ctx,
-		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''`)
+		`SELECT DISTINCT category_id FROM product WHERE active = TRUE AND category_id != ''
+		AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id OR hc.category_id = product.category_id)`)
 	if err != nil {
 		return nil, fmt.Errorf("list product category ids: %w", err)
 	}
@@ -207,6 +208,7 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 	if !private {
 		queryPublic, params = publicProductFilter(cartID)
 		countParams = append(countParams, params...)
+		queryAddon += `AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id OR hc.category_id = product.category_id) `
 	} else {
 		// For private mode, add basic WHERE clause to filter deleted products
 		queryPublic = " WHERE product.deleted = FALSE "
@@ -227,10 +229,10 @@ func productListFilter(d interface{ JSONArrayAttrFilter(string) string }, privat
 	}
 
 	if customCatID != "" {
-		queryAddon += "AND (product.custom_category_path = ? OR product.custom_category_path LIKE ?) "
+		queryAddon += "AND ((product.custom_category_path = ? OR product.custom_category_path LIKE ?) OR product.category_system_id = ?) "
 		prefix := customCatID + " > %"
-		params = append(params, customCatID, prefix)
-		countParams = append(countParams, customCatID, prefix)
+		params = append(params, customCatID, prefix, customCatID)
+		countParams = append(countParams, customCatID, prefix, customCatID)
 	}
 
 	if len(idList) > 0 {

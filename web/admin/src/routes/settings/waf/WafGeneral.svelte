@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { FormButton, FormInput, FormSelect, FormToggle, PageState } from '$lib/components'
+  import { FormButton, FormInput, FormSelect, PageState } from '$lib/components'
   import { apiGet, loadSettings, saveSettings } from '$lib/utils'
   import { translate } from '$lib/i18n'
 
@@ -13,6 +13,7 @@
   let { onclose }: Props = $props()
 
   interface WafSettings {
+    enabled: boolean
     mode: string
     crs: string
     paranoia: number
@@ -25,6 +26,7 @@
   }
 
   // Selects and inputs bind strings; the numbers are converted on save.
+  let enabled = $state(false)
   let mode = $state('detection')
   let crs = $state('latest')
   let paranoia = $state('1')
@@ -47,6 +49,7 @@
 
   onMount(async () => {
     const s = await loadSettings<Partial<WafSettings>>('waf', {})
+    enabled = s.enabled ?? false
     mode = s.mode || 'detection'
     crs = s.crs || 'latest'
     paranoia = String(s.paranoia || 1)
@@ -64,6 +67,7 @@
     }
 
     await saveSettings<WafSettings>('waf', {
+      enabled,
       mode,
       crs,
       paranoia: Number(paranoia),

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { Editor, PageState } from '$lib/components'
+  import { Editor, FormToggle, PageState } from '$lib/components'
   import { apiGet, formatDate } from '$lib/utils'
   import { translate } from '$lib/i18n'
 
@@ -54,10 +54,34 @@
     crs_setup: string
     custom_conf: string
     crs_files: string[]
+    crs_setup_file: string
+    crs_github_base: string
   }
 
   let data = $state<ReviewData | null>(null)
   let loading = $state(true)
+  let hideCorazaComments = $state(true)
+  let hideCrsSetupComments = $state(true)
+  let hideCustomComments = $state(true)
+
+  function filterComments(text: string): string {
+    return text
+      .split('\n')
+      .filter(line => !line.trimStart().startsWith('#'))
+      .join('\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim()
+  }
+
+  let corazaConfContent = $derived(
+    data ? (hideCorazaComments ? filterComments(data.coraza_conf) : data.coraza_conf) : ''
+  )
+  let crsSetupContent = $derived(
+    data ? (hideCrsSetupComments ? filterComments(data.crs_setup) : data.crs_setup) : ''
+  )
+  let customConfContent = $derived(
+    data ? (hideCustomComments ? filterComments(data.custom_conf) : data.custom_conf) : ''
+  )
 
   async function load() {
     loading = true
@@ -105,25 +129,34 @@
 
     <!-- IP list sources -->
     <section>
-      <h2 class="mb-3 font-semibold">IP list sources</h2>
+      <h2 class="mb-3 font-semibold">
+        {t('waf.reviewIPSources')}
+        <span class="ml-2 font-mono text-xs font-normal text-gray-400">lists/allow.txt · lists/block.txt</span>
+      </h2>
       {#if data.ip_lists.allow.length > 0 || data.ip_lists.block.length > 0}
         <div class="space-y-3 text-sm">
           {#if data.ip_lists.allow.length > 0}
             <div>
-              <p class="font-medium text-gray-600 mb-1">{t('waf.allowListLabel')} ({data.status.allow_entries} {t('waf.entriesLabel')})</p>
+              <p class="mb-1 font-medium text-gray-600">{t('waf.allowListLabel')} ({data.status.allow_entries} {t('waf.entriesLabel')})</p>
               <div class="ml-4 space-y-1 text-xs text-gray-500">
                 {#each data.ip_lists.allow as src (src.id)}
-                  <p>{src.url} — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}</p>
+                  <p>
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" class="text-green-600 hover:underline break-all">{src.url}</a>
+                    — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}
+                  </p>
                 {/each}
               </div>
             </div>
           {/if}
           {#if data.ip_lists.block.length > 0}
             <div>
-              <p class="font-medium text-gray-600 mb-1">{t('waf.blockListLabel')} ({data.status.block_entries} {t('waf.entriesLabel')})</p>
+              <p class="mb-1 font-medium text-gray-600">{t('waf.blockListLabel')} ({data.status.block_entries} {t('waf.entriesLabel')})</p>
               <div class="ml-4 space-y-1 text-xs text-gray-500">
                 {#each data.ip_lists.block as src (src.id)}
-                  <p>{src.url} — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}</p>
+                  <p>
+                    <a href={src.url} target="_blank" rel="noopener noreferrer" class="text-green-600 hover:underline break-all">{src.url}</a>
+                    — {src.entries} entries{src.last_error ? ` ⚠ ${src.last_error}` : ''}
+                  </p>
                 {/each}
               </div>
             </div>
@@ -138,35 +171,68 @@
 
     <!-- Coraza base config -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCorazaConf')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.coraza_conf)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">
+          {t('waf.reviewCorazaConf')}
+          <span class="ml-2 font-mono text-xs font-normal text-gray-400">@coraza.conf-recommended</span>
+        </h2>
+        <FormToggle id="coraza-comments" bind:value={hideCorazaComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(corazaConfContent)} />
     </section>
 
     <hr />
 
     <!-- CRS setup -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCRSSetup')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.crs_setup)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">
+          {t('waf.reviewCRSSetup')}
+          {#if data.crs_setup_file}
+            <span class="ml-2 font-mono text-xs font-normal text-gray-400">{data.crs_setup_file}</span>
+          {/if}
+        </h2>
+        <FormToggle id="crs-setup-comments" bind:value={hideCrsSetupComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(crsSetupContent)} />
     </section>
 
     <hr />
 
     <!-- Custom rules -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCustomConf')}</h2>
-      <Editor readonly modelValue={toCodeBlock(data.custom_conf)} />
+      <div class="mb-3 flex items-center justify-between gap-4">
+        <h2 class="font-semibold">
+          {t('waf.reviewCustomConf')}
+          <span class="ml-2 font-mono text-xs font-normal text-gray-400">custom.conf</span>
+        </h2>
+        <FormToggle id="custom-comments" bind:value={hideCustomComments} label={t('waf.hideComments')} />
+      </div>
+      <Editor readonly modelValue={toCodeBlock(customConfContent)} />
     </section>
 
     <hr />
 
     <!-- CRS rule files -->
     <section>
-      <h2 class="mb-3 font-semibold">{t('waf.reviewCRSFiles')}</h2>
+      <h2 class="mb-3 font-semibold">
+        {t('waf.reviewCRSFiles')}
+        <span class="ml-2 font-mono text-xs font-normal text-gray-400">@owasp_crs/*.conf</span>
+      </h2>
       {#if data.crs_files && data.crs_files.length > 0}
-        <ul class="list-disc list-inside text-sm text-gray-600 space-y-1">
+        <ul class="list-inside list-disc space-y-1 text-sm text-gray-600">
           {#each data.crs_files as file (file)}
-            <li>{file}</li>
+            <li class="flex items-center gap-2">
+              <span>{file}</span>
+              {#if data.crs_github_base}
+                <a
+                  href="{data.crs_github_base}/{file}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-xs text-green-600 hover:underline"
+                >GitHub ↗</a>
+              {/if}
+            </li>
           {/each}
         </ul>
       {:else}

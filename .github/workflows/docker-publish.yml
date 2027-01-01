@@ -88,6 +88,6 @@ jobs:
             io.artifacthub.package.readme-url=https://raw.githubusercontent.com/dure-one/dure-mycart/main/xmpp-proxy-stack/README.md
             io.artifacthub.package.license=MIT
             org.opencontainers.image.description=dure-mycart XMPP Proxy Stack with xmpp-proxy and fail2ban-rs
-          cache-from: ${{ github.event.inputs.no-cache != 'true' && format('type=gha,scope={0}', matrix.image) || '' }}
-          cache-to: ${{ github.event.inputs.no-cache != 'true' && format('type=gha,mode=max,scope={0}', matrix.image) || '' }}
+          cache-from: ${{ github.event.inputs.no-cache != 'true' && format('type=registry,ref=ghcr.io/dure-one/{0}:buildcache', matrix.image) || '' }}
+          cache-to: ${{ github.event.inputs.no-cache != 'true' && format('type=registry,ref=ghcr.io/dure-one/{0}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', matrix.image) || '' }}
           no-cache: ${{ github.event.inputs.no-cache == 'true' }}

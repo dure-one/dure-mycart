@@ -20,7 +20,8 @@ export function evalFormula(expr: string, vars: Record<string, number>): number 
 export function computeScheduleExtraAmount(
   scheduleData?: Record<string, unknown>,
   scheduleConfig?: ScheduleConfig | null,
-  basePrice?: number
+  basePrice?: number,
+  extraVars?: Record<string, number>
 ): number {
   if (!scheduleData || !scheduleConfig?.fields) return 0
   let extra = 0
@@ -33,7 +34,7 @@ export function computeScheduleExtraAmount(
         }
       }
     } else if (field.type === 'formula' && field.default_value) {
-      const numVars: Record<string, number> = { price: basePrice ?? 0 }
+      const numVars: Record<string, number> = { price: basePrice ?? 0, ...extraVars }
       for (const f of scheduleConfig.fields) {
         if (f.type === 'number') {
           numVars[f.key] = Number(scheduleData[f.key] ?? 0)
@@ -41,6 +42,12 @@ export function computeScheduleExtraAmount(
       }
       extra += evalFormula(field.default_value, numVars)
     }
+  }
+  // No formula but has address fields + distance available → price × distance_km
+  const hasAddressRole = scheduleConfig.fields.some(f => f.role === 'address')
+  const hasFormulaField = scheduleConfig.fields.some(f => f.type === 'formula' && f.default_value)
+  if (hasAddressRole && !hasFormulaField && extraVars?.distance != null) {
+    extra += (basePrice ?? 0) * extraVars.distance
   }
   return extra
 }
@@ -53,7 +60,8 @@ export function addToCart(
   product: Product,
   selectedVariant?: ProductVariant | null,
   quantity: number = 1,
-  scheduleData?: Record<string, unknown>
+  scheduleData?: Record<string, unknown>,
+  extraVars?: Record<string, number>
 ): void {
   const image = product.images?.[0] ? { name: product.images[0].name, ext: product.images[0].ext } : null
   const finalAmount = selectedVariant
@@ -62,7 +70,7 @@ export function addToCart(
   const variantName = selectedVariant
     ? Object.entries(selectedVariant.option_values).map(([k, v]) => `${k}: ${v}`).join(', ')
     : undefined
-  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount)
+  const scheduleExtra = computeScheduleExtraAmount(scheduleData, product.schedule_config, finalAmount, extraVars)
 
   // Schedule products without real variants: UUID = each selection → separate cart entry.
   const hasScheduleFields = !!(product.schedule_config?.fields?.length)

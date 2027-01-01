@@ -105,6 +105,10 @@ type DigitalFile struct {
 	OrigName  string
 }
 
+type HiddenCategory struct {
+	CategoryID string
+}
+
 type Message struct {
 	ID             string
 	ContactID      string

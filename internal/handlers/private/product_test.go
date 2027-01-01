@@ -67,9 +67,9 @@ func TestAddProduct(t *testing.T) {
 			http.StatusOK,
 		},
 		{
-			"missing digital type",
+			"no digital type",
 			`{"name":"NoDig","slug":"nodig","amount":100}`,
-			http.StatusBadRequest,
+			http.StatusOK,
 		},
 	}
 

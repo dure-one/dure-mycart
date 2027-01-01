@@ -30,6 +30,7 @@ export MYCART_SELLER_BUSINESS_REG_NUMBER="${MYCART_SELLER_BUSINESS_REG_NUMBER}"
 export MYCART_SELLER_BUSINESS_ADDRESS="${MYCART_SELLER_BUSINESS_ADDRESS}"
 export MYCART_SELLER_ECOMMERCE_LICENSE="${MYCART_SELLER_ECOMMERCE_LICENSE}"
 export MYCART_SELLER_EMAIL="${MYCART_SELLER_EMAIL}"
+export MYCART_PRESET_TYPE="${MYCART_PRESET_TYPE}"
 
 # Auto-install on first run when credentials are provided via environment.
 # The install command is idempotent: it exits non-zero if already installed, so
@@ -48,6 +49,23 @@ if [ -n "${MYCART_INITIAL_ADMIN_ID}" ] && [ -n "${MYCART_INITIAL_ADMIN_PW}" ]; t
         --seller-ecommerce-license="${MYCART_SELLER_ECOMMERCE_LICENSE:-}" \
         --seller-email="${MYCART_SELLER_EMAIL:-}" \
         || true
+fi
+
+# Run preset setup after server is ready (background — server starts below).
+if [ -n "${MYCART_PRESET_TYPE:-}" ] && [ -n "${MYCART_INITIAL_ADMIN_ID:-}" ]; then
+    (
+        i=0
+        while [ $i -lt 60 ]; do
+            if /usr/bin/curl -sf "http://127.0.0.1:80/api/ping" >/dev/null 2>&1; then
+                break
+            fi
+            /bin/busybox sleep 1
+            i=$((i + 1))
+        done
+        MYCART_EMAIL="${MYCART_INITIAL_ADMIN_ID}" \
+        MYCART_PASSWORD="${MYCART_INITIAL_ADMIN_PW}" \
+        /app/preset/setup_preset.sh || true
+    ) &
 fi
 
 exec /app/dure-mycart serve --http 0.0.0.0:80 --https 0.0.0.0:443

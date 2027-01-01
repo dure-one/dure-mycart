@@ -52,7 +52,7 @@ func (q *ProductQueries) AddProduct(ctx context.Context, product *models.Product
 
 	err = stmt.QueryRowContext(ctx,
 		product.ID, product.Name, product.Amount, product.Slug,
-		metadata, attributes, product.Brief, product.Description, product.Digital.Type,
+		metadata, attributes, product.Brief, product.Description, digitalTypeOrNull(product.Digital.Type),
 		product.Quantity, skuOrNull(product.SKU), seo, product.CategoryID, product.CategoryPath,
 		product.CategorySystemID, product.CustomCategoryID, product.CustomCategoryPath, product.CustomCategoryNamePath, product.Active, schedCfg,
 	).Scan(&product.Created)
@@ -71,6 +71,16 @@ func skuOrNull(sku string) any {
 		return nil
 	}
 	return sku
+}
+
+// digitalTypeOrNull stores NULL for an empty type so the existing CHECK
+// constraint (which only permits the named types) passes for products without
+// a digital delivery method.
+func digitalTypeOrNull(t string) any {
+	if t == "" {
+		return nil
+	}
+	return t
 }
 
 // UpdateProduct updates an existing product in the database with new values.

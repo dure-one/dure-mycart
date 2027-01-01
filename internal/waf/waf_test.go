@@ -31,8 +31,9 @@ func (f *fakeStore) GetWAFIPLists(context.Context) (*models.WAFIPLists, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	out := models.WAFIPLists{
-		Allow: append([]models.WAFIPSource{}, f.lists.Allow...),
-		Block: append([]models.WAFIPSource{}, f.lists.Block...),
+		Allow:     append([]models.WAFIPSource{}, f.lists.Allow...),
+		Block:     append([]models.WAFIPSource{}, f.lists.Block...),
+		PathRules: append([]models.WAFPathRule{}, f.lists.PathRules...),
 	}
 	return &out, nil
 }
@@ -471,5 +472,218 @@ func TestFetcherRefusesPrivateTargets(t *testing.T) {
 	}
 	if _, err := NewFetcher(true).Fetch(t.Context(), srv.URL); err != nil {
 		t.Errorf("allowPrivate: %v", err)
+	}
+}
+
+func TestBuildMainWithPathRules(t *testing.T) {
+	t.Parallel()
+	rules := []models.WAFPathRule{
+		{Path: "/restricted", RuleID: 1010, Message: "no entry"},
+	}
+	got := buildMain(models.WAF{Enabled: true, Mode: models.WAFModeBlock}, false, false, rules)
+	for _, want := range []string{
+		`@beginsWith /restricted`, `lists/path/1010.txt`, "no entry", "id:1010",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestPathRuleBlocksNonListed(t *testing.T) {
+	t.Parallel()
+	m, _, app := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	ctx := t.Context()
+	if err := m.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	allowed := listServer(t, "10.1.1.1\n")
+	if _, err := m.AddPathRule(ctx, "/secret", allowed.URL, "restricted", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := get(t, app, "/secret", "10.1.1.1"); got != 200 {
+		t.Errorf("listed IP denied: %d", got)
+	}
+	if got := get(t, app, "/secret", "9.9.9.9"); got != 403 {
+		t.Errorf("unlisted IP passed: %d", got)
+	}
+	if got := get(t, app, "/other", "9.9.9.9"); got != 200 {
+		t.Errorf("unrestricted path blocked: %d", got)
+	}
+}
+
+func TestPathRuleLockOut(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true})
+	ctx := t.Context()
+	if err := m.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	allowed := listServer(t, "10.1.1.1\n")
+	if _, err := m.AddPathRule(ctx, "/api/_/", allowed.URL, "", "9.9.9.9"); !errors.Is(err, ErrPathLockOut) {
+		t.Errorf("want ErrPathLockOut, got %v", err)
+	}
+	if _, err := m.AddPathRule(ctx, "/api/_/", allowed.URL, "", "10.1.1.1"); err != nil {
+		t.Errorf("listed clientIP rejected: %v", err)
+	}
+}
+
+func TestPathRuleRemove(t *testing.T) {
+	t.Parallel()
+	m, _, app := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	ctx := t.Context()
+	if err := m.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	rule, err := m.AddPathRule(ctx, "/restricted", listServer(t, "10.1.1.1\n").URL, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, app, "/restricted", "9.9.9.9"); got != 403 {
+		t.Fatalf("rule not active: %d", got)
+	}
+	if err := m.RemovePathRule(ctx, rule.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(t, app, "/restricted", "9.9.9.9"); got != 200 {
+		t.Errorf("rule still active after removal: %d", got)
+	}
+	if err := m.RemovePathRule(ctx, rule.ID); !errors.Is(err, ErrSourceNotFound) {
+		t.Errorf("want ErrSourceNotFound, got %v", err)
+	}
+}
+
+func TestPathRuleRefresh(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true})
+	ctx := t.Context()
+
+	var mu sync.Mutex
+	body := "10.1.1.1\n"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+
+	if _, err := m.AddPathRule(ctx, "/secret", srv.URL, "", ""); err != nil {
+		t.Fatal(err)
+	}
+
+	mu.Lock()
+	body = "10.1.1.1\n10.2.2.2\n"
+	mu.Unlock()
+	if err := m.RefreshPathRules(ctx); err != nil {
+		t.Fatal(err)
+	}
+	lists, _ := m.IPLists(ctx)
+	if len(lists.PathRules) != 1 || lists.PathRules[0].Entries != 2 {
+		t.Errorf("entries not updated: %+v", lists.PathRules)
+	}
+	if lists.PathRules[0].LastError != "" {
+		t.Errorf("unexpected error: %s", lists.PathRules[0].LastError)
+	}
+}
+
+func TestRemoveSourceLockOut(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true})
+	ctx := t.Context()
+
+	if _, err := m.AddSource(ctx, KindBlock, listServer(t, "10.0.0.0/8\n").URL, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AddSource(ctx, KindAllow, listServer(t, "10.5.5.5\n").URL, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	lists, _ := m.IPLists(ctx)
+	allowID := lists.Allow[0].ID
+	// Removing the allow source would leave 10.5.5.5 blocked.
+	if err := m.RemoveSource(ctx, KindAllow, allowID, "10.5.5.5"); !errors.Is(err, ErrWouldLockOut) {
+		t.Errorf("want ErrWouldLockOut, got %v", err)
+	}
+	// A different IP (not in block list) can remove it.
+	if err := m.RemoveSource(ctx, KindAllow, allowID, "1.2.3.4"); err != nil {
+		t.Errorf("safe removal refused: %v", err)
+	}
+}
+
+func TestReviewLTS(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true, CRS: models.WAFCRSLTS})
+	if err := m.Apply(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	d, err := m.Review(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.CRSSetupFile != "crs-setup-lts.conf.example" {
+		t.Errorf("CRSSetupFile: %q", d.CRSSetupFile)
+	}
+	if !strings.Contains(d.CRSGitHubBase, "v3.3") {
+		t.Errorf("CRSGitHubBase: %q", d.CRSGitHubBase)
+	}
+	if !strings.Contains(d.MainConf, "@owasp_crs_lts") {
+		t.Errorf("main_conf missing lts bundle: %s", d.MainConf)
+	}
+}
+
+func TestReviewIPListContent(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	ctx := t.Context()
+	if err := m.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := m.AddSource(ctx, KindBlock, listServer(t, "10.0.0.1\n10.0.0.2\n").URL, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := m.AddSource(ctx, KindAllow, listServer(t, "10.1.1.1\n").URL, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	d, err := m.Review(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(d.BlockListContent, "10.0.0.1") {
+		t.Errorf("block list content: %q", d.BlockListContent)
+	}
+	if !strings.Contains(d.AllowListContent, "10.1.1.1") {
+		t.Errorf("allow list content: %q", d.AllowListContent)
+	}
+	if d.Status.BlockSize < 2 {
+		t.Errorf("BlockSize: %d", d.Status.BlockSize)
+	}
+}
+
+func TestStatusError(t *testing.T) {
+	t.Parallel()
+	m, _, _ := newManager(t, models.WAF{Enabled: true, Mode: models.WAFModeBlock})
+	ctx := t.Context()
+	if err := m.Apply(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if s := m.Status(); s.Error != "" {
+		t.Errorf("unexpected error after good apply: %q", s.Error)
+	}
+	// "NotADirective" passes validateCustom but Coraza rejects it at compile time.
+	if err := m.SaveConfig(ctx, "NotADirective x\n"); err == nil {
+		t.Fatal("broken directive accepted")
+	}
+	// SaveConfig failure must not leak into status and must not deactivate the engine.
+	if s := m.Status(); s.Error != "" {
+		t.Errorf("SaveConfig error leaked into status: %q", s.Error)
+	}
+	if s := m.Status(); !s.Active {
+		t.Error("engine should stay active after refused SaveConfig")
 	}
 }

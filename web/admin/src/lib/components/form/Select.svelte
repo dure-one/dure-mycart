@@ -12,6 +12,7 @@
     ico?: string
     error?: string
     value?: string
+    disabled?: boolean
     onchange?: (event: Event) => void
   }
 
@@ -22,6 +23,7 @@
     ico = undefined,
     error = undefined,
     value = $bindable(''),
+    disabled = false,
     onchange = undefined
   }: Props = $props()
 
@@ -34,7 +36,7 @@
 
 <div>
   <label for={id} class="input-shell {error ? 'border-red-500' : ''}">
-    <select {id} bind:value {onchange} class="form-select field peer">
+    <select {id} bind:value {onchange} {disabled} class="form-select field peer {disabled ? 'opacity-50 cursor-not-allowed' : ''}">
       <option value="" disabled>{t('form.pleaseSelect')}</option>
       {#each optionList as option (option.key)}
         <option value={option.key}>{option.value}</option>
