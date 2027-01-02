@@ -76,7 +76,7 @@ func ProductFilters(c fiber.Ctx) error {
 	return webutil.Response(c, fiber.StatusOK, "Filters", filters)
 }
 
-// ProductCategories returns distinct category_ids of active products.
+// ProductCategories returns distinct category_ids and custom category system ids of active products.
 func ProductCategories(c fiber.Ctx) error {
 	db := queries.DB()
 	log := logging.New()
@@ -88,9 +88,18 @@ func ProductCategories(c fiber.Ctx) error {
 	if ids == nil {
 		ids = []string{}
 	}
+	customIDs, err := db.ListProductCustomCategorySystemIDs(c.Context())
+	if err != nil {
+		log.ErrorStack(err)
+		return webutil.StatusInternalServerError(c)
+	}
+	if customIDs == nil {
+		customIDs = []string{}
+	}
 	return webutil.Response(c, fiber.StatusOK, "Categories", struct {
-		CategoryIDs []string `json:"category_ids"`
-	}{CategoryIDs: ids})
+		CategoryIDs     []string `json:"category_ids"`
+		CustomSystemIDs []string `json:"custom_system_ids"`
+	}{CategoryIDs: ids, CustomSystemIDs: customIDs})
 }
 
 // CustomCategoryGroups returns non-Shopify category systems with their root categories

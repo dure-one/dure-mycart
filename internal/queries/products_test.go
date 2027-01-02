@@ -602,3 +602,67 @@ func TestGenerateUniqueSlug(t *testing.T) {
 		})
 	}
 }
+
+func TestListProductCustomCategorySystemIDs(t *testing.T) {
+	db, ctx := bootstrap(t)
+
+	sysID := "sys-abc"
+	_, err := db.ProductQueries.DB.ExecContext(ctx, `INSERT INTO category_system (id, name, is_shopify) VALUES (?, ?, FALSE)`, sysID, "Test System")
+	if err != nil {
+		t.Fatalf("insert category_system: %v", err)
+	}
+
+	// inactive product — should not appear
+	pInactive, err := db.AddProduct(ctx, validProductInput())
+	if err != nil {
+		t.Fatalf("AddProduct: %v", err)
+	}
+	pInactive.CategorySystemID = &sysID
+	if err := db.UpdateProduct(ctx, pInactive); err != nil {
+		t.Fatalf("UpdateProduct inactive: %v", err)
+	}
+
+	ids, err := db.ListProductCustomCategorySystemIDs(ctx)
+	if err != nil {
+		t.Fatalf("ListProductCustomCategorySystemIDs: %v", err)
+	}
+	for _, id := range ids {
+		if id == sysID {
+			t.Fatal("inactive product system_id should not appear")
+		}
+	}
+
+	// activate
+	if err := db.UpdateActive(ctx, pInactive.ID); err != nil {
+		t.Fatalf("UpdateActive: %v", err)
+	}
+
+	ids, err = db.ListProductCustomCategorySystemIDs(ctx)
+	if err != nil {
+		t.Fatalf("ListProductCustomCategorySystemIDs after activate: %v", err)
+	}
+	found := false
+	for _, id := range ids {
+		if id == sysID {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected sysID %q in result %v", sysID, ids)
+	}
+
+	// hidden system — should not appear
+	_, err = db.ProductQueries.DB.ExecContext(ctx, `INSERT INTO hidden_category (category_id) VALUES (?)`, sysID)
+	if err != nil {
+		t.Fatalf("insert hidden_category: %v", err)
+	}
+	ids, err = db.ListProductCustomCategorySystemIDs(ctx)
+	if err != nil {
+		t.Fatalf("ListProductCustomCategorySystemIDs after hide: %v", err)
+	}
+	for _, id := range ids {
+		if id == sysID {
+			t.Fatal("hidden system_id should not appear")
+		}
+	}
+}
