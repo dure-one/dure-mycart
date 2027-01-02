@@ -124,6 +124,7 @@
     "signInSubtitle": "Sign in to reach everything you bought.",
     "signUpTitle": "CREATE AN ACCOUNT",
     "signUpSubtitle": "An account keeps everything you buy in one place.",
+    "orSignInWith": "Or sign in with",
     "email": "EMAIL",
     "emailPlaceholder": "EMAIL@EXAMPLE.COM",
     "password": "PASSWORD",

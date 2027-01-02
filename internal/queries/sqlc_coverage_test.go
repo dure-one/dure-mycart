@@ -32,6 +32,9 @@ var ported = map[string]string{
 	"customer_list.go":          "bb3a5f2cba218ba812eaca58e47cecf63114c0d3",
 	"customer_purchase_read.go": "8e873a4052feb3aa838b4e47fbeffe89a0adc4ea",
 
+	"oauth.go":          "422a5d91d4de54305f7401cb70288ce5149f92c6",
+	"oauth_customer.go": "5cd374e45ba30cdc8543aa0ecc990265e3432a85",
+
 	"cart.go":        "a40afc930c8f0c06b7e4165623b43da977d26438",
 	"cart_list.go":   "4a735b447f0a77884cf537eae9d63dcdb8b571a4",
 	"cart_letter.go": "b944c7c0823f8265a0502a7a28d2b776ea34edba",

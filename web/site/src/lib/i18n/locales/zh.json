@@ -102,6 +102,7 @@
     "signInSubtitle": "登录即可获取你购买的全部内容。",
     "signUpTitle": "创建账户",
     "signUpSubtitle": "账户会把你购买的内容集中保存。",
+    "orSignInWith": "或使用以下方式登录",
     "email": "电子邮箱",
     "emailPlaceholder": "EMAIL@EXAMPLE.COM",
     "password": "密码",
