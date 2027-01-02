@@ -144,7 +144,7 @@
       </form>
     </Section>
 
-    <Section title="OAuth Providers">
+    <Section title={t('settings.oauthProviders')}>
       <div class="max-w-2xl space-y-3">
         {#each oauthProviders as provider (provider.id)}
           <div class="flex items-center justify-between gap-4 rounded border p-3">
@@ -168,19 +168,19 @@
           <form onsubmit={(e) => { e.preventDefault(); addOAuthProvider() }} class="space-y-3 rounded border p-4">
             <FormSelect
               id="oauth-name"
-              title="Provider"
+              title={t('settings.oauthProvider')}
               bind:value={newProvider.name}
               options={OAUTH_PROVIDER_NAMES}
             />
-            <FormInput id="oauth-key" title="Client ID / Key" bind:value={newProvider.key} />
-            <FormInput id="oauth-secret" title="Client Secret" bind:value={newProvider.secret} />
+            <FormInput id="oauth-key" title={t('settings.oauthClientId')} bind:value={newProvider.key} />
+            <FormInput id="oauth-secret" title={t('settings.oauthClientSecret')} bind:value={newProvider.secret} />
             <div class="flex gap-2">
               <FormButton type="submit" name={t('common.add')} />
               <FormButton variant="secondary" name={t('common.cancel')} onclick={() => { showAddForm = false }} />
             </div>
           </form>
         {:else}
-          <FormButton name="Add Provider" onclick={() => { showAddForm = true }} />
+          <FormButton name={t('settings.oauthAddProvider')} onclick={() => { showAddForm = true }} />
         {/if}
       </div>
     </Section>
