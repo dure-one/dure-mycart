@@ -27,11 +27,10 @@
   let oauthProviders = $state<string[]>([])
 
   onMount(async () => {
-    available = await cabinetAvailable()
-
-    // Handle OAuth callback redirect: the callback set an access token in a
-    // short-lived cookie; read it, store in memory, delete the cookie, go to
-    // account page.
+    // Handle OAuth callback redirect before any auth checks: the callback set
+    // an access token in a short-lived cookie; read it, store in memory, delete
+    // the cookie, go to account page. Checking oauth_done first avoids triggering
+    // a refresh cycle that would interfere with the just-issued session.
     if (page.url.searchParams.get('oauth_done') === '1') {
       const match = document.cookie.split('; ').find(r => r.startsWith('oauth_access_token='))
       if (match) {
@@ -43,6 +42,8 @@
         return
       }
     }
+
+    available = await cabinetAvailable()
 
     // Fetch enabled OAuth providers to render sign-in buttons.
     try {

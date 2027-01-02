@@ -1,5 +1,3 @@
-import { apiGet } from './api'
-
 /**
  * Asks the server whether this shop has a customer cabinet at all.
  *
@@ -16,6 +14,13 @@ import { apiGet } from './api'
  * the shop has no cabinet.
  */
 export async function cabinetAvailable(): Promise<boolean> {
-  const res = await apiGet('/api/customer/me')
-  return res.status !== 404
+  try {
+    // Plain fetch: only needs to detect 404 (cabinet disabled), not authenticate.
+    // Using apiGet here would trigger the auth-refresh chain on every unauthenticated
+    // visit, creating 401/400 console noise and interfering with the OAuth flow.
+    const res = await fetch('/api/customer/me', { credentials: 'include' })
+    return res.status !== 404
+  } catch {
+    return true
+  }
 }
