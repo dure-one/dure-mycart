@@ -12,6 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3/middleware/static"
 
 	"github.com/dure-one/dure-mycart/internal/database"
+	pubhandlers "github.com/dure-one/dure-mycart/internal/handlers/public"
 	"github.com/dure-one/dure-mycart/internal/middleware"
 	"github.com/dure-one/dure-mycart/internal/models"
 	"github.com/dure-one/dure-mycart/internal/queries"
@@ -76,6 +77,9 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 
 	// Load CDN rules on startup.
 	loadCDNRules()
+
+	// Register OAuth providers with goth on startup.
+	loadOAuthProviders()
 
 	// The WAF has to exist before the app is built: its middleware is mounted
 	// ahead of every route. A rule set that fails to load is logged and the
@@ -225,6 +229,24 @@ func loadCDNRules() {
 	s, err := queries.GetSettingByGroup[models.SEO](ctx, db)
 	if err == nil {
 		seo.StoreCDN(s)
+	}
+}
+
+// loadOAuthProviders registers enabled OAuth providers with goth on startup.
+func loadOAuthProviders() {
+	db := queries.DB()
+	if db == nil {
+		return
+	}
+	ctx := context.Background()
+	main, err := queries.GetSettingByGroup[models.Main](ctx, db)
+	if err != nil || main.Domain == "" {
+		return
+	}
+	schema := "https"
+	baseURL := schema + "://" + main.Domain
+	if err := pubhandlers.RegisterOAuthProviders(ctx, baseURL); err != nil {
+		logging.New().ErrorStack(err)
 	}
 }
 

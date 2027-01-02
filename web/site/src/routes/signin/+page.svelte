@@ -23,8 +23,37 @@
   // and hiding it in the settings alone would leave the page itself working.
   let available = $state<boolean | null>(null)
 
+  // OAuth providers enabled by the shop operator.
+  let oauthProviders = $state<string[]>([])
+
   onMount(async () => {
     available = await cabinetAvailable()
+
+    // Handle OAuth callback redirect: the callback set an access token in a
+    // short-lived cookie; read it, store in memory, delete the cookie, go to
+    // account page.
+    if (page.url.searchParams.get('oauth_done') === '1') {
+      const match = document.cookie.split('; ').find(r => r.startsWith('oauth_access_token='))
+      if (match) {
+        const token = match.split('=')[1]
+        accessToken.set(token)
+        // Clear the cookie immediately.
+        document.cookie = 'oauth_access_token=; Max-Age=0; path=/'
+        goto('/account')
+        return
+      }
+    }
+
+    // Fetch enabled OAuth providers to render sign-in buttons.
+    try {
+      const res = await fetch('/api/customer/oauth/providers')
+      if (res.ok) {
+        const data = await res.json()
+        oauthProviders = data.result ?? []
+      }
+    } catch {
+      // Non-critical: OAuth buttons are optional.
+    }
   })
 
   // Set by the sign-up form. Sign-up deliberately does not sign the new account
@@ -120,6 +149,24 @@
             {busy ? t('common.loading') : t('account.signIn')}
           </button>
         </form>
+
+        {#if oauthProviders.length > 0}
+          <div class="mt-8">
+            <p class="mb-4 text-center text-sm font-black tracking-wide text-black uppercase">
+              {t('account.orSignInWith')}
+            </p>
+            <div class="flex flex-wrap justify-center gap-3">
+              {#each oauthProviders as provider}
+                <a
+                  href="/api/customer/oauth/{provider}"
+                  class="border-4 border-black bg-white px-6 py-3 text-sm font-black tracking-wider text-black uppercase capitalize transition-all duration-200 hover:-translate-x-1 hover:-translate-y-1 hover:shadow-[8px_8px_0px_0px_rgba(0,0,0,1)]"
+                >
+                  {provider}
+                </a>
+              {/each}
+            </div>
+          </div>
+        {/if}
 
         <p class="mt-8 text-center text-base font-black tracking-wide text-black uppercase">
           {t('account.noAccount')}

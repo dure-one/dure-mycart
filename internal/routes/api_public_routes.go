@@ -1,7 +1,12 @@
 package routes
 
 import (
+	"time"
+
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/extractors"
+	fibersession "github.com/gofiber/fiber/v3/middleware/session"
+	goth_fiber "github.com/shareed2k/goth_fiber/v2"
 
 	handlers "github.com/dure-one/dure-mycart/internal/handlers/public"
 	"github.com/dure-one/dure-mycart/internal/middleware"
@@ -60,6 +65,22 @@ func ApiPublicRoutes(c *fiber.App) {
 	// buyer knows which guide they clicked, not which product row it came from,
 	// and the endpoint looks the product up to check the entitlement anyway.
 	customer.Get("/purchases/:file_id<len(15)>/download", middleware.CustomerJWTProtected(), handlers.CustomerDownload)
+
+	// OAuth2 sign-in via goth. The session middleware is scoped to the OAuth
+	// sub-group so it does not affect other customer routes.
+	oauthSession, oauthStore := fibersession.NewWithStore(fibersession.Config{
+		CookieHTTPOnly:  true,
+		CookieSameSite:  "Lax",
+		IdleTimeout:     30 * time.Minute,
+		AbsoluteTimeout: 24 * time.Hour,
+		Extractor:       extractors.FromCookie("_oauth_session"),
+	})
+	goth_fiber.SessionManager = goth_fiber.NewSessionManager(oauthStore)
+
+	oauth := customer.Group("/oauth", oauthSession)
+	oauth.Get("/providers", handlers.OAuthEnabledProviders)
+	oauth.Get("/:provider", handlers.OAuthBegin)
+	oauth.Get("/:provider/callback", handlers.OAuthCallback)
 
 	cart := c.Group("/cart")
 	cart.Post("/payment", middleware.AuthLimiter(), handlers.Payment)
