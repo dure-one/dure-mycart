@@ -87,7 +87,7 @@
             )
         )
       : index.filter((item: any) => item.category.depth === 0)
-    if (!availableIdsLoaded) return candidates.filter((item: any) => !isCategoryHidden(item.category.fully_qualified_type))
+    if (!availableIdsLoaded) return []
     if (!validCategoryPaths.size) return []  // loaded but no products with categories
     return candidates.filter((item: any) =>
       validCategoryPaths.has(item.category.fully_qualified_type) &&

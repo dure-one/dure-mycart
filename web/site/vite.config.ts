@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite'
 import adapter from '@sveltejs/adapter-static'
 import { vitePreprocess } from '@sveltejs/vite-plugin-svelte'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     sveltekit({
       preprocess: vitePreprocess(),
@@ -22,6 +22,12 @@ export default defineConfig({
     }),
     tailwindcss()
   ],
+  build: {
+    target: 'esnext'
+  },
+  esbuild: {
+    drop: mode === 'production' ? ['console', 'debugger'] : []
+  },
   server: {
     port: 5273,
     proxy: {
@@ -40,4 +46,4 @@ export default defineConfig({
       }
     }
   }
-})
+}))

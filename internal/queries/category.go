@@ -94,10 +94,10 @@ func (q *CategoryQueries) DeleteCategorySystem(ctx context.Context, id string) (
 	return err == nil, err
 }
 
-// ListSiteCustomCategorySystems returns all non-Shopify systems with their full category tree.
+// ListSiteCustomCategorySystems returns non-Shopify systems that have active products, with their category tree pruned to categories that have products.
 func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]models.CategorySystemWithCategories, error) {
 	rows, err := q.DB.QueryContext(ctx,
-		`SELECT id, name FROM category_system WHERE is_shopify = FALSE AND id NOT IN (SELECT category_id FROM hidden_category) ORDER BY id`,
+		`SELECT id, name FROM category_system WHERE is_shopify = FALSE AND id NOT IN (SELECT category_id FROM hidden_category) AND id IN (SELECT DISTINCT category_system_id FROM product WHERE active = TRUE AND category_system_id IS NOT NULL) ORDER BY id`,
 	)
 	if err != nil {
 		return nil, err
@@ -121,9 +121,54 @@ func (q *CategoryQueries) ListSiteCustomCategorySystems(ctx context.Context) ([]
 		if err != nil {
 			return nil, err
 		}
-		systems[i].Categories = tree
+		activePaths, err := activeCustomCategoryPaths(ctx, q.DB, s.ID)
+		if err != nil {
+			return nil, err
+		}
+		systems[i].Categories = pruneInactiveCategoryTree(tree, activePaths)
 	}
 	return systems, nil
+}
+
+func activeCustomCategoryPaths(ctx context.Context, db *database.Conn, systemID string) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx,
+		`SELECT DISTINCT custom_category_path FROM product WHERE active = TRUE AND category_system_id = ? AND custom_category_path != ''`,
+		systemID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	paths := make(map[string]bool)
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			return nil, err
+		}
+		paths[p] = true
+	}
+	return paths, rows.Err()
+}
+
+func pruneInactiveCategoryTree(cats []models.Category, activePaths map[string]bool) []models.Category {
+	var result []models.Category
+	for _, cat := range cats {
+		children := pruneInactiveCategoryTree(cat.Children, activePaths)
+		active := len(children) > 0
+		if !active {
+			for p := range activePaths {
+				if p == cat.ID || strings.HasPrefix(p, cat.ID+" > ") {
+					active = true
+					break
+				}
+			}
+		}
+		if active {
+			cat.Children = children
+			result = append(result, cat)
+		}
+	}
+	return result
 }
 
 // CategoryAncestorPath returns the ancestor chain as "root > ... > id" for the given category ID.
