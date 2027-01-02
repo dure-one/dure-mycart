@@ -73,6 +73,36 @@ func TestProducts(t *testing.T) {
 	})
 }
 
+func TestProductCategories_IncludesCustomSystemIDs(t *testing.T) {
+	app, _, cleanup := testutil.SetupTestApp(t)
+	defer cleanup()
+
+	app.Get("/api/categories", ProductCategories)
+
+	resp := testutil.DoRequest(t, app, http.MethodGet, "/api/categories", "", "")
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusOK)
+	}
+
+	var payload struct {
+		Result struct {
+			CategoryIDs     []string `json:"category_ids"`
+			CustomSystemIDs []string `json:"custom_system_ids"`
+		} `json:"result"`
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatalf("read body: %v", err)
+	}
+	if err := json.Unmarshal(body, &payload); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	if payload.Result.CustomSystemIDs == nil {
+		t.Fatal("custom_system_ids must be present (not nil)")
+	}
+}
+
 func TestProduct(t *testing.T) {
 	app, _, cleanup := testutil.SetupTestApp(t)
 	defer cleanup()

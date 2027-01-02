@@ -1,21 +1,22 @@
-import { apiGet } from './api'
-
 /**
  * Asks the server whether this shop has a customer cabinet at all.
  *
- * The switch travels with the public settings, but a cabinet page may not act
- * on that copy: the storefront keeps the settings for up to five minutes to
- * paint the first frame, and an operator who has just turned the cabinet off
- * must not keep being offered a sign-in form until it expires. The API is the
- * authority — while the cabinet is off, every one of its endpoints answers 404
- * — and /me is the cheapest of them to ask.
+ * Uses /api/settings (public, no auth) instead of /api/customer/me so that
+ * unauthenticated visitors never trigger a 401 → refresh chain on signin and
+ * signup pages. The account.enabled field is deliberately excluded from the
+ * settings cache (see settingsStore.withoutCabinet), so this always reads the
+ * live value from the DB.
  *
- * Only an explicit 404 turns the cabinet off. A request that failed for some
- * other reason leaves it on, because the server is still the one that decides
- * what it will serve, and a buyer whose connection dropped should not be told
- * the shop has no cabinet.
+ * Only an explicit false turns the cabinet off. Any error keeps it on, because
+ * a buyer whose connection dropped should not be told the shop has no cabinet.
  */
 export async function cabinetAvailable(): Promise<boolean> {
-  const res = await apiGet('/api/customer/me')
-  return res.status !== 404
+  try {
+    const res = await fetch('/api/settings')
+    if (!res.ok) return true
+    const data = await res.json()
+    return data?.result?.account?.enabled !== false
+  } catch {
+    return true
+  }
 }

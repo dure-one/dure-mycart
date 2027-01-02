@@ -29,6 +29,7 @@
   let index = $state.raw<any[]>([])
   let availableIds = $state.raw<Set<string>>(new Set())
   let availableIdsLoaded = $state(false)
+  let customSystemIds = $state<Set<string>>(new Set())
 
   // Attribute filter state
   let attrFilters = $state<Record<string, string>>({})
@@ -87,13 +88,19 @@
             )
         )
       : index.filter((item: any) => item.category.depth === 0)
-    if (!availableIdsLoaded) return candidates.filter((item: any) => !isCategoryHidden(item.category.fully_qualified_type))
+    if (!availableIdsLoaded) return []
     if (!validCategoryPaths.size) return []  // loaded but no products with categories
     return candidates.filter((item: any) =>
       validCategoryPaths.has(item.category.fully_qualified_type) &&
       !isCategoryHidden(item.category.fully_qualified_type)
     )
   })
+
+  const availableCustomCatGroups = $derived(
+    !availableIdsLoaded
+      ? []
+      : customCatGroups.filter((g) => customSystemIds.has(g.id))
+  )
 
   const breadcrumbs = $derived.by(() => {
     if (!selectedItem || !index.length) return []
@@ -220,13 +227,16 @@
   onMount(async () => {
     // Load available category IDs, taxonomy index, filters, and custom category groups in parallel
     const [catRes, filtersRes, customCatRes] = await Promise.all([
-      apiGet<{ category_ids: string[] }>('/api/categories'),
+      apiGet<{ category_ids: string[]; custom_system_ids: string[] }>('/api/categories'),
       apiGet<ProductFilterDef[]>('/api/products/filters'),
       apiGet<{ groups: CategorySystemGroup[] }>('/api/category-systems'),
       loadCategoryIndex(),
     ])
     if (catRes.success && catRes.result?.category_ids) {
       availableIds = new Set(catRes.result.category_ids)
+    }
+    if (catRes.success && catRes.result?.custom_system_ids) {
+      customSystemIds = new Set(catRes.result.custom_system_ids)
     }
     if (filtersRes.success && Array.isArray(filtersRes.result)) {
       filters = filtersRes.result
@@ -291,7 +301,7 @@
       {/if}
     </div>
 
-    {#each customCatGroups as group (group.id)}
+    {#each availableCustomCatGroups as group (group.id)}
       {@const groupCats = group.categories ?? []}
       {@const groupSelected = customCatPath.length > 0 && customCatPath[0] === group.id && groupCats.length === 0}
       {@const ownsPath = customCatPath.length === 0 || groupSelected || findInTree(groupCats, customCatPath[0]) !== null}

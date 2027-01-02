@@ -100,6 +100,26 @@ func (q *ProductQueries) ListProductCategoryIDs(ctx context.Context) ([]string, 
 	return ids, rows.Err()
 }
 
+// ListProductCustomCategorySystemIDs returns distinct category_system_ids of active products.
+func (q *ProductQueries) ListProductCustomCategorySystemIDs(ctx context.Context) ([]string, error) {
+	rows, err := q.DB.QueryContext(ctx,
+		`SELECT DISTINCT category_system_id FROM product WHERE active = TRUE AND category_system_id != ''
+		AND NOT EXISTS (SELECT 1 FROM hidden_category hc WHERE hc.category_id = product.category_system_id)`)
+	if err != nil {
+		return nil, fmt.Errorf("list product custom category system ids: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, fmt.Errorf("scan category system id: %w", err)
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 // ListProductFilters returns filterable attributes (show_filter=true) with their available values across active products.
 func (q *ProductQueries) ListProductFilters(ctx context.Context) ([]models.ProductFilterDef, error) {
 	rows, err := q.DB.QueryContext(ctx,
