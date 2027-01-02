@@ -38,13 +38,10 @@
 
   const OAUTH_PROVIDER_NAMES = [
     'amazon','apple','auth0','azuread','battlenet','bitbucket','box',
-    'cloudfoundry','dailymotion','deezer','digitalocean','discord','dropbox',
-    'eveonline','facebook','fitbit','gitea','github','gitlab','google','gplus',
-    'heroku','influxcloud','instagram','intercom','kakao','lastfm','line',
-    'linkedin','mailru','meetup','microsoftonline','naver','nextcloud','onedrive',
-    'openidConnect','paypal','salesforce','shopify','slack','soundcloud','spotify',
-    'steam','strava','stripe','tumblr','twitch','twitter','typetalk','uber',
-    'vk','wepay','xero','yahoo','yammer','yandex'
+    'cloudfoundry','discord','dropbox','eveonline','facebook','fitbit',
+    'gitea','github','gitlab','google','heroku','kakao','line',
+    'microsoftonline','nextcloud','onedrive','openidConnect','salesforce',
+    'spotify','twitter','vk','xero',
   ]
 
   let oauthProviders = $state<OAuthProvider[]>([])

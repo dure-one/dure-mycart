@@ -4,44 +4,89 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/session"
 	"github.com/google/uuid"
-	goth_fiber "github.com/shareed2k/goth_fiber/v2"
+	"golang.org/x/oauth2"
 
 	"github.com/dure-one/dure-mycart/internal/middleware"
 	"github.com/dure-one/dure-mycart/internal/queries"
 	"github.com/dure-one/dure-mycart/pkg/jwtutil"
 	"github.com/dure-one/dure-mycart/pkg/logging"
+	"github.com/dure-one/dure-mycart/pkg/security"
 	"github.com/dure-one/dure-mycart/pkg/webutil"
 )
 
+const (
+	sessKeyState    = "oauth_state"
+	sessKeyVerifier = "pkce_verifier"
+)
+
 // OAuthBegin redirects the browser to the provider's authorization page.
+// State and PKCE verifier are stored in the server-side session.
 func OAuthBegin(c fiber.Ctx) error {
-	return goth_fiber.BeginAuthHandler(c)
+	name := c.Params("provider")
+	def := getProviderDef(name)
+	if def == nil {
+		return webutil.StatusNotFound(c)
+	}
+
+	sess := session.FromContext(c)
+	state := security.RandomString()
+	verifier := oauth2.GenerateVerifier()
+
+	sess.Set(sessKeyState, state)
+	sess.Set(sessKeyVerifier, verifier)
+
+	opts := []oauth2.AuthCodeOption{
+		oauth2.AccessTypeOffline,
+		oauth2.S256ChallengeOption(verifier),
+	}
+	return c.Redirect().To(def.Config.AuthCodeURL(state, opts...))
 }
 
-// OAuthCallback completes the provider authorization, finds or creates the
-// customer, sets the session cookie, and redirects back to the signin page.
-// The signin page detects the ?oauth_done=1 flag and calls /api/customer/refresh
-// to exchange the HttpOnly refresh cookie for an in-memory access token.
+// OAuthCallback verifies state, exchanges the authorization code, fetches the
+// user's email and name, finds or creates the customer, and sets JWT cookies.
 func OAuthCallback(c fiber.Ctx) error {
-	db := queries.DB()
-	log := logging.New()
-
-	user, err := goth_fiber.CompleteUserAuth(c)
-	if err != nil {
-		log.ErrorStack(err)
-		return webutil.StatusBadRequest(c, "oauth callback failed")
+	name := c.Params("provider")
+	def := getProviderDef(name)
+	if def == nil {
+		return webutil.StatusNotFound(c)
 	}
-	if user.Email == "" {
+
+	sess := session.FromContext(c)
+	storedState, _ := sess.Get(sessKeyState).(string)
+	verifier, _ := sess.Get(sessKeyVerifier).(string)
+
+	if c.Query("state") != storedState || storedState == "" {
+		return c.SendStatus(fiber.StatusForbidden)
+	}
+	sess.Delete(sessKeyState)
+	sess.Delete(sessKeyVerifier)
+
+	tok, err := def.Config.Exchange(c.Context(), c.Query("code"), oauth2.VerifierOption(verifier))
+	if err != nil {
+		logging.New().ErrorStack(err)
+		return webutil.Response(c, fiber.StatusBadGateway, "oauth token exchange failed", nil)
+	}
+
+	httpClient := def.Config.Client(c.Context(), tok)
+	email, userName, err := def.FetchUser(c.Context(), httpClient)
+	if err != nil {
+		logging.New().ErrorStack(err)
+		return webutil.Response(c, fiber.StatusBadGateway, "failed to fetch user info", nil)
+	}
+	if email == "" {
 		return webutil.StatusBadRequest(c, "provider did not return an email")
 	}
 
-	customer, err := db.FindOrCreateOAuthCustomer(c.Context(), user.Email, user.Name)
+	db := queries.DB()
+	log := logging.New()
+
+	customer, err := db.FindOrCreateOAuthCustomer(c.Context(), email, userName)
 	if err != nil {
 		log.ErrorStack(err)
 		return webutil.StatusInternalServerError(c)
 	}
-
 	if !customer.Active {
 		return webutil.StatusBadRequest(c, wrongCustomerCredentials)
 	}

@@ -78,7 +78,7 @@ func NewApp(dbCfg database.Config, httpAddr, httpsAddr string, noSite, appDev bo
 	// Load CDN rules on startup.
 	loadCDNRules()
 
-	// Register OAuth providers with goth on startup.
+	// Register OAuth providers on startup.
 	loadOAuthProviders()
 
 	// The WAF has to exist before the app is built: its middleware is mounted
@@ -232,7 +232,7 @@ func loadCDNRules() {
 	}
 }
 
-// loadOAuthProviders registers enabled OAuth providers with goth on startup.
+// loadOAuthProviders registers enabled OAuth providers with oauth2 on startup.
 func loadOAuthProviders() {
 	db := queries.DB()
 	if db == nil {

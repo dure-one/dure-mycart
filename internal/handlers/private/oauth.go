@@ -10,7 +10,7 @@ import (
 	"github.com/dure-one/dure-mycart/pkg/webutil"
 )
 
-// reloadOAuthProviders re-registers goth providers from DB after a config change.
+// reloadOAuthProviders re-registers OAuth providers from DB after a config change.
 // Failures are logged but do not block the API response.
 func reloadOAuthProviders(c fiber.Ctx) {
 	db := queries.DB()
