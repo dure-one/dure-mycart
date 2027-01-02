@@ -1,5 +1,0 @@
-*.output
-*.out
-/.gocache/
-/liquid
-*.test
