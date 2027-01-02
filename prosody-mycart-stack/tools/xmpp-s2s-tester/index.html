@@ -162,11 +162,22 @@
     const time = new Date(ts).toLocaleTimeString('en', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const label = STEP_LABELS[step] || step;
 
-    row.innerHTML =
-      `<span class="ts">${time}</span>` +
-      `<span class="step">${escHtml(label)}</span>` +
-      `<span class="badge badge-${escHtml(status)}">${escHtml(status)}</span>` +
-      `<span class="detail detail-${status}">${escHtml(detail)}</span>`;
+    const tsEl = document.createElement('span');
+    tsEl.className = 'ts';
+    tsEl.textContent = time;
+    const stepEl = document.createElement('span');
+    stepEl.className = 'step';
+    stepEl.textContent = label;
+    const badgeEl = document.createElement('span');
+    badgeEl.className = `badge badge-${escHtml(status)}`;
+    badgeEl.textContent = status;
+    const detailEl = document.createElement('span');
+    detailEl.className = `detail detail-${escHtml(status)}`;
+    detailEl.textContent = detail;
+    row.appendChild(tsEl);
+    row.appendChild(stepEl);
+    row.appendChild(badgeEl);
+    row.appendChild(detailEl);
 
     logEl.appendChild(row);
     logEl.scrollTop = logEl.scrollHeight;
