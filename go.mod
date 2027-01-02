@@ -33,7 +33,7 @@ require (
 	github.com/peterldowns/pgtestdb/migrators/goosemigrator v0.1.1
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/rs/zerolog v1.35.1
-	github.com/shareed2k/goth_fiber/v2 v2.0.0-00010101000000-000000000000
+	github.com/shareed2k/goth_fiber/v2 v2.1.1
 	github.com/spf13/cobra v1.10.2
 	github.com/stretchr/testify v1.12.1
 	github.com/swaggo/swag v1.16.6
@@ -143,5 +143,3 @@ require (
 	modernc.org/memory v1.13.0 // indirect
 	rsc.io/binaryregexp v0.2.0 // indirect
 )
-
-replace github.com/shareed2k/goth_fiber/v2 => ./reference/goth_fiber/v2
